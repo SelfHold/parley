@@ -4,6 +4,7 @@
 package model
 
 import (
+	"sort"
 	"strings"
 	"time"
 )
@@ -27,7 +28,30 @@ type User struct {
 	Avatar string `json:"avatar,omitempty"`
 	// Online: set only on the people Members returns. Live, never stored.
 	Online bool `json:"-"`
+	// LastSeen is when they were last online. Live, never stored.
+	LastSeen LastSeen `json:"-"`
 }
+
+// SeenRough is a last-seen time as a messenger rounds it for people who
+// hide the exact one.
+type SeenRough int
+
+const (
+	SeenUnknown SeenRough = iota
+	SeenRecently
+	SeenWeek
+	SeenMonth
+)
+
+// LastSeen is when a person was last online: exactly (At), or roughly when
+// At is zero. The zero value is unknown.
+type LastSeen struct {
+	At    time.Time
+	Rough SeenRough
+}
+
+// Known tells whether l says anything.
+func (l LastSeen) Known() bool { return !l.At.IsZero() || l.Rough != SeenUnknown }
 
 // Chat is a dialog, group or channel of one account.
 type Chat struct {
@@ -51,6 +75,11 @@ type Chat struct {
 	// Online: the other person of a direct chat is online now. Live state
 	// from the hub (EvPresence), never stored.
 	Online bool `json:"-"`
+	// LastSeen of that person, live like Online.
+	LastSeen LastSeen `json:"-"`
+	// PeerRead: the account's messages with Seq up to this were read by the
+	// other side (in a group: by somebody). It only grows; 0: unknown.
+	PeerRead int64 `json:"peer_read,omitempty"`
 	// Saved: the account's own notes (Telegram's Saved Messages, the chat
 	// with oneself in VK Teams and Slack). The app names it itself.
 	Saved bool `json:"saved,omitempty"`
@@ -60,6 +89,10 @@ type Chat struct {
 	// Folders are the ids of the account's chat folders (ChatFolder) the
 	// chat belongs to by the folders' rules; nil: unknown, keep the stored.
 	Folders []string `json:"folders,omitempty"`
+	// DeleteAny: the account may delete other people's messages here for
+	// everyone. NoDeleteForMe: nothing can be deleted for it alone here.
+	DeleteAny     bool `json:"delete_any,omitempty"`
+	NoDeleteForMe bool `json:"no_delete_for_me,omitempty"`
 }
 
 // ChatFolder is a folder of an account's chat list (Telegram's chat
@@ -161,6 +194,8 @@ type Topic struct {
 	Hidden  bool      `json:"hidden,omitempty"` // the general topic, collapsed
 	Last    *Message  `json:"last,omitempty"`
 	Updated time.Time `json:"updated"`
+	// PeerRead is Chat.PeerRead of the topic alone.
+	PeerRead int64 `json:"peer_read,omitempty"`
 }
 
 // Profile describes a chat for its info page: the other person of a direct
@@ -225,6 +260,8 @@ type Attachment struct {
 	Width    int           `json:"w,omitempty"`
 	Height   int           `json:"h,omitempty"`
 	Duration time.Duration `json:"dur,omitempty"`
+	// ContentID names a part of a mail that its HTML may show ("cid:").
+	ContentID string `json:"cid,omitempty"`
 }
 
 // Reaction is one emoji under a message with how many people chose it.
@@ -234,6 +271,48 @@ type Reaction struct {
 	Emoji string `json:"e"`
 	Count int    `json:"n"`
 	Mine  bool   `json:"me,omitempty"` // the account reacted with it
+}
+
+// Viewer is a person who saw a message or reacted to it.
+type Viewer struct {
+	User User
+	// Read is when they read it (zero: not told, or they did not).
+	Read time.Time
+	// Reactions they chose, named as in Reaction.Emoji (most messengers
+	// allow one); Reacted is when, the latest (zero: not told).
+	Reactions []string
+	Reacted   time.Time
+}
+
+// Viewers is who saw a message and who reacted to it, as far as the
+// messenger tells.
+type Viewers struct {
+	// List: one entry per person, latest first.
+	List []Viewer
+	// Reads: the list tells who read the message (else only who reacted).
+	Reads bool
+	// Views counts the people who saw it where they are not named
+	// (channel posts); 0: not told.
+	Views int
+}
+
+// At is the latest thing the viewer did: read or reacted.
+func (v Viewer) At() time.Time {
+	if v.Reacted.After(v.Read) {
+		return v.Reacted
+	}
+	return v.Read
+}
+
+// SortViewers puts the latest first; those with no time go last, by name.
+func SortViewers(vs []Viewer) {
+	sort.SliceStable(vs, func(i, j int) bool {
+		a, b := vs[i].At(), vs[j].At()
+		if !a.Equal(b) {
+			return a.After(b)
+		}
+		return vs[i].User.Name < vs[j].User.Name
+	})
 }
 
 // Thread is the discussion under a message: Slack's thread, the comments
@@ -360,7 +439,7 @@ const (
 	// EvCalendarChanged: events changed; reload the shown range.
 	EvCalendarChanged
 	// EvPresence: the other person of the direct chat Chat.ID came online
-	// (Event.Online) or went away. A session reports what it knows after
+	// (Event.Online) or went away (Event.LastSeen: when). A session reports what it knows after
 	// connecting and then changes; the hub forgets it all on disconnect.
 	EvPresence
 	// EvChatFlags: the account's settings of Chat.ID (mute, pin, archive)
@@ -369,6 +448,9 @@ const (
 	// EvChatFolders: the account's chat folders changed (ChatFolders); the
 	// chats' Folders come with the next chat list.
 	EvChatFolders
+	// EvPeerRead: the other side read the account's messages of Chat.ID up
+	// to Chat.PeerRead (0: only a topic's point moved; reload the topics).
+	EvPeerRead
 )
 
 // Event is something a session reports. The account fields are filled by
@@ -385,6 +467,8 @@ type Event struct {
 	Mail *Mail
 	// EvPresence: whether the peer of Chat is online.
 	Online bool
+	// EvPresence: when the peer was last online, if known.
+	LastSeen LastSeen
 	// EvChatFlags: what changed.
 	Flags *ChatFlags
 }

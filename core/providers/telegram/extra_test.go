@@ -129,16 +129,71 @@ func TestPresence(t *testing.T) {
 	s.sink = sink
 	s.learn(users, nil)
 	s.learn(users, nil) // nothing changed
-	s.setPresence(presence{"u1", isOnline(&tg.UserStatusOffline{})})
+	left := &tg.UserStatusOffline{WasOnline: 1700000000}
+	s.setPresence(presence{"u1", isOnline(left), lastSeen(left)})
 	var got []model.Event
 	for len(sink.ch) > 0 {
 		got = append(got, <-sink.ch)
 	}
-	if len(got) != 2 || got[0].Kind != model.EvPresence || got[0].Chat.ID != "u1" || !got[0].Online ||
-		got[1].Chat.ID != "u1" || got[1].Online {
+	if len(got) != 3 || got[0].Kind != model.EvPresence || got[0].Chat.ID != "u1" || !got[0].Online ||
+		got[1].Chat.ID != "u2" || got[1].Online || got[1].LastSeen.At.Unix() != 1 ||
+		got[2].Chat.ID != "u1" || got[2].Online || got[2].LastSeen.At.Unix() != 1700000000 {
 		t.Fatalf("events: %+v", got)
+	}
+	if lastSeen(&tg.UserStatusRecently{}).Rough != model.SeenRecently || lastSeen(&tg.UserStatusEmpty{}).Known() {
+		t.Fatal("rough last seen")
+	}
+	if c := s.dialogChat(&tg.Dialog{Peer: &tg.PeerUser{UserID: 2}, ReadOutboxMaxID: 9}, nil); c.PeerRead != 9 {
+		t.Fatalf("read point: %+v", c)
 	}
 	if isOnline(&tg.UserStatusOnline{Expires: 1}) {
 		t.Fatal("an expired online status is online")
+	}
+}
+
+func TestDeleteRights(t *testing.T) {
+	s := &session{
+		users: map[string]model.User{"u5": {ID: "u5", Name: "Ann"}}, titles: map[string]string{}, kinds: map[string]model.ChatKind{},
+		photos: map[string]int64{}, access: map[string]model.ChatAccess{}, forums: map[string]bool{}, outside: map[string]bool{},
+		peers: &peerStore{m: map[string]int64{}},
+	}
+	admin := &tg.Chat{ID: 2, Title: "admin"}
+	admin.SetAdminRights(tg.ChatAdminRights{DeleteMessages: true})
+	s.learn(nil, []tg.ChatClass{
+		&tg.Chat{ID: 1, Title: "plain"}, admin,
+		&tg.Channel{ID: 3, Title: "super", Megagroup: true}, &tg.Channel{ID: 4, Title: "mine", Megagroup: true, Creator: true},
+	})
+	// A short form carries no rights: the known ones stay.
+	s.learn(nil, []tg.ChatClass{&tg.Channel{ID: 4, Title: "mine", Megagroup: true, Min: true}})
+	for key, want := range map[string][2]bool{"u5": {true, false}, "g1": {false, false}, "g2": {true, false}, "c3": {false, true}, "c4": {true, true}} {
+		if c := s.chatInfo(key); c.DeleteAny != want[0] || c.NoDeleteForMe != want[1] {
+			t.Errorf("%s: any %v, no for-me %v", key, c.DeleteAny, c.NoDeleteForMe)
+		}
+	}
+}
+
+func TestReactionsIn(t *testing.T) {
+	rs := tg.MessageReactions{Results: []tg.ReactionCount{{Reaction: &tg.ReactionEmoji{Emoticon: "👍"}, Count: 2}}}
+	rs.Results[0].SetChosenOrder(1)
+	msg := &tg.Message{ID: 7, PeerID: &tg.PeerChannel{ChannelID: 1}}
+	msg.SetReactions(rs)
+	want := model.Reaction{Emoji: "👍", Count: 2, Mine: true}
+	cases := map[string]tg.UpdatesClass{
+		"updates":  &tg.Updates{Updates: []tg.UpdateClass{&tg.UpdateMessageReactions{MsgID: 7, Reactions: rs}}},
+		"combined": &tg.UpdatesCombined{Updates: []tg.UpdateClass{&tg.UpdateMessageReactions{MsgID: 7, Reactions: rs}}},
+		"short":    &tg.UpdateShort{Update: &tg.UpdateMessageReactions{MsgID: 7, Reactions: rs}},
+		"edit":     &tg.Updates{Updates: []tg.UpdateClass{&tg.UpdateEditChannelMessage{Message: msg}}},
+	}
+	for name, res := range cases {
+		out, ok := reactionsIn(res, 7)
+		if !ok || len(out) != 1 || out[0] != want {
+			t.Errorf("%s: %v %+v", name, ok, out)
+		}
+	}
+	if _, ok := reactionsIn(&tg.Updates{}, 7); ok {
+		t.Error("empty updates: found")
+	}
+	if _, ok := reactionsIn(&tg.Updates{Updates: []tg.UpdateClass{&tg.UpdateMessageReactions{MsgID: 8, Reactions: rs}}}, 7); ok {
+		t.Error("other message: found")
 	}
 }

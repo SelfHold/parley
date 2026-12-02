@@ -76,6 +76,15 @@ type errLogin struct{ detail string }
 
 func (e *errLogin) Error() string { return "vk teams: sign-in rejected: " + e.detail }
 
+// errHTTP: a WIM request got a non-200 HTTP answer. path has no query (the
+// query carries the aimsid).
+type errHTTP struct {
+	code int
+	path string
+}
+
+func (e *errHTTP) Error() string { return fmt.Sprintf("vk teams: %s: HTTP %d", e.path, e.code) }
+
 // noURL drops the request URL from a transport error: it carries the aimsid.
 func noURL(err error) error {
 	var ue *url.Error
@@ -124,7 +133,7 @@ func (s *server) wimDo(ctx context.Context, method, rawURL string, form url.Valu
 		return err
 	}
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("vk teams: HTTP %d", resp.StatusCode)
+		return &errHTTP{code: resp.StatusCode, path: req.URL.Path}
 	}
 	var w wimResponse
 	if err := json.Unmarshal(data, &w); err != nil {
@@ -219,7 +228,7 @@ func (s *server) startSession(ctx context.Context, devID, token, key string, tim
 	p := url.Values{
 		"a": {token}, "f": {"json"}, "k": {devID}, "events": {startEvents},
 		"clientName": {"Parley"}, "imf": {"plain"}, "invisible": {"false"}, "view": {"online"},
-		"includePresenceFields": {"aimId,displayId,friendly,state,userType"},
+		"includePresenceFields": {"aimId,displayId,friendly,state,userType,lastseen,userState"},
 		"sessionTimeout":        {"2592000"}, "nonce": {s.reqID()},
 	}
 	sign(http.MethodPost, u, p, key, time.Now().Unix()+timeOffset)
@@ -319,6 +328,12 @@ func (s *server) fetchEvents(ctx context.Context, fetchURL string, timeout time.
 	defer cancel()
 	var r fetchResult
 	err = s.wimDo(ctx, http.MethodGet, u.String(), nil, &r)
+	// A poll address whose session or bos node is gone is answered with a
+	// bare HTTP 404, not a WIM status: the session has to be started anew.
+	var he *errHTTP
+	if errors.As(err, &he) && he.code == http.StatusNotFound {
+		err = &errSession{detail: he.Error() + " (the poll address is gone)"}
+	}
 	return r, err
 }
 
@@ -333,13 +348,32 @@ type person struct {
 	// State is the presence: "online", "mobile", "occupied", "away",
 	// "offline" (the presence event and buddylist; unverified).
 	State string `json:"state"`
+	// When they were last online, Unix seconds, in the person or in its
+	// userState, as ICQ New has it (unverified).
+	LastSeen  wInt `json:"lastseen"`
+	UserState struct {
+		State    string `json:"state"`
+		LastSeen wInt   `json:"lastseen"`
+	} `json:"userState"`
+}
+
+// lastSeen is when p was last online; unknown when p does not tell.
+func (p person) lastSeen() (l model.LastSeen) {
+	if at := max(p.LastSeen, p.UserState.LastSeen); at > 0 {
+		l.At = time.Unix(int64(at), 0)
+	}
+	return l
 }
 
 // online tells whether p is online; known is false when p has no state.
 func (p person) online() (on, known bool) {
-	switch p.State {
+	state := p.State
+	if state == "" {
+		state = p.UserState.State
+	}
+	switch state {
 	case "":
-		return false, false
+		return false, p.lastSeen().Known()
 	case "online", "mobile", "occupied":
 		return true, true
 	}
@@ -723,6 +757,10 @@ type dlgState struct {
 	Yours     struct {
 		LastRead json.Number `json:"lastRead"`
 	} `json:"yours"`
+	// Theirs is what the other side has read (ICQ New's field; unverified).
+	Theirs struct {
+		LastRead wInt `json:"lastRead"`
+	} `json:"theirs"`
 	DelUpTo json.Number `json:"delUpto"`
 	// ParentTopic: this dialog is the thread of that message.
 	ParentTopic *wTopic `json:"parentTopic"`
@@ -1116,6 +1154,41 @@ func (s *server) getReactions(ctx context.Context, aimsid, chat string, ids []in
 	}
 	err := s.rapiCall(ctx, aimsid, "reaction/get", map[string]any{"chatId": chat, "msgIds": ids}, &r)
 	return r.Reactions, err
+}
+
+// wReactor is one person's reaction in reaction/list (UNVERIFIED: the
+// desktop client's request; the person may come as an object or an id).
+type wReactor struct {
+	User     person `json:"user"`
+	UserID   string `json:"userId"`
+	Reaction string `json:"reaction"`
+	Time     wInt   `json:"time"`
+}
+
+func (r wReactor) id() string {
+	if id := r.User.id(); id != "" {
+		return id
+	}
+	return r.UserID
+}
+
+// listReactions returns who reacted to a message, newest first, a page at a
+// time: older than olderThan (0: the newest); exhausted when no more.
+func (s *server) listReactions(ctx context.Context, aimsid, chat string, msgID, olderThan int64, limit int) (out []wReactor, oldest int64, exhausted bool, err error) {
+	params := map[string]any{"chatId": chat, "msgId": msgID, "reaction": "", "limit": limit}
+	if olderThan != 0 {
+		params["olderThan"] = olderThan
+	}
+	var r struct {
+		Reactions []wReactor `json:"reactions"`
+		Users     []wReactor `json:"users"`
+		Oldest    wInt       `json:"oldest"`
+		Exhausted bool       `json:"exhausted"`
+	}
+	if err := s.rapiCall(ctx, aimsid, "reaction/list", params, &r); err != nil {
+		return nil, 0, false, err
+	}
+	return append(r.Reactions, r.Users...), int64(r.Oldest), r.Exhausted, nil
 }
 
 // --- shared files ---------------------------------------------------------

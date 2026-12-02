@@ -124,6 +124,39 @@ func (s *session) emitReactions(ctx context.Context, sink provider.Sink, chatID,
 	sink.Emit(model.Event{Kind: model.EvReactions, Message: &model.Message{ChatID: chatID, ID: ts, Reactions: rs}})
 }
 
+// Viewers tells who reacted to a message (reactions.get names them; Slack
+// tells neither when nor who read it).
+func (s *session) Viewers(ctx context.Context, chatID, msgID string) (model.Viewers, error) {
+	var r struct {
+		Message wMessage `json:"message"`
+	}
+	q := url.Values{"channel": {chatID}, "timestamp": {msgID}, "full": {"true"}}
+	if err := s.call(ctx, "reactions.get", q, &r); err != nil {
+		return model.Viewers{}, err
+	}
+	return model.Viewers{List: viewersOf(r.Message.Reactions, func(id string) model.User { return s.userOf(ctx, id) })}, nil
+}
+
+// viewersOf turns reactions with their people into one entry per person,
+// in the order Slack lists them.
+func viewersOf(rs []wReaction, user func(string) model.User) []model.Viewer {
+	var out []model.Viewer
+	at := map[string]int{}
+	for _, r := range rs {
+		e := emojiOf(r.Name)
+		for _, id := range r.Users {
+			i, ok := at[id]
+			if !ok {
+				i = len(out)
+				at[id] = i
+				out = append(out, model.Viewer{User: user(id)})
+			}
+			out[i].Reactions = append(out[i].Reactions, e)
+		}
+	}
+	return out
+}
+
 func (s *session) React(ctx context.Context, chatID, msgID, emoji string, on bool) ([]model.Reaction, error) {
 	method := "reactions.add"
 	if !on {
@@ -243,3 +276,6 @@ func (s *session) Edit(ctx context.Context, chatID, msgID, text string) (model.M
 	}
 	return model.Message{ChatID: chatID, ID: msgID, Text: d.Text, Format: d.Spans, Edited: time.Now(), Outgoing: true}, nil
 }
+
+// TellsReads: Slack tells only who reacted.
+func (s *session) TellsReads() bool { return false }

@@ -340,6 +340,9 @@ type vkUser struct {
 	Photo     string `json:"photo_100"`
 	Deactiv   string `json:"deactivated"`
 	Online    int    `json:"online"`
+	LastSeen  *struct {
+		Time int64 `json:"time"`
+	} `json:"last_seen,omitempty"`
 }
 
 func (u vkUser) name() string {
@@ -352,7 +355,7 @@ func (u vkUser) name() string {
 
 func (s *server) usersGet(ctx context.Context, accessToken, ids string) ([]vkUser, error) {
 	raw, err := s.method(ctx, "users.get", accessToken, map[string]string{
-		"user_ids": ids, "fields": "photo_100,screen_name,online",
+		"user_ids": ids, "fields": "photo_100,screen_name,online,last_seen",
 	})
 	if err != nil {
 		return nil, err

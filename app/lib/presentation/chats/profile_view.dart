@@ -115,6 +115,8 @@ class _ProfileViewState extends State<ProfileView> {
     final title = chat?.title.isNotEmpty ?? false ? chatTitle(chat!) : (p?.title ?? '');
     final photo = p != null && p.avatarUrl.isNotEmpty ? p.avatarUrl : (chat?.avatarUrl ?? '');
     final online = (chat?.online ?? false) || (p?.online ?? false);
+    final at = p != null && p.lastSeenMs > Int64.ZERO ? p.lastSeenMs : (chat?.lastSeenMs ?? Int64.ZERO);
+    final seen = formatLastSeen(at, chat?.lastSeenRough ?? pb.SeenRough.SEEN_ROUGH_UNSPECIFIED);
     final where = [if (account != null) account.name, providerName(provider, m.provider(provider))].where((s) => s.isNotEmpty).join(' · ');
 
     final status = <String>[
@@ -125,8 +127,8 @@ class _ProfileViewState extends State<ProfileView> {
       },
       if (kind == pb.ChatKind.CHAT_KIND_DIRECT && online)
         tr('online', 'в сети')
-      else if (kind == pb.ChatKind.CHAT_KIND_DIRECT && p != null && p.lastSeenMs > Int64.ZERO)
-        '${tr('last seen', 'был(а) в сети')} ${formatChatTime(p.lastSeenMs)}',
+      else if (kind == pb.ChatKind.CHAT_KIND_DIRECT && chat?.saved != true && seen.isNotEmpty)
+        seen,
       if (kind != pb.ChatKind.CHAT_KIND_DIRECT && p != null && p.members > 0)
         '${p.members} ${members(p.members, channel: kind == pb.ChatKind.CHAT_KIND_CHANNEL)}',
     ];
@@ -198,8 +200,12 @@ class _ProfileViewState extends State<ProfileView> {
           for (final u in p.memberList)
             HmListItem(
               dense: true,
-              leading: MediaAvatar(account: widget.chat.account, photo: u.avatarUrl, label: u.name, color: providerColor(provider), size: 28),
+              leading: MediaAvatar(account: widget.chat.account, photo: u.avatarUrl, label: u.name, color: providerColor(provider), size: 28, online: u.online),
               title: Text(u.name.isNotEmpty ? u.name : u.id),
+              subtitle: switch (u.online ? tr('online', 'в сети') : formatLastSeen(u.lastSeenMs, u.lastSeenRough)) {
+                '' => null,
+                final s => Text(s, style: HmText.footer.copyWith(color: u.online ? HmColors.ok : null)),
+              },
               trailing: u.username.isNotEmpty && u.username != u.name ? Text('@${u.username}', style: HmText.footer) : null,
             ),
           if (p.members > p.memberList.length)

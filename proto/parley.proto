@@ -99,12 +99,15 @@ service Parley {
   // Adds or takes back the account's reaction; returns the message with
   // its new reactions (a KIND_MESSAGE_EDIT follows).
   rpc React(ReactRequest) returns (Message);
+  // Who read a message and who reacted to it, latest first, as far as the
+  // messenger tells. Not cached. CAPABILITY_VIEWERS.
+  rpc Viewers(ViewersRequest) returns (ViewersReply);
   // Replaces the text of one of the account's own messages; returns the
   // message as it is now (a KIND_MESSAGE_EDIT follows). CAPABILITY_EDIT.
   rpc Edit(EditRequest) returns (Message);
-  // Deletes the account's own messages of one chat for everyone
-  // (CAPABILITY_DELETE) or only for this account (for_all false,
-  // CAPABILITY_DELETE_FOR_ME); KIND_MESSAGE_DELETE (KIND_THREAD_MESSAGE
+  // Deletes messages of one chat for everyone (CAPABILITY_DELETE; other
+  // people's where Chat.delete_any) or only for this account (for_all
+  // false, CAPABILITY_DELETE_FOR_ME unless Chat.no_delete_for_me); KIND_MESSAGE_DELETE (KIND_THREAD_MESSAGE
   // with deleted for thread replies) follows.
   rpc Delete(DeleteRequest) returns (Empty);
   // A link's preview from its page's Open Graph tags, fetched by the core
@@ -126,6 +129,17 @@ service Parley {
   // Chat folders of the accounts (CAPABILITY_CHAT_FOLDERS: Telegram).
   // KIND_CHAT_FOLDERS tells they changed.
   rpc ChatFolders(AccountsRequest) returns (ChatFoldersReply);
+  // Messenger links (CAPABILITY_LINKS: Telegram's tg:// and t.me). The
+  // enabled accounts whose messenger owns a link, in account order; none:
+  // the link is not a messenger's (open it in the browser).
+  rpc LinkAccounts(LinkRequest) returns (LinkAccountsReply);
+  // What a link names for an account: a chat to open (LinkTarget.chat; a
+  // KIND_CHAT follows, it is new to the list when it was not there) or a
+  // chat to join. NotFound: a wrong or expired link.
+  rpc OpenLink(LinkRequest) returns (LinkTarget);
+  // Joins the chat a link names: LinkTarget.chat, or request without a
+  // chat when a join request was sent to the chat's admins.
+  rpc JoinLink(LinkRequest) returns (LinkTarget);
 
   // 1:1 calls (CAPABILITY_CALLS). Media runs in the app as a standard
   // WebRTC peer connection: the core passes its offer, answer, candidates
@@ -272,6 +286,10 @@ enum Capability {
   CAPABILITY_MENTIONS = 16; // Members, SendRequest.mentions
   CAPABILITY_CHAT_FOLDERS = 17; // ChatFolders, Chat.folders
   CAPABILITY_MANAGE_CHATS = 18; // ManageChat with Account.chat_actions
+  CAPABILITY_READ_RECEIPTS = 19; // Chat.peer_read, Topic.peer_read
+  CAPABILITY_VIEWERS = 20; // Viewers: who reacted
+  CAPABILITY_READERS = 21; // Viewers also tells who read (direct chats, groups) or a post's views
+  CAPABILITY_LINKS = 22; // LinkAccounts, OpenLink, JoinLink
 }
 
 // Something the account does to one of its chats (ManageChat).
@@ -382,6 +400,8 @@ message User {
   string username = 3;
   string avatar_url = 4; // a media ref (Media), not a URL to open
   bool online = 5;       // set only in MembersReply: live, never stored
+  int64 last_seen_ms = 6; // as in Chat
+  SeenRough last_seen_rough = 7;
 }
 
 enum ChatKind {
@@ -389,6 +409,14 @@ enum ChatKind {
   CHAT_KIND_DIRECT = 1;
   CHAT_KIND_GROUP = 2;
   CHAT_KIND_CHANNEL = 3;
+}
+
+// A last-seen time the person hides, as the messenger rounds it.
+enum SeenRough {
+  SEEN_ROUGH_UNSPECIFIED = 0;
+  SEEN_ROUGH_RECENTLY = 1;
+  SEEN_ROUGH_WEEK = 2;
+  SEEN_ROUGH_MONTH = 3;
 }
 
 message Chat {
@@ -418,6 +446,18 @@ message Chat {
   // Ids of the account's chat folders the chat is in by their rules
   // (see ChatFolder).
   repeated string folders = 16;
+  // A direct chat: when the other person was last online (live, not
+  // cached). 0 with a rough value: only roughly known; both 0: unknown.
+  int64 last_seen_ms = 17;
+  SeenRough last_seen_rough = 18;
+  // The account's messages with seq up to this were read by the other side
+  // (a group: by somebody). CAPABILITY_READ_RECEIPTS.
+  int64 peer_read = 19;
+  // Other people's messages can be deleted for everyone here too.
+  bool delete_any = 20;
+  // Nothing can be deleted only for this account here, whatever
+  // CAPABILITY_DELETE_FOR_ME says.
+  bool no_delete_for_me = 21;
 }
 
 message ManageChatRequest {
@@ -473,6 +513,7 @@ message Attachment {
   int32 width = 7;  // pixels, 0: unknown
   int32 height = 8;
   int32 duration_ms = 9;
+  bool inline = 10; // mail: shown inside Mail.html
 }
 
 message Reaction {
@@ -523,6 +564,8 @@ message Message {
   // The text as Markdown for the composer when it differs from text (the
   // account's own messages only).
   string markdown = 22;
+  // Order within the chat, for Chat.peer_read (0: unknown).
+  int64 seq = 23;
 }
 
 enum TextStyle {
@@ -571,6 +614,7 @@ message Topic {
   bool hidden = 7; // the general topic, collapsed
   Message last_message = 8;
   int64 updated_ms = 9;
+  int64 peer_read = 10; // as Chat.peer_read, for this topic
 }
 
 message TopicsReply { repeated Topic topics = 1; }
@@ -581,6 +625,26 @@ message ReactRequest {
   string message_id = 3;
   string emoji = 4;
   bool on = 5; // false: take the reaction back
+}
+
+message ViewersRequest {
+  string account_id = 1;
+  string chat_id = 2;
+  string message_id = 3;
+}
+
+// A person who read a message or reacted to it.
+message Viewer {
+  User user = 1;
+  int64 read_ms = 2;    // when they read it; 0: not told
+  repeated string reactions = 3; // their reactions (as Reaction.emoji)
+  int64 reacted_ms = 4;          // when they reacted (the latest); 0: not told
+}
+
+message ViewersReply {
+  repeated Viewer viewers = 1;
+  bool reads = 2;  // the list tells who read it (else only who reacted)
+  int32 views = 3; // people who saw it, not named (channel posts); 0: not told
 }
 
 message EditRequest {
@@ -624,6 +688,28 @@ message LinkPreviewReply {
   string description = 4;
   bytes image = 5; // empty: none
   string image_mime = 6;
+}
+
+message LinkRequest {
+  string account_id = 1; // empty for LinkAccounts
+  string url = 2;
+}
+
+message LinkAccountsReply {
+  repeated string account_ids = 1;
+}
+
+// What a messenger link names: a chat to open, or one to join.
+message LinkTarget {
+  Chat chat = 1; // set: open it; the rest is empty
+  string title = 2;
+  string about = 3;
+  string avatar_url = 4; // a media ref (Media); empty: none
+  ChatKind kind = 5;
+  int32 members = 6; // 0: unknown
+  // Joining sends a request the chat's admins approve. From JoinLink
+  // without chat: the request was sent.
+  bool request = 7;
 }
 
 message ProfileRequest {
@@ -947,8 +1033,9 @@ message Mail {
   bool starred = 13;
   bool has_attachments = 14;
   // GetMail only. text is the visible text (of the HTML part when there is
-  // one) and format its styles; html is the original HTML part, if any.
-  // Remote content in it is not loaded by the core.
+  // one) and format its styles; html is the HTML part, sanitized: no scripts and
+  // nothing remote; its own pictures are "parley-media:<escaped media ref>".
+  // Empty when the part is only plain text.
   string text = 15;
   string html = 16;
   repeated Attachment attachments = 17;

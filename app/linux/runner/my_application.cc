@@ -6,11 +6,18 @@
 #endif
 
 #include "flutter/generated_plugin_registrant.h"
+#include "scale_watch.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
   FlMethodChannel* files;
+  // "dev.selfhold.parley/links" (lib/data/link_inbox.dart): links the app
+  // was opened with (tg://join?invite=..., https://t.me/...), kept until
+  // the app takes them.
+  FlMethodChannel* links;
+  GPtrArray* pending_links;
+  GtkWindow* window;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -111,11 +118,52 @@ static void files_call_cb(FlMethodChannel* channel, FlMethodCall* call,
                                 clipboard_got_targets, g_object_ref(call));
 }
 
-// Implements GApplication::activate.
+// "take": the links that came since the last take, as a list of strings.
+static void links_call_cb(FlMethodChannel* channel, FlMethodCall* call,
+                          gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  if (g_strcmp0(fl_method_call_get_name(call), "take") != 0) {
+    fl_method_call_respond_not_implemented(call, nullptr);
+    return;
+  }
+  g_autoptr(FlValue) list = fl_value_new_list();
+  for (guint i = 0; i < self->pending_links->len; i++) {
+    fl_value_append_take(list, fl_value_new_string(static_cast<const gchar*>(
+                                   g_ptr_array_index(self->pending_links, i))));
+  }
+  g_ptr_array_set_size(self->pending_links, 0);
+  fl_method_call_respond_success(call, list, nullptr);
+}
+
+// Whether a command-line argument is a link to open (not a flag or a
+// Dart entrypoint argument).
+static gboolean is_link(const gchar* arg) {
+  return g_str_has_prefix(arg, "tg:") || g_str_has_prefix(arg, "https://") ||
+         g_str_has_prefix(arg, "http://");
+}
+
+// Keeps a link for the app and tells it, when it runs, to take it.
+static void add_link(MyApplication* self, const gchar* uri) {
+  g_ptr_array_add(self->pending_links, g_strdup(uri));
+  if (self->links != nullptr) {
+    fl_method_channel_invoke_method(self->links, "changed", nullptr, nullptr,
+                                    nullptr, nullptr);
+  }
+}
+
+// Implements GApplication::activate. A second activation (the app started
+// again, a link opened) shows the window that is already there.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
+  if (self->window != nullptr) {
+    gtk_window_present(self->window);
+    return;
+  }
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
+  self->window = window;
+  g_object_add_weak_pointer(G_OBJECT(window),
+                            reinterpret_cast<gpointer*>(&self->window));
 
   // No system title bar: the app draws its own (window_manager, see
   // lib/core/desktop/desktop_window.dart). The title stays for the taskbar.
@@ -128,8 +176,7 @@ static void my_application_activate(GApplication* application) {
   if (exe != nullptr) {
     g_autofree gchar* dir = g_path_get_dirname(exe);
     g_autofree gchar* icon = g_build_filename(
-        dir, "data", "flutter_assets", "assets", "icon", "parley.png",
-        nullptr);
+        dir, "data", "flutter_assets", "assets", "icon", "parley.png", nullptr);
     gtk_window_set_icon_from_file(window, icon, nullptr);
   }
 
@@ -147,6 +194,7 @@ static void my_application_activate(GApplication* application) {
   fl_view_set_background_color(view, &background_color);
   gtk_widget_show(GTK_WIDGET(view));
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
+  scale_watch_attach(window);
 
   // Show the window when Flutter renders.
   // Requires the view to be realized so we can start rendering.
@@ -163,17 +211,49 @@ static void my_application_activate(GApplication* application) {
       "dev.selfhold.parley/files", FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(self->files, files_call_cb, self,
                                             nullptr);
+  g_clear_object(&self->links);
+  self->links = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "dev.selfhold.parley/links", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(self->links, links_call_cb, self,
+                                            nullptr);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
-// Implements GApplication::local_command_line.
+// Implements GApplication::open: links from the command line of this or
+// (over D-Bus) a second launch, e.g. the desktop's tg:// handler.
+static void my_application_open(GApplication* application, GFile** files,
+                                gint n_files, const gchar* hint) {
+  MyApplication* self = MY_APPLICATION(application);
+  for (gint i = 0; i < n_files; i++) {
+    g_autofree gchar* uri = g_file_get_uri(files[i]);
+    if (uri != nullptr) add_link(self, uri);
+  }
+  my_application_activate(application);
+}
+
+// Implements GApplication::local_command_line. Links among the arguments
+// are opened: here, or in the instance that already runs (release builds
+// are unique per user; it gets them over D-Bus and this process exits).
 static gboolean my_application_local_command_line(GApplication* application,
                                                   gchar*** arguments,
                                                   int* exit_status) {
   MyApplication* self = MY_APPLICATION(application);
-  // Strip out the first argument as it is the binary name.
-  self->dart_entrypoint_arguments = g_strdupv(*arguments + 1);
+  // Strip out the first argument as it is the binary name; links are not
+  // the Dart entrypoint's.
+  g_autoptr(GPtrArray) dart_args = g_ptr_array_new();
+  g_autoptr(GPtrArray) files = g_ptr_array_new_with_free_func(g_object_unref);
+  for (gchar** a = *arguments + 1; *a != nullptr; a++) {
+    if (is_link(*a)) {
+      g_ptr_array_add(files, g_file_new_for_uri(*a));
+    } else {
+      g_ptr_array_add(dart_args, g_strdup(*a));
+    }
+  }
+  g_ptr_array_add(dart_args, nullptr);
+  self->dart_entrypoint_arguments = reinterpret_cast<gchar**>(
+      g_ptr_array_free(g_steal_pointer(&dart_args), FALSE));
 
   g_autoptr(GError) error = nullptr;
   if (!g_application_register(application, nullptr, &error)) {
@@ -182,7 +262,12 @@ static gboolean my_application_local_command_line(GApplication* application,
     return TRUE;
   }
 
-  g_application_activate(application);
+  if (files->len > 0) {
+    g_application_open(application, reinterpret_cast<GFile**>(files->pdata),
+                       static_cast<gint>(files->len), "");
+  } else {
+    g_application_activate(application);
+  }
   *exit_status = 0;
 
   return TRUE;
@@ -211,11 +296,14 @@ static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   g_clear_object(&self->files);
+  g_clear_object(&self->links);
+  g_clear_pointer(&self->pending_links, g_ptr_array_unref);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
 static void my_application_class_init(MyApplicationClass* klass) {
   G_APPLICATION_CLASS(klass)->activate = my_application_activate;
+  G_APPLICATION_CLASS(klass)->open = my_application_open;
   G_APPLICATION_CLASS(klass)->local_command_line =
       my_application_local_command_line;
   G_APPLICATION_CLASS(klass)->startup = my_application_startup;
@@ -223,7 +311,9 @@ static void my_application_class_init(MyApplicationClass* klass) {
   G_OBJECT_CLASS(klass)->dispose = my_application_dispose;
 }
 
-static void my_application_init(MyApplication* self) {}
+static void my_application_init(MyApplication* self) {
+  self->pending_links = g_ptr_array_new_with_free_func(g_free);
+}
 
 MyApplication* my_application_new() {
   // Set the program name to the application ID, which helps various systems
@@ -232,7 +322,16 @@ MyApplication* my_application_new() {
   // the application to be recognized beyond its binary name.
   g_set_prgname(APPLICATION_ID);
 
+  // Release builds run once per user: starting the app again (or opening a
+  // tg:// link) shows the running window. Debug builds stay non-unique so
+  // that a development run does not hand over to an installed Parley.
+#ifdef NDEBUG
+  GApplicationFlags flags = G_APPLICATION_HANDLES_OPEN;
+#else
+  GApplicationFlags flags = static_cast<GApplicationFlags>(
+      G_APPLICATION_HANDLES_OPEN | G_APPLICATION_NON_UNIQUE);
+#endif
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID, "flags",
-                                     G_APPLICATION_NON_UNIQUE, nullptr));
+                                     flags, nullptr));
 }

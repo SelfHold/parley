@@ -183,6 +183,8 @@ func toStatus(err error) error {
 		return status.Error(codes.AlreadyExists, err.Error())
 	case errors.Is(err, vault.ErrBadPassword):
 		return status.Error(codes.PermissionDenied, err.Error())
+	case errors.Is(err, provider.ErrBadLink):
+		return status.Error(codes.NotFound, err.Error())
 	case errors.Is(err, provider.ErrOffline):
 		return status.Error(codes.Unavailable, err.Error())
 	case errors.Is(err, provider.ErrAuth), errors.Is(err, store.ErrLocked):
@@ -892,6 +894,22 @@ func (s *Service) React(ctx context.Context, r *pb.ReactRequest) (*pb.Message, e
 		return nil, toStatus(err)
 	}
 	return messageToPB(&m), nil
+}
+
+func (s *Service) Viewers(ctx context.Context, r *pb.ViewersRequest) (*pb.ViewersReply, error) {
+	h, err := s.hub()
+	if err != nil {
+		return nil, err
+	}
+	v, err := h.Viewers(ctx, r.AccountId, r.ChatId, r.MessageId)
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	out := &pb.ViewersReply{Reads: v.Reads, Views: int32(v.Views), Viewers: make([]*pb.Viewer, len(v.List))}
+	for i, x := range v.List {
+		out.Viewers[i] = &pb.Viewer{User: userToPB(x.User), ReadMs: ms(x.Read), Reactions: x.Reactions, ReactedMs: ms(x.Reacted)}
+	}
+	return out, nil
 }
 
 func (s *Service) Media(ctx context.Context, r *pb.MediaRequest) (*pb.MediaReply, error) {

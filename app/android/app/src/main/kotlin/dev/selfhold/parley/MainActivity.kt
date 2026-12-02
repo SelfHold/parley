@@ -1,6 +1,7 @@
 package dev.selfhold.parley
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -14,8 +15,28 @@ import java.util.concurrent.Executors
 class MainActivity : FlutterFragmentActivity() {
     private val worker = Executors.newSingleThreadExecutor()
 
+    // Links the app was opened with (tg://, https://t.me), kept until the
+    // app takes them ("dev.selfhold.parley/links", lib/data/link_inbox.dart).
+    private val pendingLinks = mutableListOf<String>()
+    private var links: MethodChannel? = null
+
+    private fun keepLink(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val link = intent.dataString ?: return
+        pendingLinks.add(link)
+        links?.invokeMethod("changed", null)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        keepLink(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Not again when the activity is recreated: that link was taken.
+        if (savedInstanceState == null) keepLink(intent)
         // Android 13+: message notifications need the user's consent.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -38,6 +59,13 @@ class MainActivity : FlutterFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.selfhold.parley/biometric").setMethodCallHandler(Biometric(this))
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.selfhold.parley/files").setMethodCallHandler(Files(this, worker))
+        links = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.selfhold.parley/links").also {
+            it.setMethodCallHandler { call, result ->
+                if (call.method != "take") return@setMethodCallHandler result.notImplemented()
+                result.success(pendingLinks.toList())
+                pendingLinks.clear()
+            }
+        }
         // The video player keeps the screen on while it plays.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.selfhold.parley/wakelock").setMethodCallHandler { call, result ->
             if (call.method != "toggle") return@setMethodCallHandler result.notImplemented()

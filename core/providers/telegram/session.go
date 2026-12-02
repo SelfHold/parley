@@ -45,13 +45,15 @@ type session struct {
 	kinds   map[string]model.ChatKind
 	photos  map[string]int64            // chat id → photo id
 	access  map[string]model.ChatAccess // chat id → may the account write
+	deletes map[string]bool             // group or channel → may the account delete others' messages
 	forums  map[string]bool             // chat id → split into topics
 	outside map[string]bool             // channel the account is not in → its chat was removed
 	msgChat map[int]string
-	sink    provider.Sink   // while Run runs
-	online  map[string]bool // "u<id>" → reported online since Run connected
-	contact map[string]bool // "u<id>" → in the account's contacts
-	bots    map[string]bool // "u<id>" → a bot
+	sink    provider.Sink             // while Run runs
+	online  map[string]bool           // "u<id>" → reported online since Run connected
+	seen    map[string]model.LastSeen // "u<id>" → reported since Run connected
+	contact map[string]bool           // "u<id>" → in the account's contacts
+	bots    map[string]bool           // "u<id>" → a bot
 	// filters are the account's chat folders (folders.go); filtersOK: loaded.
 	filters   []tg.DialogFilterClass
 	filtersOK bool
@@ -126,11 +128,14 @@ func (s *session) learn(users []tg.UserClass, chats []tg.ChatClass) {
 			}
 			s.bots[key] = u.Bot
 			if st, ok := u.GetStatus(); ok && !u.Self && !u.Bot {
-				seen = append(seen, presence{key, isOnline(st)})
+				seen = append(seen, presence{key, isOnline(st), lastSeen(st)})
 			}
 		}
 	}
 	defer s.setPresence(seen...)
+	if s.deletes == nil {
+		s.deletes = map[string]bool{}
+	}
 	for _, cc := range chats {
 		switch c := cc.(type) {
 		case *tg.Chat:
@@ -138,6 +143,8 @@ func (s *session) learn(users []tg.UserClass, chats []tg.ChatClass) {
 			s.titles[key], s.kinds[key] = c.Title, model.ChatGroup
 			s.photos[key] = chatPhotoID(c.Photo)
 			s.access[key] = chatAccess(c)
+			admin, _ := c.GetAdminRights()
+			s.deletes[key] = c.Creator || admin.DeleteMessages
 		case *tg.ChatForbidden:
 			key := "g" + strconv.FormatInt(c.ID, 10)
 			s.titles[key], s.kinds[key] = c.Title, model.ChatGroup
@@ -153,6 +160,8 @@ func (s *session) learn(users []tg.UserClass, chats []tg.ChatClass) {
 			if !c.Min {
 				s.peers.set(key, c.AccessHash)
 				s.access[key] = channelAccess(c)
+				admin, _ := c.GetAdminRights()
+				s.deletes[key] = c.Creator || admin.DeleteMessages
 				if _, ok := s.outside[key]; c.Left && !ok {
 					s.outside[key] = false
 				} else if !c.Left {
@@ -176,6 +185,27 @@ func (s *session) learn(users []tg.UserClass, chats []tg.ChatClass) {
 type presence struct {
 	chat   string
 	online bool
+	seen   model.LastSeen
+}
+
+// lastSeen is what a Telegram status tells of the last time online: people
+// who hide it are seen "recently", "within a week" or "within a month".
+func lastSeen(st tg.UserStatusClass) model.LastSeen {
+	switch st := st.(type) {
+	case *tg.UserStatusOffline:
+		return model.LastSeen{At: time.Unix(int64(st.WasOnline), 0)}
+	case *tg.UserStatusOnline:
+		if at := time.Unix(int64(st.Expires), 0); at.Before(time.Now()) {
+			return model.LastSeen{At: at}
+		}
+	case *tg.UserStatusRecently:
+		return model.LastSeen{Rough: model.SeenRecently}
+	case *tg.UserStatusLastWeek:
+		return model.LastSeen{Rough: model.SeenWeek}
+	case *tg.UserStatusLastMonth:
+		return model.LastSeen{Rough: model.SeenMonth}
+	}
+	return model.LastSeen{}
 }
 
 // isOnline tells whether a Telegram status means online now.
@@ -193,14 +223,20 @@ func (s *session) setPresence(ps ...presence) {
 	sink := s.sink
 	var changed []presence
 	for _, p := range ps {
-		if sink != nil && s.online[p.chat] != p.online {
+		if sink != nil && (s.online[p.chat] != p.online || p.seen.Known() && s.seen[p.chat] != p.seen) {
+			if s.seen == nil {
+				s.seen = map[string]model.LastSeen{}
+			}
 			s.online[p.chat] = p.online
+			if p.seen.Known() {
+				s.seen[p.chat] = p.seen
+			}
 			changed = append(changed, p)
 		}
 	}
 	s.mu.Unlock()
 	for _, p := range changed {
-		sink.Emit(model.Event{Kind: model.EvPresence, Chat: &model.Chat{ID: p.chat}, Online: p.online})
+		sink.Emit(model.Event{Kind: model.EvPresence, Chat: &model.Chat{ID: p.chat}, Online: p.online, LastSeen: p.seen})
 	}
 }
 
@@ -269,6 +305,9 @@ func (s *session) chatInfo(key string) *model.Chat {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	c := &model.Chat{ID: key, Unread: -1, Kind: s.kinds[key], Title: s.titles[key], Access: s.access[key], Forum: s.forums[key]}
+	// In a direct chat both sides' messages can be deleted for both.
+	c.DeleteAny = key[0] == 'u' || s.deletes[key]
+	c.NoDeleteForMe = key[0] == 'c'
 	if id := s.photos[key]; id != 0 {
 		c.Avatar = avatarRef(key, id)
 	}
@@ -370,6 +409,7 @@ func (s *session) Run(ctx context.Context, sink provider.Sink) error {
 		s.mu.Lock()
 		s.api, s.gaps, s.self, s.selfID, s.sink = cl.API(), gaps, self, st.User.ID, sink
 		s.users[self.ID] = self
+		s.seen = nil
 		s.online = map[string]bool{} // the hub forgot it when the session went down
 		s.mu.Unlock()
 		defer func() {
@@ -474,6 +514,19 @@ func (s *session) handle(d tg.UpdateDispatcher, sink provider.Sink) {
 		sink.Emit(model.Event{Kind: model.EvRead, Chat: &model.Chat{ID: key, Unread: u.StillUnreadCount}})
 		return nil
 	})
+	peerRead := func(chat string, upTo int) error {
+		sink.Emit(model.Event{Kind: model.EvPeerRead, Chat: &model.Chat{ID: chat, PeerRead: int64(upTo)}})
+		return nil
+	}
+	d.OnReadHistoryOutbox(func(_ context.Context, _ tg.Entities, u *tg.UpdateReadHistoryOutbox) error {
+		return peerRead(peerKey(u.Peer), u.MaxID)
+	})
+	d.OnReadChannelOutbox(func(_ context.Context, _ tg.Entities, u *tg.UpdateReadChannelOutbox) error {
+		return peerRead("c"+strconv.FormatInt(u.ChannelID, 10), u.MaxID)
+	})
+	d.OnReadChannelDiscussionOutbox(func(_ context.Context, _ tg.Entities, u *tg.UpdateReadChannelDiscussionOutbox) error {
+		return peerRead("c"+strconv.FormatInt(u.ChannelID, 10), 0) // a topic's own point
+	})
 	d.OnMessageReactions(func(_ context.Context, _ tg.Entities, u *tg.UpdateMessageReactions) error {
 		if u.Reactions.Min {
 			return nil // without the account's own choice; the next history load brings it
@@ -489,7 +542,7 @@ func (s *session) handle(d tg.UpdateDispatcher, sink provider.Sink) {
 		self := u.UserID == s.selfID
 		s.mu.Unlock()
 		if !self {
-			s.setPresence(presence{"u" + strconv.FormatInt(u.UserID, 10), isOnline(u.Status)})
+			s.setPresence(presence{"u" + strconv.FormatInt(u.UserID, 10), isOnline(u.Status), lastSeen(u.Status)})
 		}
 		return nil
 	})
@@ -619,6 +672,7 @@ func (s *session) dialogChat(dlg *tg.Dialog, top map[string]model.Message) model
 	c.Unread, c.Pinned = dlg.UnreadCount, dlg.Pinned
 	c.Muted = dlg.NotifySettings.MuteUntil > int(time.Now().Unix())
 	c.Archived = dlg.FolderID == 1
+	c.PeerRead = int64(dlg.ReadOutboxMaxID)
 	if m, ok := top[key+"/"+strconv.Itoa(dlg.TopMessage)]; ok {
 		c.Last, c.Updated = &m, m.Time
 	}
@@ -884,6 +938,9 @@ func (s *session) Forward(ctx context.Context, fromChat string, msgIDs []string,
 	}
 	return out, nil
 }
+
+// ReadReceipts: see provider.Receipts.
+func (s *session) ReadReceipts() {}
 
 func (s *session) MarkRead(ctx context.Context, chatID, msgID string) error {
 	api, gaps, err := s.live()

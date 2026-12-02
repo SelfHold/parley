@@ -15,6 +15,9 @@ const _appId = 'dev.selfhold.parley';
 /// A Linux package installs the entry and icon system-wide. Then nothing is
 /// written, and the copies an earlier unpackaged run left are removed:
 /// user-level files take precedence and would hide the packaged ones.
+///
+/// The entry declares Telegram's tg:// links (x-scheme-handler/tg); the app
+/// becomes their default handler when there is none yet.
 Future<void> registerDesktopEntry() async {
   if (!Platform.isLinux || !kReleaseMode) return;
   try {
@@ -27,6 +30,7 @@ Future<void> registerDesktopEntry() async {
       for (final f in [userEntry, userIcon]) {
         if (await f.exists()) await f.delete();
       }
+      await _claimLinks();
       return;
     }
     final exe = Platform.resolvedExecutable;
@@ -44,20 +48,44 @@ Future<void> registerDesktopEntry() async {
       'Type=Application',
       'Name=Parley',
       'Comment=VK Teams, Slack and Telegram in one window',
-      'Exec="$exe"',
+      'Exec="$exe" %u',
       'Icon=${userIcon.path}',
       'Terminal=false',
       'Categories=Network;InstantMessaging;Chat;',
       'StartupWMClass=$_appId',
       'StartupNotify=true',
+      'MimeType=$_linkMime;',
       '',
     ].join('\n');
     if (!await userEntry.exists() || await userEntry.readAsString() != text) {
       await userEntry.parent.create(recursive: true);
       await userEntry.writeAsString(text, flush: true);
+      await _run('update-desktop-database', [userEntry.parent.path]);
     }
+    await _claimLinks();
   } catch (_) {
     // Cosmetic only: the app works without it.
+  }
+}
+
+/// The MIME type of Telegram's tg:// links.
+const _linkMime = 'x-scheme-handler/tg';
+
+/// Makes the app the handler of tg:// links when no app is (another
+/// Telegram client that already is keeps them).
+Future<void> _claimLinks() async {
+  final now = await _run('xdg-mime', ['query', 'default', _linkMime]);
+  if (now == null || now.trim().isNotEmpty) return;
+  await _run('xdg-mime', ['default', '$_appId.desktop', _linkMime]);
+}
+
+/// Runs a desktop tool; its output, null when it is missing or fails.
+Future<String?> _run(String exe, List<String> args) async {
+  try {
+    final r = await Process.run(exe, args).timeout(const Duration(seconds: 10));
+    return r.exitCode == 0 ? r.stdout as String : null;
+  } catch (_) {
+    return null;
   }
 }
 

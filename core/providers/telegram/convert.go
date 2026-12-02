@@ -180,13 +180,7 @@ func attachments(chat string, id int, media tg.MessageMediaClass) []model.Attach
 func reactionsOf(r tg.MessageReactions) []model.Reaction {
 	var out []model.Reaction
 	for _, rc := range r.Results {
-		var e string
-		switch x := rc.Reaction.(type) {
-		case *tg.ReactionEmoji:
-			e = x.Emoticon
-		case *tg.ReactionPaid:
-			e = "⭐"
-		}
+		e := reactionEmoji(rc.Reaction)
 		if e == "" {
 			continue
 		}

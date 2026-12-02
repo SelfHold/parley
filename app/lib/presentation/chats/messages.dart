@@ -1,8 +1,10 @@
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/format.dart';
 import '../../core/i18n.dart';
+import '../../core/theme/colors.dart';
 import '../../core/theme/typography.dart';
 import '../../data/rpc/core_client.dart';
 import '../../data/rpc/gen/parley.pbgrpc.dart' as pb;
@@ -40,6 +42,30 @@ String messagePreview(pb.Message m) {
 
 String senderName(pb.Message m) =>
     m.outgoing ? tr('You', 'Вы') : (m.sender.name.isNotEmpty ? m.sender.name : (m.sender.username.isNotEmpty ? m.sender.username : '?'));
+
+/// Whether the other side read [m]: null when there is nothing to mark
+/// (someone else's message, or the messenger does not tell). [peerRead] is
+/// the read point of the chat or topic the message is in.
+bool? readMark(pb.Account? account, pb.Message m, Int64 peerRead) {
+  if (!m.outgoing || m.service || m.deleted || m.seq <= Int64.ZERO) return null;
+  if (!(account?.capabilities ?? const []).contains(pb.Capability.CAPABILITY_READ_RECEIPTS)) return null;
+  return m.seq <= peerRead;
+}
+
+/// One check: sent. Two: read by the other side.
+class ReadMark extends StatelessWidget {
+  const ReadMark(this.read, {super.key});
+
+  final bool read;
+
+  @override
+  Widget build(BuildContext context) => Icon(
+    read ? Icons.done_all : Icons.done,
+    size: 14,
+    color: read ? HmColors.accent : HmColors.muted,
+    semanticLabel: read ? tr('Read', 'Прочитано') : tr('Sent', 'Отправлено'),
+  );
+}
 
 /// Messages sent together as one album (an unbroken run with the same
 /// `group`), shown as one message.
@@ -139,38 +165,77 @@ bool canEditMessage(pb.Account? account, pb.Message m) =>
     m.id.isNotEmpty &&
     m.text.isNotEmpty;
 
-/// The account's own message that it can delete (CAPABILITY_DELETE).
-bool canDeleteMessage(pb.Account? account, pb.Message m) =>
+/// [chat] lets the account delete a message for itself alone.
+bool _deletesForMe(pb.Account? account, pb.Chat? chat) =>
+    (account?.capabilities ?? const []).contains(pb.Capability.CAPABILITY_DELETE_FOR_ME) && !(chat?.noDeleteForMe ?? false);
+
+/// [m] can be deleted somehow: the account's own message, or someone's in a
+/// [chat] (null: unknown, own only) where it can be deleted for everyone or
+/// only here. A [thread]'s replies may live in another chat (Telegram
+/// comments), whose rights are unknown: own ones only.
+bool canDeleteMessage(pb.Account? account, pb.Chat? chat, pb.Message m, {String thread = ''}) =>
     (account?.capabilities ?? const []).contains(pb.Capability.CAPABILITY_DELETE) &&
-    m.outgoing &&
     !m.deleted &&
     !m.service &&
-    m.id.isNotEmpty;
+    m.id.isNotEmpty &&
+    (m.outgoing || chat != null && thread.isEmpty && (chat.deleteAny || _deletesForMe(account, chat)));
 
-/// Deletes the account's own messages of one chat (an album: all its
-/// parts) after asking how: for everyone, or only here when the messenger
-/// can (CAPABILITY_DELETE_FOR_ME). [thread]: they are replies in it.
-Future<void> deleteMessages(BuildContext context, pb.Account? account, List<pb.Message> msgs, {String thread = ''}) async {
-  if (msgs.isEmpty) return;
-  final forMe = (account?.capabilities ?? const []).contains(pb.Capability.CAPABILITY_DELETE_FOR_ME);
+/// What can be deleted of [msgs], and how: only here, for everyone.
+({List<pb.Message> msgs, bool forMe, bool forAll}) deleteScope(pb.Account? account, pb.Chat? chat, List<pb.Message> msgs, {String thread = ''}) {
+  final can = [
+    for (final m in msgs)
+      if (canDeleteMessage(account, chat, m, thread: thread)) m,
+  ];
+  return (
+    msgs: can,
+    forMe: can.isNotEmpty && _deletesForMe(account, chat),
+    forAll: can.isNotEmpty && can.every((m) => m.outgoing || (chat?.deleteAny ?? false)),
+  );
+}
+
+/// Deletes messages of one chat (an album: all its parts) after asking
+/// how: for everyone or only here, whichever works for all of them. Those
+/// that cannot be deleted stay. [thread]: they are replies in it. True when
+/// they were deleted.
+Future<bool> deleteMessages(BuildContext context, pb.Account? account, pb.Chat? chat, List<pb.Message> all, {String thread = ''}) async {
+  final (:msgs, :forMe, :forAll) = deleteScope(account, chat, all, thread: thread);
+  if (msgs.isEmpty) return false;
+  final live = all.where((m) => !m.deleted && !m.service).length;
+  final many = groupAlbums(msgs).length > 1;
   final api = context.read<CoreCubit>().api;
   final v = await showHmModal<String>(
     context,
-    title: tr('Delete the message?', 'Удалить сообщение?'),
-    size: HmModalSize.sm,
+    title: many ? tr('Delete the messages?', 'Удалить сообщения?') : tr('Delete the message?', 'Удалить сообщение?'),
+    size: forMe && forAll ? HmModalSize.md : HmModalSize.sm,
     body: (_) => Text(
-      forMe
-          ? tr('Delete it for everyone in the chat, or only for you.', 'Удалить его у всех в чате или только у себя.')
-          : tr('It is deleted for everyone in the chat.', 'Оно удалится у всех в чате.'),
+      [
+        if (forMe && forAll)
+          many
+              ? tr('Delete them for everyone in the chat, or only for you.', 'Удалить их у всех в чате или только у себя.')
+              : tr('Delete it for everyone in the chat, or only for you.', 'Удалить его у всех в чате или только у себя.')
+        else if (forAll)
+          many
+              ? tr('They are deleted for everyone in the chat.', 'Они удалятся у всех в чате.')
+              : tr('It is deleted for everyone in the chat.', 'Оно удалится у всех в чате.')
+        else
+          tr("Other people's messages can be deleted only for you.", 'Чужие сообщения можно удалить только у себя.'),
+        if (msgs.length < live)
+          tr('Will be deleted: ${msgs.length} of $live; the rest cannot be.', 'Будет удалено: ${msgs.length} из $live, остальные удалить нельзя.'),
+      ].join('\n'),
       style: HmText.body.copyWith(height: 1.5),
     ),
     actions: (ctx) => [
       HmButton(tr('Cancel', 'Отмена'), variant: HmVariant.neutral, onPressed: () => Navigator.pop(ctx)),
-      if (forMe) HmButton(tr('Only for me', 'Только у себя'), variant: HmVariant.neutral, onPressed: () => Navigator.pop(ctx, 'me')),
-      HmButton(tr('For everyone', 'У всех'), variant: HmVariant.red, onPressed: () => Navigator.pop(ctx, 'all')),
+      if (forMe)
+        HmButton(
+          tr('Only for me', 'Только у себя'),
+          variant: forAll ? HmVariant.neutral : HmVariant.red,
+          onPressed: () => Navigator.pop(ctx, 'me'),
+        ),
+      if (forAll) HmButton(tr('For everyone', 'У всех'), variant: HmVariant.red, onPressed: () => Navigator.pop(ctx, 'all')),
     ],
   );
-  if (v == null) return;
+  if (v == null) return false;
   try {
     await api.delete(
       pb.DeleteRequest(
@@ -181,7 +246,9 @@ Future<void> deleteMessages(BuildContext context, pb.Account? account, List<pb.M
         threadId: thread,
       ),
     );
+    return true;
   } catch (e) {
     Toasts.error('${tr('Could not delete the message', 'Не удалось удалить сообщение')}: ${errorText(e)}');
+    return false;
   }
 }

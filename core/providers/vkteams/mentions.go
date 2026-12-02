@@ -23,10 +23,26 @@ func (s *session) Members(ctx context.Context, chatID, query string, limit int) 
 		for _, m := range c.Members {
 			if id := m.id(); id != "" {
 				on, _ := m.online()
-				all = append(all, model.User{ID: id, Name: s.personName(id), Avatar: avatarRef(id), Online: on})
+				all = append(all, model.User{ID: id, Name: s.personName(id), Avatar: avatarRef(id), Online: on, LastSeen: m.lastSeen()})
 			}
 		}
 	} else {
+		if query == "" { // a fresh presence: an open chat shows it
+			aimsid, err := s.live()
+			if err != nil {
+				return nil, err
+			}
+			p, err := s.srv.getUserInfo(ctx, aimsid, chatID)
+			if err != nil {
+				return nil, err
+			}
+			s.mu.Lock()
+			sink := s.sink
+			s.mu.Unlock()
+			if on, ok := p.online(); ok && sink != nil {
+				sink.Emit(presenceEvent(chatID, on, p.lastSeen()))
+			}
+		}
 		all = append(all, model.User{ID: chatID, Name: s.personName(chatID), Avatar: avatarRef(chatID)})
 	}
 	self := s.selfUser().ID

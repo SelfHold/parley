@@ -54,6 +54,7 @@ const (
 	Parley_Thread_FullMethodName             = "/selfhold.parley.v1.Parley/Thread"
 	Parley_Topics_FullMethodName             = "/selfhold.parley.v1.Parley/Topics"
 	Parley_React_FullMethodName              = "/selfhold.parley.v1.Parley/React"
+	Parley_Viewers_FullMethodName            = "/selfhold.parley.v1.Parley/Viewers"
 	Parley_Edit_FullMethodName               = "/selfhold.parley.v1.Parley/Edit"
 	Parley_Delete_FullMethodName             = "/selfhold.parley.v1.Parley/Delete"
 	Parley_LinkPreview_FullMethodName        = "/selfhold.parley.v1.Parley/LinkPreview"
@@ -62,6 +63,9 @@ const (
 	Parley_Profile_FullMethodName            = "/selfhold.parley.v1.Parley/Profile"
 	Parley_ManageChat_FullMethodName         = "/selfhold.parley.v1.Parley/ManageChat"
 	Parley_ChatFolders_FullMethodName        = "/selfhold.parley.v1.Parley/ChatFolders"
+	Parley_LinkAccounts_FullMethodName       = "/selfhold.parley.v1.Parley/LinkAccounts"
+	Parley_OpenLink_FullMethodName           = "/selfhold.parley.v1.Parley/OpenLink"
+	Parley_JoinLink_FullMethodName           = "/selfhold.parley.v1.Parley/JoinLink"
 	Parley_StartCall_FullMethodName          = "/selfhold.parley.v1.Parley/StartCall"
 	Parley_AcceptCall_FullMethodName         = "/selfhold.parley.v1.Parley/AcceptCall"
 	Parley_EndCall_FullMethodName            = "/selfhold.parley.v1.Parley/EndCall"
@@ -180,12 +184,15 @@ type ParleyClient interface {
 	// Adds or takes back the account's reaction; returns the message with
 	// its new reactions (a KIND_MESSAGE_EDIT follows).
 	React(ctx context.Context, in *ReactRequest, opts ...grpc.CallOption) (*Message, error)
+	// Who read a message and who reacted to it, latest first, as far as the
+	// messenger tells. Not cached. CAPABILITY_VIEWERS.
+	Viewers(ctx context.Context, in *ViewersRequest, opts ...grpc.CallOption) (*ViewersReply, error)
 	// Replaces the text of one of the account's own messages; returns the
 	// message as it is now (a KIND_MESSAGE_EDIT follows). CAPABILITY_EDIT.
 	Edit(ctx context.Context, in *EditRequest, opts ...grpc.CallOption) (*Message, error)
-	// Deletes the account's own messages of one chat for everyone
-	// (CAPABILITY_DELETE) or only for this account (for_all false,
-	// CAPABILITY_DELETE_FOR_ME); KIND_MESSAGE_DELETE (KIND_THREAD_MESSAGE
+	// Deletes messages of one chat for everyone (CAPABILITY_DELETE; other
+	// people's where Chat.delete_any) or only for this account (for_all
+	// false, CAPABILITY_DELETE_FOR_ME unless Chat.no_delete_for_me); KIND_MESSAGE_DELETE (KIND_THREAD_MESSAGE
 	// with deleted for thread replies) follows.
 	Delete(ctx context.Context, in *DeleteRequest, opts ...grpc.CallOption) (*Empty, error)
 	// A link's preview from its page's Open Graph tags, fetched by the core
@@ -207,6 +214,17 @@ type ParleyClient interface {
 	// Chat folders of the accounts (CAPABILITY_CHAT_FOLDERS: Telegram).
 	// KIND_CHAT_FOLDERS tells they changed.
 	ChatFolders(ctx context.Context, in *AccountsRequest, opts ...grpc.CallOption) (*ChatFoldersReply, error)
+	// Messenger links (CAPABILITY_LINKS: Telegram's tg:// and t.me). The
+	// enabled accounts whose messenger owns a link, in account order; none:
+	// the link is not a messenger's (open it in the browser).
+	LinkAccounts(ctx context.Context, in *LinkRequest, opts ...grpc.CallOption) (*LinkAccountsReply, error)
+	// What a link names for an account: a chat to open (LinkTarget.chat; a
+	// KIND_CHAT follows, it is new to the list when it was not there) or a
+	// chat to join. NotFound: a wrong or expired link.
+	OpenLink(ctx context.Context, in *LinkRequest, opts ...grpc.CallOption) (*LinkTarget, error)
+	// Joins the chat a link names: LinkTarget.chat, or request without a
+	// chat when a join request was sent to the chat's admins.
+	JoinLink(ctx context.Context, in *LinkRequest, opts ...grpc.CallOption) (*LinkTarget, error)
 	// 1:1 calls (CAPABILITY_CALLS). Media runs in the app as a standard
 	// WebRTC peer connection: the core passes its offer, answer, candidates
 	// and data-channel messages to the messenger (CallSignal) and back
@@ -605,6 +623,16 @@ func (c *parleyClient) React(ctx context.Context, in *ReactRequest, opts ...grpc
 	return out, nil
 }
 
+func (c *parleyClient) Viewers(ctx context.Context, in *ViewersRequest, opts ...grpc.CallOption) (*ViewersReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ViewersReply)
+	err := c.cc.Invoke(ctx, Parley_Viewers_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *parleyClient) Edit(ctx context.Context, in *EditRequest, opts ...grpc.CallOption) (*Message, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Message)
@@ -679,6 +707,36 @@ func (c *parleyClient) ChatFolders(ctx context.Context, in *AccountsRequest, opt
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ChatFoldersReply)
 	err := c.cc.Invoke(ctx, Parley_ChatFolders_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *parleyClient) LinkAccounts(ctx context.Context, in *LinkRequest, opts ...grpc.CallOption) (*LinkAccountsReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LinkAccountsReply)
+	err := c.cc.Invoke(ctx, Parley_LinkAccounts_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *parleyClient) OpenLink(ctx context.Context, in *LinkRequest, opts ...grpc.CallOption) (*LinkTarget, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LinkTarget)
+	err := c.cc.Invoke(ctx, Parley_OpenLink_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *parleyClient) JoinLink(ctx context.Context, in *LinkRequest, opts ...grpc.CallOption) (*LinkTarget, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LinkTarget)
+	err := c.cc.Invoke(ctx, Parley_JoinLink_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -990,12 +1048,15 @@ type ParleyServer interface {
 	// Adds or takes back the account's reaction; returns the message with
 	// its new reactions (a KIND_MESSAGE_EDIT follows).
 	React(context.Context, *ReactRequest) (*Message, error)
+	// Who read a message and who reacted to it, latest first, as far as the
+	// messenger tells. Not cached. CAPABILITY_VIEWERS.
+	Viewers(context.Context, *ViewersRequest) (*ViewersReply, error)
 	// Replaces the text of one of the account's own messages; returns the
 	// message as it is now (a KIND_MESSAGE_EDIT follows). CAPABILITY_EDIT.
 	Edit(context.Context, *EditRequest) (*Message, error)
-	// Deletes the account's own messages of one chat for everyone
-	// (CAPABILITY_DELETE) or only for this account (for_all false,
-	// CAPABILITY_DELETE_FOR_ME); KIND_MESSAGE_DELETE (KIND_THREAD_MESSAGE
+	// Deletes messages of one chat for everyone (CAPABILITY_DELETE; other
+	// people's where Chat.delete_any) or only for this account (for_all
+	// false, CAPABILITY_DELETE_FOR_ME unless Chat.no_delete_for_me); KIND_MESSAGE_DELETE (KIND_THREAD_MESSAGE
 	// with deleted for thread replies) follows.
 	Delete(context.Context, *DeleteRequest) (*Empty, error)
 	// A link's preview from its page's Open Graph tags, fetched by the core
@@ -1017,6 +1078,17 @@ type ParleyServer interface {
 	// Chat folders of the accounts (CAPABILITY_CHAT_FOLDERS: Telegram).
 	// KIND_CHAT_FOLDERS tells they changed.
 	ChatFolders(context.Context, *AccountsRequest) (*ChatFoldersReply, error)
+	// Messenger links (CAPABILITY_LINKS: Telegram's tg:// and t.me). The
+	// enabled accounts whose messenger owns a link, in account order; none:
+	// the link is not a messenger's (open it in the browser).
+	LinkAccounts(context.Context, *LinkRequest) (*LinkAccountsReply, error)
+	// What a link names for an account: a chat to open (LinkTarget.chat; a
+	// KIND_CHAT follows, it is new to the list when it was not there) or a
+	// chat to join. NotFound: a wrong or expired link.
+	OpenLink(context.Context, *LinkRequest) (*LinkTarget, error)
+	// Joins the chat a link names: LinkTarget.chat, or request without a
+	// chat when a join request was sent to the chat's admins.
+	JoinLink(context.Context, *LinkRequest) (*LinkTarget, error)
 	// 1:1 calls (CAPABILITY_CALLS). Media runs in the app as a standard
 	// WebRTC peer connection: the core passes its offer, answer, candidates
 	// and data-channel messages to the messenger (CallSignal) and back
@@ -1170,6 +1242,9 @@ func (UnimplementedParleyServer) Topics(context.Context, *TopicsRequest) (*Topic
 func (UnimplementedParleyServer) React(context.Context, *ReactRequest) (*Message, error) {
 	return nil, status.Error(codes.Unimplemented, "method React not implemented")
 }
+func (UnimplementedParleyServer) Viewers(context.Context, *ViewersRequest) (*ViewersReply, error) {
+	return nil, status.Error(codes.Unimplemented, "method Viewers not implemented")
+}
 func (UnimplementedParleyServer) Edit(context.Context, *EditRequest) (*Message, error) {
 	return nil, status.Error(codes.Unimplemented, "method Edit not implemented")
 }
@@ -1193,6 +1268,15 @@ func (UnimplementedParleyServer) ManageChat(context.Context, *ManageChatRequest)
 }
 func (UnimplementedParleyServer) ChatFolders(context.Context, *AccountsRequest) (*ChatFoldersReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method ChatFolders not implemented")
+}
+func (UnimplementedParleyServer) LinkAccounts(context.Context, *LinkRequest) (*LinkAccountsReply, error) {
+	return nil, status.Error(codes.Unimplemented, "method LinkAccounts not implemented")
+}
+func (UnimplementedParleyServer) OpenLink(context.Context, *LinkRequest) (*LinkTarget, error) {
+	return nil, status.Error(codes.Unimplemented, "method OpenLink not implemented")
+}
+func (UnimplementedParleyServer) JoinLink(context.Context, *LinkRequest) (*LinkTarget, error) {
+	return nil, status.Error(codes.Unimplemented, "method JoinLink not implemented")
 }
 func (UnimplementedParleyServer) StartCall(context.Context, *StartCallRequest) (*Call, error) {
 	return nil, status.Error(codes.Unimplemented, "method StartCall not implemented")
@@ -1905,6 +1989,24 @@ func _Parley_React_Handler(srv interface{}, ctx context.Context, dec func(interf
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Parley_Viewers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ViewersRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ParleyServer).Viewers(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Parley_Viewers_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ParleyServer).Viewers(ctx, req.(*ViewersRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Parley_Edit_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(EditRequest)
 	if err := dec(in); err != nil {
@@ -2045,6 +2147,60 @@ func _Parley_ChatFolders_Handler(srv interface{}, ctx context.Context, dec func(
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ParleyServer).ChatFolders(ctx, req.(*AccountsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Parley_LinkAccounts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(LinkRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ParleyServer).LinkAccounts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Parley_LinkAccounts_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ParleyServer).LinkAccounts(ctx, req.(*LinkRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Parley_OpenLink_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(LinkRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ParleyServer).OpenLink(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Parley_OpenLink_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ParleyServer).OpenLink(ctx, req.(*LinkRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Parley_JoinLink_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(LinkRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ParleyServer).JoinLink(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Parley_JoinLink_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ParleyServer).JoinLink(ctx, req.(*LinkRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -2550,6 +2706,10 @@ var Parley_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _Parley_React_Handler,
 		},
 		{
+			MethodName: "Viewers",
+			Handler:    _Parley_Viewers_Handler,
+		},
+		{
 			MethodName: "Edit",
 			Handler:    _Parley_Edit_Handler,
 		},
@@ -2580,6 +2740,18 @@ var Parley_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ChatFolders",
 			Handler:    _Parley_ChatFolders_Handler,
+		},
+		{
+			MethodName: "LinkAccounts",
+			Handler:    _Parley_LinkAccounts_Handler,
+		},
+		{
+			MethodName: "OpenLink",
+			Handler:    _Parley_OpenLink_Handler,
+		},
+		{
+			MethodName: "JoinLink",
+			Handler:    _Parley_JoinLink_Handler,
 		},
 		{
 			MethodName: "StartCall",

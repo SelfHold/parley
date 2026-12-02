@@ -43,6 +43,11 @@ const (
 	CapMentions    Capability = 16 // Mentioner
 	CapChatFolders Capability = 17 // ChatFolders
 	CapManageChats Capability = 18 // ChatManager
+	CapReceipts    Capability = 19 // Receipts
+	CapViewers     Capability = 20 // Viewers
+	// Viewers.TellsReads: who read a message (or how many saw a post).
+	CapReaders Capability = 21
+	CapLinks   Capability = 22 // Links
 )
 
 var (
@@ -53,6 +58,9 @@ var (
 	ErrOffline = errors.New("account is offline")
 	// ErrUnsupported means the provider cannot do this.
 	ErrUnsupported = errors.New("not supported by this messenger")
+	// ErrBadLink means a link names nothing (a wrong or expired invite,
+	// an unknown name). Wrap it.
+	ErrBadLink = errors.New("the link is invalid or has expired")
 )
 
 // AuthMethod is one way to sign in (a provider may have several).
@@ -271,12 +279,13 @@ type Editor interface {
 	Edit(ctx context.Context, chatID, msgID, text string) (model.Message, error)
 }
 
-// Deleter is implemented by sessions that can delete the account's own
-// messages.
+// Deleter is implemented by sessions that can delete messages: the
+// account's own, others' for this account only, and others' for everyone
+// where model.Chat.DeleteAny.
 type Deleter interface {
 	// Delete deletes msgIDs of a chat for everyone (forAll) or only for
-	// this account; a chat where that is impossible (Telegram channels and
-	// supergroups) fails with an error that says so.
+	// this account; a chat where that is impossible (NoDeleteForMe:
+	// Telegram channels and supergroups) fails with an error that says so.
 	Delete(ctx context.Context, chatID string, msgIDs []string, forAll bool) error
 	// DeletesForMe tells whether the messenger deletes for this account
 	// only at all (Delete with forAll false).
@@ -315,6 +324,43 @@ type ChatManager interface {
 	// (flags, or the chat removed after ChatLeave); an echo of it as an
 	// event is harmless.
 	ManageChat(ctx context.Context, chatID string, action model.ChatAction) error
+}
+
+// Receipts is implemented by sessions that know what the other side has
+// read: they fill in Chat.PeerRead (Topic.PeerRead) and report EvPeerRead.
+// Their messages carry Seq.
+type Receipts interface {
+	ReadReceipts()
+}
+
+// Viewers is implemented by sessions that can tell who saw a message and
+// who reacted to it.
+type Viewers interface {
+	// Viewers returns who read msgID of a chat and who reacted to it,
+	// latest first. What a messenger does not tell is left out (Viewers
+	// with Reads false, zero times); a message with nothing to tell gives
+	// an empty result, not an error.
+	Viewers(ctx context.Context, chatID, msgID string) (model.Viewers, error)
+	// TellsReads tells whether Viewers ever names who read a message or
+	// counts a post's views (else it only tells who reacted).
+	TellsReads() bool
+}
+
+// Links is implemented by sessions that open their messenger's own links
+// (Telegram's tg:// and t.me): a person or a public chat by its name, an
+// invite to a group or a channel.
+type Links interface {
+	// OwnsLink tells, without the network, whether url is a link of this
+	// messenger that Link understands.
+	OwnsLink(url string) bool
+	// Link resolves url: the chat to open (LinkTarget.Chat), or what the
+	// chat to join shows of itself. A link naming nothing fails with
+	// ErrBadLink.
+	Link(ctx context.Context, url string) (model.LinkTarget, error)
+	// JoinLink joins the chat url names and returns it as LinkTarget.Chat,
+	// or Request without Chat when a join request was sent instead. A chat
+	// the account is in already is returned as it is.
+	JoinLink(ctx context.Context, url string) (model.LinkTarget, error)
 }
 
 // LogOuter is implemented by sessions that can end the session on the

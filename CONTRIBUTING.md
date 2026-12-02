@@ -25,8 +25,8 @@ make aar         # the Android core (gomobile)
 make build-linux | make build-apk | make build
 ```
 
-- Test runs are capped at 1 GB of memory and run one at a time: the `make` test targets wrap the
-  cap with `systemd-run --user --scope -p MemoryMax=1G`. Linking a test binary with gotd's
+- Test runs are capped in memory and run one at a time: the `make` test targets wrap them in
+  `systemd-run --user --scope` with `-p MemoryMax=1G` for Go and `-p MemoryMax=3G` for Flutter. Linking a test binary with gotd's
   generated `tg` package only fits with `GOMAXPROCS=1 GOGC=10 go test -p 1 -vet=off -ldflags=-w`,
   which `make test` does. Use the targets rather than bare `go test` / `flutter test`.
 - Hub and rpc tests use the in-memory `fake` provider; Slack, VK Teams, VK, Google and the

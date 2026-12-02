@@ -112,7 +112,7 @@ type conversations struct {
 func (s *server) getConversations(ctx context.Context, accessToken string, count, offset int) (conversations, error) {
 	raw, err := s.method(ctx, "messages.getConversations", accessToken, map[string]string{
 		"count": strconv.Itoa(count), "offset": strconv.Itoa(offset),
-		"extended": "1", "fields": "photo_100,screen_name,online",
+		"extended": "1", "fields": "photo_100,screen_name,online,last_seen",
 	})
 	if err != nil {
 		return conversations{}, err
@@ -136,7 +136,7 @@ func (s *server) getHistory(ctx context.Context, accessToken string, peerID int6
 	params := map[string]string{
 		"peer_id": strconv.FormatInt(peerID, 10),
 		"count":   strconv.Itoa(count), "offset": strconv.Itoa(offset),
-		"extended": "1", "fields": "photo_100,screen_name,online",
+		"extended": "1", "fields": "photo_100,screen_name,online,last_seen",
 	}
 	if startMsgID > 0 {
 		params["start_message_id"] = strconv.FormatInt(startMsgID, 10)
@@ -163,7 +163,7 @@ func (s *server) getByID(ctx context.Context, accessToken string, ids []int64) (
 	}
 	raw, err := s.method(ctx, "messages.getById", accessToken, map[string]string{
 		"message_ids": strings.Join(strs, ","), "extended": "1",
-		"fields": "photo_100,screen_name,online",
+		"fields": "photo_100,screen_name,online,last_seen",
 	})
 	if err != nil {
 		return nil, err
@@ -250,7 +250,7 @@ type convMembers struct {
 
 func (s *server) getConversationMembers(ctx context.Context, accessToken string, peerID int64) (convMembers, error) {
 	raw, err := s.method(ctx, "messages.getConversationMembers", accessToken, map[string]string{
-		"peer_id": strconv.FormatInt(peerID, 10), "fields": "photo_100,screen_name,online",
+		"peer_id": strconv.FormatInt(peerID, 10), "fields": "photo_100,screen_name,online,last_seen",
 	})
 	if err != nil {
 		return convMembers{}, err
@@ -271,7 +271,7 @@ type convByID struct {
 
 func (s *server) getConversationByID(ctx context.Context, accessToken string, peerID int64) (vkConversation, error) {
 	raw, err := s.method(ctx, "messages.getConversationsById", accessToken, map[string]string{
-		"peer_ids": strconv.FormatInt(peerID, 10), "extended": "1", "fields": "photo_100,screen_name,online",
+		"peer_ids": strconv.FormatInt(peerID, 10), "extended": "1", "fields": "photo_100,screen_name,online,last_seen",
 	})
 	if err != nil {
 		return vkConversation{}, err
@@ -292,10 +292,7 @@ type vkFullUser struct {
 	vkUser
 	Status   string `json:"status"`
 	Photo200 string `json:"photo_200"`
-	LastSeen *struct {
-		Time int64 `json:"time"`
-	} `json:"last_seen,omitempty"`
-	City *struct {
+	City     *struct {
 		Title string `json:"title"`
 	} `json:"city,omitempty"`
 	Mobile string `json:"mobile_phone"`
@@ -419,6 +416,32 @@ func (s *server) getMessagesReactions(ctx context.Context, accessToken string, p
 		return nil, fmt.Errorf("vk: getMessagesReactions: %w", err)
 	}
 	return r.Items, nil
+}
+
+// reactedPeers is messages.getReactedPeers: who chose which reaction on a
+// message, with their profiles (UNVERIFIED layout).
+type reactedPeers struct {
+	Reactions []struct {
+		UserID     int64 `json:"user_id"`
+		ReactionID int   `json:"reaction_id"`
+	} `json:"reactions"`
+	Profiles []vkUser  `json:"profiles"`
+	Groups   []vkGroup `json:"groups"`
+}
+
+func (s *server) getReactedPeers(ctx context.Context, accessToken string, peerID, cmid int64) (reactedPeers, error) {
+	raw, err := s.method(ctx, "messages.getReactedPeers", accessToken, map[string]string{
+		"peer_id": strconv.FormatInt(peerID, 10), "cmid": strconv.FormatInt(cmid, 10),
+		"extended": "1", "fields": "photo_100,screen_name",
+	})
+	if err != nil {
+		return reactedPeers{}, err
+	}
+	var r reactedPeers
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return reactedPeers{}, fmt.Errorf("vk: getReactedPeers: %w", err)
+	}
+	return r, nil
 }
 
 func (s *server) groupsGetByID(ctx context.Context, accessToken string, groupID int64) (vkFullGroup, error) {

@@ -190,6 +190,9 @@ func isAttachment(p *imap.BodyStructure) bool {
 	if strings.EqualFold(p.Disposition, "attachment") {
 		return true
 	}
+	if strings.EqualFold(p.MIMEType, "image") && p.Id != "" {
+		return true // a picture of the HTML part; it need not have a name
+	}
 	name, _ := p.Filename()
 	return name != "" && !strings.EqualFold(p.MIMEType, "text")
 }
@@ -444,6 +447,7 @@ func (s *session) MailBody(ctx context.Context, id string) (model.Mail, error) {
 				mt := strings.ToLower(p.MIMEType + "/" + p.MIMESubType)
 				out.Attachments = append(out.Attachments, model.Attachment{
 					Kind: mailutil.AttachmentKind(mt), Name: name, MIME: mt, Size: int64(p.Size), Ref: "part:" + id + "#" + ps,
+					ContentID: strings.Trim(p.Id, "<> "),
 				})
 			case strings.EqualFold(p.MIMEType, "text") && strings.EqualFold(p.MIMESubType, "plain") && plain == nil:
 				plain = &textPart{ps, p}

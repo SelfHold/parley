@@ -141,13 +141,19 @@ type run struct {
 	// fresh: chats whose latest messages were fetched since the session
 	// last connected (see syncHead).
 	fresh map[string]bool
-	// online: direct chats whose peer is online (EvPresence); dropped
-	// when the session goes down.
-	online map[string]bool
+	// presence: what is known of the peers of direct chats (EvPresence);
+	// dropped when the session goes down.
+	presence map[string]presence
 	// folders: the chat folders (provider.ChatFolders), loaded with the
 	// chat list (chats.go).
 	folders       []model.ChatFolder
 	foldersLoaded bool
+}
+
+// presence is whether a person is online and when they last were.
+type presence struct {
+	online bool
+	seen   model.LastSeen
 }
 
 // New returns a hub; Start runs the accounts.
@@ -230,7 +236,8 @@ func (h *Hub) emit(ev Event) {
 		if acct == "" {
 			acct = ev.AccountID
 		}
-		ev.Chat.Online = h.online(acct, ev.Chat.ID)
+		p := h.presence(acct, ev.Chat.ID)
+		ev.Chat.Online, ev.Chat.LastSeen = p.online, p.seen
 	}
 	h.subMu.Lock()
 	fns := make([]func(Event), 0, len(h.subs))
@@ -307,8 +314,8 @@ func (h *Hub) stopRun(id string) {
 	h.dropCalls(id)
 	h.forgetMail(id)
 	h.mu.Lock()
-	gone := r.online
-	r.online = nil
+	gone := r.presence
+	r.presence = nil
 	h.mu.Unlock()
 	for chat := range gone { // no longer known: shown offline
 		h.emitChat(id, chat)
@@ -351,9 +358,9 @@ func (h *Hub) setStatus(r *run, s Status, msg string) {
 	h.mu.Lock()
 	changed := r.status != s || r.msg != msg
 	r.status, r.msg = s, msg
-	var gone map[string]bool
+	var gone map[string]presence
 	if s != StatusOnline {
-		gone, r.online = r.online, nil // presence is not known while down
+		gone, r.presence = r.presence, nil // presence is not known while down
 	}
 	h.mu.Unlock()
 	if changed {
@@ -364,34 +371,61 @@ func (h *Hub) setStatus(r *run, s Status, msg string) {
 	}
 }
 
-// online tells whether the peer of a direct chat is online.
-func (h *Hub) online(acct, chat string) bool {
+// presence is what is known of the peer of a direct chat.
+func (h *Hub) presence(acct, chat string) presence {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	r := h.runs[acct]
-	return r != nil && r.online[chat]
+	if r == nil {
+		return presence{}
+	}
+	return r.presence[chat]
 }
 
-// applyPresence records whether the peer of a direct chat is online and
-// tells subscribers when it changed.
-func (h *Hub) applyPresence(acct, chat string, on bool) {
+// applyPresence records whether the peer of a direct chat is online, and
+// when they last were, and tells subscribers when it changed. A messenger
+// that does not tell the time (Slack): it is when they were seen leaving.
+func (h *Hub) applyPresence(acct, chat string, on bool, seen model.LastSeen) {
 	h.mu.Lock()
 	r := h.runs[acct]
-	changed := r != nil && r.online[chat] != on
-	if changed {
-		if on {
-			if r.online == nil {
-				r.online = map[string]bool{}
+	changed := false
+	if r != nil {
+		was := r.presence[chat]
+		if !seen.Known() {
+			seen = was.seen
+			if was.online && !on {
+				seen = model.LastSeen{At: time.Now()}
 			}
-			r.online[chat] = true
-		} else {
-			delete(r.online, chat)
+		}
+		now := presence{online: on, seen: seen}
+		if changed = now != was; changed {
+			if r.presence == nil {
+				r.presence = map[string]presence{}
+			}
+			r.presence[chat] = now
 		}
 	}
 	h.mu.Unlock()
 	if changed {
 		h.emitChat(acct, chat)
 	}
+}
+
+// applyPeerRead moves a chat's read point of the other side forward; upTo
+// 0 only tells subscribers (a topic's point moved).
+func (h *Hub) applyPeerRead(acct, chat string, upTo int64) error {
+	moved := upTo == 0
+	_, err := h.st.UpdateChat(acct, chat, func(c *model.Chat, ok bool) bool {
+		if !ok || upTo <= c.PeerRead {
+			return false
+		}
+		c.PeerRead, moved = upTo, true
+		return true
+	})
+	if err == nil && moved {
+		h.emitChat(acct, chat)
+	}
+	return err
 }
 
 // emitChat tells subscribers about a stored chat (nothing when it is not).
@@ -579,7 +613,11 @@ func (h *Hub) apply(acct string, ev model.Event) {
 		h.applyMail(acct, ev)
 	case model.EvPresence:
 		if ev.Chat != nil && ev.Chat.ID != "" {
-			h.applyPresence(acct, ev.Chat.ID, ev.Online)
+			h.applyPresence(acct, ev.Chat.ID, ev.Online, ev.LastSeen)
+		}
+	case model.EvPeerRead:
+		if ev.Chat != nil && ev.Chat.ID != "" {
+			err = h.applyPeerRead(acct, ev.Chat.ID, ev.Chat.PeerRead)
 		}
 	case model.EvChatFlags:
 		if ev.Chat != nil && ev.Chat.ID != "" && ev.Flags != nil {
@@ -785,6 +823,7 @@ func (h *Hub) mergeChat(in model.Chat, flags bool) (model.Chat, error) {
 			// Only a provider that knows the chat tells its kind, and
 			// with it whether it is a forum or the saved chat.
 			c.Kind, c.Forum, c.Saved = in.Kind, in.Forum, in.Saved
+			c.DeleteAny, c.NoDeleteForMe = in.DeleteAny, in.NoDeleteForMe
 		}
 		if in.Folders != nil {
 			c.Folders = in.Folders
@@ -795,6 +834,7 @@ func (h *Hub) mergeChat(in model.Chat, flags bool) (model.Chat, error) {
 		if in.Avatar != "" {
 			c.Avatar = in.Avatar
 		}
+		c.PeerRead = max(c.PeerRead, in.PeerRead)
 		if in.Unread >= 0 {
 			c.Unread = in.Unread
 		}
@@ -887,6 +927,18 @@ func (h *Hub) Account(id string) (AccountInfo, bool) {
 				info.Caps = append(info.Caps, provider.CapManageChats)
 				info.ChatActions = cm.ChatActions()
 			}
+			if _, ok := r.sess.(provider.Links); ok {
+				info.Caps = append(info.Caps, provider.CapLinks)
+			}
+			if _, ok := r.sess.(provider.Receipts); ok {
+				info.Caps = append(info.Caps, provider.CapReceipts)
+			}
+			if v, ok := r.sess.(provider.Viewers); ok {
+				info.Caps = append(info.Caps, provider.CapViewers)
+				if v.TellsReads() {
+					info.Caps = append(info.Caps, provider.CapReaders)
+				}
+			}
 			if _, ok := r.sess.(provider.Mailer); ok && !slices.Contains(info.Caps, provider.CapMail) {
 				info.Caps = append(info.Caps, provider.CapMail)
 			}
@@ -945,7 +997,8 @@ func (h *Hub) Chats(accounts []string, limit int) ([]model.Chat, error) {
 	h.mu.Lock()
 	for i := range out {
 		if r := h.runs[out[i].AccountID]; r != nil {
-			out[i].Online = r.online[out[i].ID]
+			p := r.presence[out[i].ID]
+			out[i].Online, out[i].LastSeen = p.online, p.seen
 		}
 	}
 	h.mu.Unlock()
@@ -1328,9 +1381,12 @@ func (h *Hub) Profile(ctx context.Context, acct, chat string) (model.Profile, er
 	if err != nil {
 		return model.Profile{}, err
 	}
-	if !out.Online {
-		out.Online = h.online(acct, chat)
+	p0 := h.presence(acct, chat)
+	out.Online = out.Online || p0.online
+	if out.LastSeen.IsZero() {
+		out.LastSeen = p0.seen.At
 	}
+	h.fillPresence(acct, out.MemberList)
 	return out, nil
 }
 
@@ -1374,6 +1430,24 @@ func (h *Hub) React(ctx context.Context, acct, chat, msgID, emoji string, on boo
 	}
 	msg.Reactions = rs
 	return msg, nil
+}
+
+// Viewers tells who saw a message and who reacted to it, latest first.
+func (h *Hub) Viewers(ctx context.Context, acct, chat, msgID string) (model.Viewers, error) {
+	m, _, err := h.messenger(acct)
+	if err != nil {
+		return model.Viewers{}, err
+	}
+	v, ok := m.(provider.Viewers)
+	if !ok {
+		return model.Viewers{}, provider.ErrUnsupported
+	}
+	out, err := v.Viewers(ctx, chat, msgID)
+	if err != nil {
+		return model.Viewers{}, err
+	}
+	model.SortViewers(out.List)
+	return out, nil
 }
 
 // Edit replaces the text of one of the account's own messages and applies
@@ -1436,7 +1510,10 @@ func (h *Hub) Edit(ctx context.Context, acct, chat, thread, msgID, text string) 
 	return msg, nil
 }
 
-// Delete deletes the account's own messages of a chat, for everyone or
+// deleteBatch is how many messages one delete call takes: Telegram's limit.
+const deleteBatch = 100
+
+// Delete deletes messages of a chat, for everyone or
 // only for this account, and applies it like the messenger's delete event
 // (thread replies, not cached, go to the app as deleted thread messages).
 func (h *Hub) Delete(ctx context.Context, acct, chat, thread string, msgIDs []string, forAll bool) error {
@@ -1451,17 +1528,19 @@ func (h *Hub) Delete(ctx context.Context, acct, chat, thread string, msgIDs []st
 	if len(msgIDs) == 0 {
 		return errors.New("no messages to delete")
 	}
-	if err := d.Delete(ctx, chat, msgIDs, forAll); err != nil {
-		return err
-	}
-	for _, id := range msgIDs {
-		msg := model.Message{ChatID: chat, ID: id, Deleted: true, Outgoing: true}
-		if thread != "" {
-			msg.InThread = thread
-			h.apply(acct, model.Event{Kind: model.EvThreadMessage, Message: &msg})
-			continue
+	for ids := range slices.Chunk(msgIDs, deleteBatch) {
+		if err := d.Delete(ctx, chat, ids, forAll); err != nil {
+			return err
 		}
-		h.apply(acct, model.Event{Kind: model.EvMessageDelete, Message: &msg})
+		for _, id := range ids {
+			msg := model.Message{ChatID: chat, ID: id, Deleted: true, Outgoing: true}
+			if thread != "" {
+				msg.InThread = thread
+				h.apply(acct, model.Event{Kind: model.EvThreadMessage, Message: &msg})
+				continue
+			}
+			h.apply(acct, model.Event{Kind: model.EvMessageDelete, Message: &msg})
+		}
 	}
 	return nil
 }
@@ -1483,15 +1562,26 @@ func (h *Hub) Members(ctx context.Context, acct, chat, query string, limit int) 
 	if err != nil {
 		return nil, err
 	}
-	// A person whose id is their direct chat's id: the presence known here.
+	h.fillPresence(acct, us)
+	return us, nil
+}
+
+// fillPresence adds the presence known here to people whose id is their
+// direct chat's id.
+func (h *Hub) fillPresence(acct string, us []model.User) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if r := h.runs[acct]; r != nil {
-		for i := range us {
-			us[i].Online = us[i].Online || r.online[us[i].ID]
+	r := h.runs[acct]
+	if r == nil {
+		return
+	}
+	for i := range us {
+		p := r.presence[us[i].ID]
+		us[i].Online = us[i].Online || p.online
+		if !us[i].LastSeen.Known() {
+			us[i].LastSeen = p.seen
 		}
 	}
-	return us, nil
 }
 
 // MarkRead marks a chat read up to msgID (latest when empty).

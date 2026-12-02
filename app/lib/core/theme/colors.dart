@@ -24,6 +24,10 @@ abstract final class HmColors {
   /// The viewport bezel — the one colour outside the token system.
   static const Color bezel = Color(0xFF000000);
 
+  /// The page under an HTML mail (senders design for white) and its text.
+  static const Color paper = Color(0xFFFFFFFF);
+  static const Color onPaper = Color(0xFF1F2328);
+
   /// Opacity scale.
   static const double subtle = 0.03;
   static const double resting = 0.10;

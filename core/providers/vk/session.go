@@ -232,19 +232,38 @@ func (s *session) handleUpdate(ctx context.Context, sink provider.Sink, raw json
 				ChatID: strconv.FormatInt(peer, 10), ID: strconv.FormatInt(id, 10),
 			}})
 		}
-	case 6, 7: // read inbound (6) / outbound (7) up to a local id
+	case 6: // we read the incoming messages
 		peer := rawInt(arr, 1)
 		if peer != 0 {
 			sink.Emit(model.Event{Kind: model.EvRead, Chat: &model.Chat{
 				ID: strconv.FormatInt(peer, 10), Unread: 0,
 			}})
 		}
+	case 7, 10007: // the other side read our messages
+		// The id in the update may be the chat's own numbering (unverified):
+		// the conversation tells the global one, which Seq is.
+		peer := rawInt(arr, 1)
+		if peer == 0 {
+			return
+		}
+		c, err := apiCall(ctx, s, func(tok string) (vkConversation, error) {
+			return s.srv.getConversationByID(ctx, tok, peer)
+		})
+		if err != nil {
+			s.env.Logf("warn", "vk: read point: %v", err)
+			return
+		}
+		if c.OutRead > 0 {
+			sink.Emit(model.Event{Kind: model.EvPeerRead, Chat: &model.Chat{ID: strconv.FormatInt(peer, 10), PeerRead: c.OutRead}})
+		}
 	case 8, 9: // a user came online (8) / went offline (9); id is negated
 		uid := -rawInt(arr, 1)
 		if uid > 0 {
-			sink.Emit(model.Event{Kind: model.EvPresence, Online: code == 8, Chat: &model.Chat{
-				ID: strconv.FormatInt(uid, 10),
-			}})
+			ev := model.Event{Kind: model.EvPresence, Online: code == 8, Chat: &model.Chat{ID: strconv.FormatInt(uid, 10)}}
+			if at := rawInt(arr, 3); code == 9 && at > 0 {
+				ev.LastSeen.At = time.Unix(at, 0)
+			}
+			sink.Emit(ev)
 		}
 	}
 }
@@ -334,9 +353,12 @@ func (s *session) Send(ctx context.Context, chatID string, o model.Outgoing) (mo
 	s.mu.Unlock()
 	return model.Message{
 		ChatID: chatID, ID: strconv.FormatInt(id, 10), Sender: self,
-		Text: o.Text, Time: time.Now(), Outgoing: true, ReplyTo: o.ReplyTo,
+		Seq: id, Text: o.Text, Time: time.Now(), Outgoing: true, ReplyTo: o.ReplyTo,
 	}, nil
 }
+
+// ReadReceipts: see provider.Receipts.
+func (s *session) ReadReceipts() {}
 
 func (s *session) MarkRead(ctx context.Context, chatID, msgID string) error {
 	peer, err := parsePeer(chatID)
@@ -389,9 +411,20 @@ func (s *session) Media(ctx context.Context, ref string, limit int64) ([]byte, s
 
 func (s *session) learn(profiles []vkUser, groups []vkGroup) {
 	s.mu.Lock()
+	sink, me := s.sink, s.self.ID
+	var seen []model.User
+	defer func() { // what came along about who is online (after unlocking)
+		for _, u := range seen {
+			sink.Emit(model.Event{Kind: model.EvPresence, Chat: &model.Chat{ID: u.ID}, Online: u.Online, LastSeen: u.LastSeen})
+		}
+	}()
 	defer s.mu.Unlock()
 	for _, u := range profiles {
-		s.people[u.ID] = toUser(u)
+		m := toUser(u)
+		s.people[u.ID] = m
+		if sink != nil && m.ID != me && (m.Online || m.LastSeen.Known()) {
+			seen = append(seen, m)
+		}
 	}
 	for _, g := range groups {
 		s.people[-g.ID] = model.User{
@@ -402,10 +435,14 @@ func (s *session) learn(profiles []vkUser, groups []vkGroup) {
 }
 
 func toUser(u vkUser) model.User {
-	return model.User{
+	out := model.User{
 		ID: strconv.FormatInt(u.ID, 10), Name: u.name(),
 		Username: u.ScreenneM, Avatar: u.Photo, Online: u.Online == 1,
 	}
+	if u.LastSeen != nil && u.LastSeen.Time > 0 {
+		out.LastSeen.At = time.Unix(u.LastSeen.Time, 0)
+	}
+	return out
 }
 
 func (s *session) user(id int64) model.User {
@@ -420,7 +457,7 @@ func (s *session) user(id int64) model.User {
 func (s *session) toChat(c vkConversation) model.Chat {
 	peer := c.Peer.ID
 	chat := model.Chat{
-		ID: strconv.FormatInt(peer, 10), Unread: c.UnreadCount,
+		ID: strconv.FormatInt(peer, 10), Unread: c.UnreadCount, PeerRead: c.OutRead,
 	}
 	if c.PushSettings != nil && (c.PushSettings.DisabledForever || c.PushSettings.DisabledUntil > time.Now().Unix()) {
 		chat.Muted = true

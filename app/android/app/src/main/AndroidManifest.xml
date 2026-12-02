@@ -45,6 +45,26 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Telegram links open in the app (MainActivity hands them to
+                 lib/data/link_inbox.dart). t.me is not verified for the app:
+                 Android 12+ offers it after "Open supported links" in the
+                 app's settings. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="tg"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https"/>
+                <data android:host="t.me"/>
+                <data android:host="telegram.me"/>
+            </intent-filter>
+            <!-- Links are the app's (link_inbox.dart), not Navigator routes. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
         </activity>
         <service
             android:name=".CoreService"

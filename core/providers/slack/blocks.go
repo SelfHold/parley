@@ -192,10 +192,10 @@ func richInline(es []wElem, name func(string) string) string {
 			b.WriteString(styled(rawString(e.Text), e.Style))
 		case "link":
 			t := rawString(e.Text)
-			if t != "" && t != e.URL {
-				b.WriteString(styled(t, e.Style) + " (" + e.URL + ")")
+			if shown := linkText(t, e.URL); t != "" && strings.HasPrefix(shown, t) {
+				b.WriteString(styled(t, e.Style) + shown[len(t):])
 			} else {
-				b.WriteString(strings.TrimPrefix(e.URL, "mailto:"))
+				b.WriteString(shown)
 			}
 		case "user":
 			b.WriteString("@" + name(e.UserID))

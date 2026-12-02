@@ -273,6 +273,10 @@ class MessengerCubit extends Cubit<MessengerState> {
     unawaited(AppSettings.instance.setUnreadOnly(v));
   }
 
+  /// Puts a chat the app got outside the chat list (a link opened or
+  /// joined) into it; its KIND_CHAT event may come later.
+  void upsertChat(pb.Chat c) => emit(state.copyWith(chats: {...state.chats, chatKey(c): c}));
+
   void openChat(ChatKey? key) => emit(key == null ? state.copyWith(close: true) : state.copyWith(open: key));
 
   void openThread(ThreadKey? key, [pb.Message? root]) =>

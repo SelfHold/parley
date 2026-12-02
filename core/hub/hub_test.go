@@ -730,11 +730,109 @@ func TestPresence(t *testing.T) {
 	}
 	e.srv.SetOnline("alice", "c1", false)
 	waitFor(t, "c1 offline event", told("c1", false))
+	seen := func(id string) model.LastSeen {
+		cs, _ := e.h.Chats([]string{a.ID}, 0)
+		for _, c := range cs {
+			if c.ID == id {
+				return c.LastSeen
+			}
+		}
+		return model.LastSeen{}
+	}
+	if at := seen("c1").At; time.Since(at) > time.Minute {
+		t.Fatalf("c1 last seen %v", at)
+	}
+	// Offline without a time (Slack): the moment they were seen leaving.
+	e.h.apply(a.ID, model.Event{Kind: model.EvPresence, Chat: &model.Chat{ID: "c7"}, Online: true})
+	e.h.apply(a.ID, model.Event{Kind: model.EvPresence, Chat: &model.Chat{ID: "c7"}})
+	if at := seen("c7").At; time.Since(at) > time.Minute {
+		t.Fatalf("c7 last seen %v", at)
+	}
 	// A session that goes down forgets who is online.
 	if _, err := e.h.SetEnabled(a.ID, false); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "c2 offline when disabled", func() bool { return !online("c2") })
+}
+
+func TestPeerRead(t *testing.T) {
+	e := newEnv(t)
+	a := e.login(t, "alice")
+	waitFor(t, "chat list", func() bool { cs, _ := e.h.Chats(nil, 0); return len(cs) == 10 })
+	if info, _ := e.h.Account(a.ID); !slices.Contains(info.Caps, provider.CapReceipts) {
+		t.Fatalf("caps: %v", info.Caps)
+	}
+	read := func(id string) int64 { c, _, _ := e.h.st.Chat(a.ID, id); return c.PeerRead }
+	for _, id := range []string{"c1", "c3", "c8"} { // direct, group, forum
+		m, err := e.h.Send(context.Background(), a.ID, id, model.Outgoing{Text: "hi"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if read(id) >= m.Seq {
+			t.Fatalf("%s read before the other side did", id)
+		}
+		e.srv.PeerRead("alice", id)
+		waitFor(t, id+" read", func() bool { return read(id) >= m.Seq })
+		// It never goes back, whatever a chat list or a late event says.
+		e.h.apply(a.ID, model.Event{Kind: model.EvPeerRead, Chat: &model.Chat{ID: id, PeerRead: 1}})
+		if read(id) < m.Seq {
+			t.Fatalf("%s went back", id)
+		}
+	}
+}
+
+func TestViewers(t *testing.T) {
+	e := newEnv(t)
+	a := e.login(t, "alice")
+	waitFor(t, "chat list", func() bool { cs, _ := e.h.Chats(nil, 0); return len(cs) == 10 })
+	if info, _ := e.h.Account(a.ID); !slices.Contains(info.Caps, provider.CapViewers) || !slices.Contains(info.Caps, provider.CapReaders) {
+		t.Fatalf("caps: %v", info.Caps)
+	}
+	ctx := context.Background()
+	// The account's message in a group: nobody until they read it, then
+	// every member, latest first.
+	m, err := e.h.Send(ctx, a.ID, "c3", model.Outgoing{Text: "hi"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := e.h.Viewers(ctx, a.ID, "c3", m.ID)
+	if err != nil || !v.Reads || len(v.List) != 0 {
+		t.Fatalf("unread: %+v %v", v, err)
+	}
+	e.srv.PeerRead("alice", "c3")
+	v, err = e.h.Viewers(ctx, a.ID, "c3", m.ID)
+	if err != nil || len(v.List) != 4 {
+		t.Fatalf("read: %+v %v", v, err)
+	}
+	for i := 1; i < len(v.List); i++ {
+		if v.List[i].At().After(v.List[i-1].At()) {
+			t.Fatalf("not latest first: %+v", v.List)
+		}
+	}
+	// Someone's message with reactions: who chose each, the account too.
+	msgs, _, err := e.h.History(ctx, a.ID, "c1", "", 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reacted model.Message
+	for _, x := range msgs {
+		if len(x.Reactions) > 0 {
+			reacted = x
+		}
+	}
+	v, err = e.h.Viewers(ctx, a.ID, "c1", reacted.ID)
+	if err != nil || v.Reads || len(v.List) != 3 {
+		t.Fatalf("reactions: %+v %v", v, err)
+	}
+	mine := slices.IndexFunc(v.List, func(x model.Viewer) bool { return x.User.ID == "me" })
+	if mine < 0 || !slices.Equal(v.List[mine].Reactions, []string{"🔥"}) {
+		t.Fatalf("own reaction: %+v", v.List)
+	}
+	// A channel post: only how many saw it.
+	msgs, _, _ = e.h.History(ctx, a.ID, "c5", "", 1)
+	if v, err = e.h.Viewers(ctx, a.ID, "c5", msgs[0].ID); err != nil || v.Views == 0 || len(v.List) != 0 {
+		t.Fatalf("channel: %+v %v", v, err)
+	}
 }
 
 func TestSendFiles(t *testing.T) {
@@ -878,6 +976,28 @@ func TestDelete(t *testing.T) {
 	older, _, _ := e.h.History(ctx, a.ID, "c1", sent.ID, 1)
 	if err := e.h.Delete(ctx, a.ID, "c1", "", []string{older[0].ID}, true); err == nil {
 		t.Fatal("someone else's message was deleted")
+	}
+	if err := e.h.Delete(ctx, a.ID, "c1", "", []string{older[0].ID}, false); err != nil {
+		t.Fatalf("someone else's message only for me: %v", err)
+	}
+	waitFor(t, "chats", func() bool { _, ok, _ := e.h.st.Chat(a.ID, "c3"); return ok })
+	if c, _, _ := e.h.st.Chat(a.ID, "c3"); !c.DeleteAny || c.NoDeleteForMe {
+		t.Fatalf("a group's delete rights were lost: %+v", c)
+	}
+	// More than one batch.
+	var ids []string
+	for range deleteBatch + 5 {
+		m, err := e.h.Send(ctx, a.ID, "c3", model.Outgoing{Text: "x"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, m.ID)
+	}
+	if err := e.h.Delete(ctx, a.ID, "c3", "", ids, true); err != nil {
+		t.Fatal(err)
+	}
+	if last := ids[len(ids)-1]; !e.has(EvMessageDelete, ids[0]) || !e.has(EvMessageDelete, last) {
+		t.Fatal("not every batch was deleted")
 	}
 }
 

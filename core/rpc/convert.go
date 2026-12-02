@@ -70,7 +70,8 @@ func accountToPB(a hub.AccountInfo) *pb.Account {
 }
 
 func userToPB(u model.User) *pb.User {
-	return &pb.User{Id: u.ID, Name: u.Name, Username: u.Username, AvatarUrl: u.Avatar, Online: u.Online}
+	return &pb.User{Id: u.ID, Name: u.Name, Username: u.Username, AvatarUrl: u.Avatar, Online: u.Online,
+		LastSeenMs: ms(u.LastSeen.At), LastSeenRough: pb.SeenRough(u.LastSeen.Rough)}
 }
 
 func chatToPB(c *model.Chat) *pb.Chat {
@@ -82,6 +83,8 @@ func chatToPB(c *model.Chat) *pb.Chat {
 		Unread: int32(max(c.Unread, 0)), Muted: c.Muted, Pinned: c.Pinned, UpdatedMs: ms(c.Updated),
 		ReadOnly: c.Access == model.AccessRead, Forum: c.Forum, Online: c.Online,
 		Saved: c.Saved, Archived: c.Archived, Folders: c.Folders,
+		LastSeenMs: ms(c.LastSeen.At), LastSeenRough: pb.SeenRough(c.LastSeen.Rough), PeerRead: c.PeerRead,
+		DeleteAny: c.DeleteAny, NoDeleteForMe: c.NoDeleteForMe,
 	}
 	if c.Last != nil {
 		out.LastMessage = messageToPB(c.Last)
@@ -98,7 +101,7 @@ func messageToPB(m *model.Message) *pb.Message {
 		TimeMs: ms(m.Time), EditedMs: ms(m.Edited), Outgoing: m.Outgoing, ReplyToId: m.ReplyTo,
 		Deleted: m.Deleted, Service: m.Service, InThread: m.InThread, Group: m.Group,
 		Mentioned: m.Mentioned, Forwarded: m.Forwarded, ForwardedFrom: m.ForwardedFrom, Quote: m.Quote,
-		Format: spansToPB(m.Format),
+		Format: spansToPB(m.Format), Seq: m.Seq,
 	}
 	if m.Outgoing && !m.Deleted && !m.Service && m.Text != "" {
 		if md := richtext.ToMarkdown(m.Text, m.Format); md != m.Text {
@@ -138,7 +141,7 @@ func spansToPB(in []model.TextSpan) []*pb.TextSpan {
 func topicToPB(t *model.Topic) *pb.Topic {
 	return &pb.Topic{
 		Id: t.ID, Title: t.Title, Unread: int32(max(t.Unread, 0)), Color: int32(t.Color),
-		Pinned: t.Pinned, Closed: t.Closed, Hidden: t.Hidden, LastMessage: messageToPB(t.Last), UpdatedMs: ms(t.Updated),
+		Pinned: t.Pinned, Closed: t.Closed, Hidden: t.Hidden, LastMessage: messageToPB(t.Last), UpdatedMs: ms(t.Updated), PeerRead: t.PeerRead,
 	}
 }
 

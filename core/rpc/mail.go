@@ -169,13 +169,25 @@ func mailToPB(m *model.Mail) *pb.Mail {
 		From: addressToPB(m.From), To: addressesToPB(m.To), Cc: addressesToPB(m.Cc), ReplyTo: addressesToPB(m.ReplyTo),
 		Subject: m.Subject, Snippet: m.Snippet, TimeMs: ms(m.Time),
 		Unread: m.Unread, Starred: m.Starred, HasAttachments: m.HasAttachments || len(m.Attachments) > 0,
-		Text: m.Text, Html: m.HTML,
+		Text: m.Text,
 	}
 	// The body as text and styles: the HTML part when it says anything,
 	// else the plain part read as Markdown.
 	var body richtext.Doc
+	inline := map[string]bool{}
 	if m.HTML != "" {
 		body = richtext.FromHTML(m.HTML)
+		safe, rich := richtext.SanitizeHTML(m.HTML, func(cid string) string {
+			ref := inlineRef(m.Attachments, cid)
+			inline[ref] = ref != ""
+			return ref
+		})
+		if rich {
+			out.Html = safe
+		} else if len(body.Spans) == 0 {
+			// Plain text wrapped in HTML: it may be Markdown as well.
+			body = richtext.Parse(body.Text, richtext.Markdown)
+		}
 	}
 	if strings.TrimSpace(body.Text) == "" && m.Text != "" {
 		body = richtext.Parse(m.Text, richtext.Markdown)
@@ -187,9 +199,29 @@ func mailToPB(m *model.Mail) *pb.Mail {
 		out.Attachments = append(out.Attachments, &pb.Attachment{
 			Kind: pb.AttachmentKind(a.Kind), Name: a.Name, Mime: a.MIME, Size: a.Size,
 			Ref: a.Ref, Thumb: a.Thumb, Width: int32(a.Width), Height: int32(a.Height),
+			Inline: out.Html != "" && inline[a.Ref],
 		})
 	}
 	return out
+}
+
+// inlineRef is the media ref of the picture a "cid:" address names: by
+// Content-ID, else by file name (some senders write that).
+func inlineRef(as []model.Attachment, cid string) string {
+	if cid == "" {
+		return ""
+	}
+	for _, a := range as {
+		if a.Kind == model.AttachImage && strings.EqualFold(a.ContentID, cid) {
+			return a.Ref
+		}
+	}
+	for _, a := range as {
+		if a.Kind == model.AttachImage && a.Name == cid {
+			return a.Ref
+		}
+	}
+	return ""
 }
 
 // --- calendars -------------------------------------------------------------

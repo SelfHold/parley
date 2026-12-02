@@ -1870,6 +1870,8 @@ class User extends $pb.GeneratedMessage {
     $core.String? username,
     $core.String? avatarUrl,
     $core.bool? online,
+    $fixnum.Int64? lastSeenMs,
+    SeenRough? lastSeenRough,
   }) {
     final result = User._();
     if (id != null) result.id = id;
@@ -1877,6 +1879,8 @@ class User extends $pb.GeneratedMessage {
     if (username != null) result.username = username;
     if (avatarUrl != null) result.avatarUrl = avatarUrl;
     if (online != null) result.online = online;
+    if (lastSeenMs != null) result.lastSeenMs = lastSeenMs;
+    if (lastSeenRough != null) result.lastSeenRough = lastSeenRough;
     return result;
   }
 
@@ -1899,6 +1903,9 @@ class User extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'username')
     ..aOS(4, _omitFieldNames ? '' : 'avatarUrl')
     ..aOB(5, _omitFieldNames ? '' : 'online')
+    ..aInt64(6, _omitFieldNames ? '' : 'lastSeenMs')
+    ..aE<SeenRough>(7, _omitFieldNames ? '' : 'lastSeenRough',
+        enumValues: SeenRough.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1965,6 +1972,24 @@ class User extends $pb.GeneratedMessage {
   $core.bool hasOnline() => $_has(4);
   @$pb.TagNumber(5)
   void clearOnline() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get lastSeenMs => $_getI64(5);
+  @$pb.TagNumber(6)
+  set lastSeenMs($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasLastSeenMs() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearLastSeenMs() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  SeenRough get lastSeenRough => $_getN(6);
+  @$pb.TagNumber(7)
+  set lastSeenRough(SeenRough value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasLastSeenRough() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearLastSeenRough() => $_clearField(7);
 }
 
 class Chat extends $pb.GeneratedMessage {
@@ -1985,6 +2010,11 @@ class Chat extends $pb.GeneratedMessage {
     $core.bool? saved,
     $core.bool? archived,
     $core.Iterable<$core.String>? folders,
+    $fixnum.Int64? lastSeenMs,
+    SeenRough? lastSeenRough,
+    $fixnum.Int64? peerRead,
+    $core.bool? deleteAny,
+    $core.bool? noDeleteForMe,
   }) {
     final result = Chat._();
     if (accountId != null) result.accountId = accountId;
@@ -2003,6 +2033,11 @@ class Chat extends $pb.GeneratedMessage {
     if (saved != null) result.saved = saved;
     if (archived != null) result.archived = archived;
     if (folders != null) result.folders.addAll(folders);
+    if (lastSeenMs != null) result.lastSeenMs = lastSeenMs;
+    if (lastSeenRough != null) result.lastSeenRough = lastSeenRough;
+    if (peerRead != null) result.peerRead = peerRead;
+    if (deleteAny != null) result.deleteAny = deleteAny;
+    if (noDeleteForMe != null) result.noDeleteForMe = noDeleteForMe;
     return result;
   }
 
@@ -2038,6 +2073,12 @@ class Chat extends $pb.GeneratedMessage {
     ..aOB(14, _omitFieldNames ? '' : 'saved')
     ..aOB(15, _omitFieldNames ? '' : 'archived')
     ..pPS(16, _omitFieldNames ? '' : 'folders')
+    ..aInt64(17, _omitFieldNames ? '' : 'lastSeenMs')
+    ..aE<SeenRough>(18, _omitFieldNames ? '' : 'lastSeenRough',
+        enumValues: SeenRough.values)
+    ..aInt64(19, _omitFieldNames ? '' : 'peerRead')
+    ..aOB(20, _omitFieldNames ? '' : 'deleteAny')
+    ..aOB(21, _omitFieldNames ? '' : 'noDeleteForMe')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2209,6 +2250,58 @@ class Chat extends $pb.GeneratedMessage {
   /// (see ChatFolder).
   @$pb.TagNumber(16)
   $pb.PbList<$core.String> get folders => $_getList(15);
+
+  /// A direct chat: when the other person was last online (live, not
+  /// cached). 0 with a rough value: only roughly known; both 0: unknown.
+  @$pb.TagNumber(17)
+  $fixnum.Int64 get lastSeenMs => $_getI64(16);
+  @$pb.TagNumber(17)
+  set lastSeenMs($fixnum.Int64 value) => $_setInt64(16, value);
+  @$pb.TagNumber(17)
+  $core.bool hasLastSeenMs() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearLastSeenMs() => $_clearField(17);
+
+  @$pb.TagNumber(18)
+  SeenRough get lastSeenRough => $_getN(17);
+  @$pb.TagNumber(18)
+  set lastSeenRough(SeenRough value) => $_setField(18, value);
+  @$pb.TagNumber(18)
+  $core.bool hasLastSeenRough() => $_has(17);
+  @$pb.TagNumber(18)
+  void clearLastSeenRough() => $_clearField(18);
+
+  /// The account's messages with seq up to this were read by the other side
+  /// (a group: by somebody). CAPABILITY_READ_RECEIPTS.
+  @$pb.TagNumber(19)
+  $fixnum.Int64 get peerRead => $_getI64(18);
+  @$pb.TagNumber(19)
+  set peerRead($fixnum.Int64 value) => $_setInt64(18, value);
+  @$pb.TagNumber(19)
+  $core.bool hasPeerRead() => $_has(18);
+  @$pb.TagNumber(19)
+  void clearPeerRead() => $_clearField(19);
+
+  /// Other people's messages can be deleted for everyone here too.
+  @$pb.TagNumber(20)
+  $core.bool get deleteAny => $_getBF(19);
+  @$pb.TagNumber(20)
+  set deleteAny($core.bool value) => $_setBool(19, value);
+  @$pb.TagNumber(20)
+  $core.bool hasDeleteAny() => $_has(19);
+  @$pb.TagNumber(20)
+  void clearDeleteAny() => $_clearField(20);
+
+  /// Nothing can be deleted only for this account here, whatever
+  /// CAPABILITY_DELETE_FOR_ME says.
+  @$pb.TagNumber(21)
+  $core.bool get noDeleteForMe => $_getBF(20);
+  @$pb.TagNumber(21)
+  set noDeleteForMe($core.bool value) => $_setBool(20, value);
+  @$pb.TagNumber(21)
+  $core.bool hasNoDeleteForMe() => $_has(20);
+  @$pb.TagNumber(21)
+  void clearNoDeleteForMe() => $_clearField(21);
 }
 
 class ManageChatRequest extends $pb.GeneratedMessage {
@@ -2623,6 +2716,7 @@ class Attachment extends $pb.GeneratedMessage {
     $core.int? width,
     $core.int? height,
     $core.int? durationMs,
+    $core.bool? inline,
   }) {
     final result = Attachment._();
     if (kind != null) result.kind = kind;
@@ -2634,6 +2728,7 @@ class Attachment extends $pb.GeneratedMessage {
     if (width != null) result.width = width;
     if (height != null) result.height = height;
     if (durationMs != null) result.durationMs = durationMs;
+    if (inline != null) result.inline = inline;
     return result;
   }
 
@@ -2661,6 +2756,7 @@ class Attachment extends $pb.GeneratedMessage {
     ..aI(7, _omitFieldNames ? '' : 'width')
     ..aI(8, _omitFieldNames ? '' : 'height')
     ..aI(9, _omitFieldNames ? '' : 'durationMs')
+    ..aOB(10, _omitFieldNames ? '' : 'inline')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2763,6 +2859,15 @@ class Attachment extends $pb.GeneratedMessage {
   $core.bool hasDurationMs() => $_has(8);
   @$pb.TagNumber(9)
   void clearDurationMs() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.bool get inline => $_getBF(9);
+  @$pb.TagNumber(10)
+  set inline($core.bool value) => $_setBool(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasInline() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearInline() => $_clearField(10);
 }
 
 class Reaction extends $pb.GeneratedMessage {
@@ -2957,6 +3062,7 @@ class Message extends $pb.GeneratedMessage {
     $core.String? quote,
     $core.Iterable<TextSpan>? format,
     $core.String? markdown,
+    $fixnum.Int64? seq,
   }) {
     final result = Message._();
     if (accountId != null) result.accountId = accountId;
@@ -2981,6 +3087,7 @@ class Message extends $pb.GeneratedMessage {
     if (quote != null) result.quote = quote;
     if (format != null) result.format.addAll(format);
     if (markdown != null) result.markdown = markdown;
+    if (seq != null) result.seq = seq;
     return result;
   }
 
@@ -3025,6 +3132,7 @@ class Message extends $pb.GeneratedMessage {
     ..pPM<TextSpan>(21, _omitFieldNames ? '' : 'format',
         subBuilder: TextSpan.$_createMessage)
     ..aOS(22, _omitFieldNames ? '' : 'markdown')
+    ..aInt64(23, _omitFieldNames ? '' : 'seq')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3241,6 +3349,16 @@ class Message extends $pb.GeneratedMessage {
   $core.bool hasMarkdown() => $_has(21);
   @$pb.TagNumber(22)
   void clearMarkdown() => $_clearField(22);
+
+  /// Order within the chat, for Chat.peer_read (0: unknown).
+  @$pb.TagNumber(23)
+  $fixnum.Int64 get seq => $_getI64(22);
+  @$pb.TagNumber(23)
+  set seq($fixnum.Int64 value) => $_setInt64(22, value);
+  @$pb.TagNumber(23)
+  $core.bool hasSeq() => $_has(22);
+  @$pb.TagNumber(23)
+  void clearSeq() => $_clearField(23);
 }
 
 /// A styled part of a text, in UTF-16 units. Spans may nest and overlap.
@@ -3536,6 +3654,7 @@ class Topic extends $pb.GeneratedMessage {
     $core.bool? hidden,
     Message? lastMessage,
     $fixnum.Int64? updatedMs,
+    $fixnum.Int64? peerRead,
   }) {
     final result = Topic._();
     if (id != null) result.id = id;
@@ -3547,6 +3666,7 @@ class Topic extends $pb.GeneratedMessage {
     if (hidden != null) result.hidden = hidden;
     if (lastMessage != null) result.lastMessage = lastMessage;
     if (updatedMs != null) result.updatedMs = updatedMs;
+    if (peerRead != null) result.peerRead = peerRead;
     return result;
   }
 
@@ -3574,6 +3694,7 @@ class Topic extends $pb.GeneratedMessage {
     ..aOM<Message>(8, _omitFieldNames ? '' : 'lastMessage',
         subBuilder: Message.$_createMessage)
     ..aInt64(9, _omitFieldNames ? '' : 'updatedMs')
+    ..aInt64(10, _omitFieldNames ? '' : 'peerRead')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3678,6 +3799,15 @@ class Topic extends $pb.GeneratedMessage {
   $core.bool hasUpdatedMs() => $_has(8);
   @$pb.TagNumber(9)
   void clearUpdatedMs() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $fixnum.Int64 get peerRead => $_getI64(9);
+  @$pb.TagNumber(10)
+  set peerRead($fixnum.Int64 value) => $_setInt64(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasPeerRead() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearPeerRead() => $_clearField(10);
 }
 
 class TopicsReply extends $pb.GeneratedMessage {
@@ -3837,6 +3967,255 @@ class ReactRequest extends $pb.GeneratedMessage {
   $core.bool hasOn() => $_has(4);
   @$pb.TagNumber(5)
   void clearOn() => $_clearField(5);
+}
+
+class ViewersRequest extends $pb.GeneratedMessage {
+  factory ViewersRequest({
+    $core.String? accountId,
+    $core.String? chatId,
+    $core.String? messageId,
+  }) {
+    final result = ViewersRequest._();
+    if (accountId != null) result.accountId = accountId;
+    if (chatId != null) result.chatId = chatId;
+    if (messageId != null) result.messageId = messageId;
+    return result;
+  }
+
+  ViewersRequest._();
+
+  factory ViewersRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ViewersRequest()..mergeFromBuffer(data, registry);
+  factory ViewersRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ViewersRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ViewersRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.parley.v1'),
+      createEmptyInstance: ViewersRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'accountId')
+    ..aOS(2, _omitFieldNames ? '' : 'chatId')
+    ..aOS(3, _omitFieldNames ? '' : 'messageId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ViewersRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ViewersRequest copyWith(void Function(ViewersRequest) updates) =>
+      super.copyWith((message) => updates(message as ViewersRequest))
+          as ViewersRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ViewersRequest() / ViewersRequest.new instead')
+  static ViewersRequest create() => ViewersRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ViewersRequest._();
+  @$core.override
+  ViewersRequest createEmptyInstance() => ViewersRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ViewersRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ViewersRequest>(
+          ViewersRequest.$_createMessage);
+  static ViewersRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get accountId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set accountId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAccountId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAccountId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get chatId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set chatId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasChatId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearChatId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get messageId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set messageId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMessageId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMessageId() => $_clearField(3);
+}
+
+/// A person who read a message or reacted to it.
+class Viewer extends $pb.GeneratedMessage {
+  factory Viewer({
+    User? user,
+    $fixnum.Int64? readMs,
+    $core.Iterable<$core.String>? reactions,
+    $fixnum.Int64? reactedMs,
+  }) {
+    final result = Viewer._();
+    if (user != null) result.user = user;
+    if (readMs != null) result.readMs = readMs;
+    if (reactions != null) result.reactions.addAll(reactions);
+    if (reactedMs != null) result.reactedMs = reactedMs;
+    return result;
+  }
+
+  Viewer._();
+
+  factory Viewer.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Viewer()..mergeFromBuffer(data, registry);
+  factory Viewer.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Viewer()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Viewer',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.parley.v1'),
+      createEmptyInstance: Viewer.$_createMessage)
+    ..aOM<User>(1, _omitFieldNames ? '' : 'user',
+        subBuilder: User.$_createMessage)
+    ..aInt64(2, _omitFieldNames ? '' : 'readMs')
+    ..pPS(3, _omitFieldNames ? '' : 'reactions')
+    ..aInt64(4, _omitFieldNames ? '' : 'reactedMs')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Viewer clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Viewer copyWith(void Function(Viewer) updates) =>
+      super.copyWith((message) => updates(message as Viewer)) as Viewer;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Viewer() / Viewer.new instead')
+  static Viewer create() => Viewer._();
+  static $pb.GeneratedMessage $_createMessage() => Viewer._();
+  @$core.override
+  Viewer createEmptyInstance() => Viewer._();
+  @$core.pragma('dart2js:noInline')
+  static Viewer getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<Viewer>(Viewer.$_createMessage);
+  static Viewer? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  User get user => $_getN(0);
+  @$pb.TagNumber(1)
+  set user(User value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUser() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUser() => $_clearField(1);
+  @$pb.TagNumber(1)
+  User ensureUser() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get readMs => $_getI64(1);
+  @$pb.TagNumber(2)
+  set readMs($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasReadMs() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearReadMs() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $pb.PbList<$core.String> get reactions => $_getList(2);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get reactedMs => $_getI64(3);
+  @$pb.TagNumber(4)
+  set reactedMs($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasReactedMs() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearReactedMs() => $_clearField(4);
+}
+
+class ViewersReply extends $pb.GeneratedMessage {
+  factory ViewersReply({
+    $core.Iterable<Viewer>? viewers,
+    $core.bool? reads,
+    $core.int? views,
+  }) {
+    final result = ViewersReply._();
+    if (viewers != null) result.viewers.addAll(viewers);
+    if (reads != null) result.reads = reads;
+    if (views != null) result.views = views;
+    return result;
+  }
+
+  ViewersReply._();
+
+  factory ViewersReply.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ViewersReply()..mergeFromBuffer(data, registry);
+  factory ViewersReply.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ViewersReply()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ViewersReply',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.parley.v1'),
+      createEmptyInstance: ViewersReply.$_createMessage)
+    ..pPM<Viewer>(1, _omitFieldNames ? '' : 'viewers',
+        subBuilder: Viewer.$_createMessage)
+    ..aOB(2, _omitFieldNames ? '' : 'reads')
+    ..aI(3, _omitFieldNames ? '' : 'views')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ViewersReply clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ViewersReply copyWith(void Function(ViewersReply) updates) =>
+      super.copyWith((message) => updates(message as ViewersReply))
+          as ViewersReply;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ViewersReply() / ViewersReply.new instead')
+  static ViewersReply create() => ViewersReply._();
+  static $pb.GeneratedMessage $_createMessage() => ViewersReply._();
+  @$core.override
+  ViewersReply createEmptyInstance() => ViewersReply._();
+  @$core.pragma('dart2js:noInline')
+  static ViewersReply getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ViewersReply>(
+          ViewersReply.$_createMessage);
+  static ViewersReply? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<Viewer> get viewers => $_getList(0);
+
+  @$pb.TagNumber(2)
+  $core.bool get reads => $_getBF(1);
+  @$pb.TagNumber(2)
+  set reads($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasReads() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearReads() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get views => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set views($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasViews() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearViews() => $_clearField(3);
 }
 
 class EditRequest extends $pb.GeneratedMessage {
@@ -4451,6 +4830,263 @@ class LinkPreviewReply extends $pb.GeneratedMessage {
   $core.bool hasImageMime() => $_has(5);
   @$pb.TagNumber(6)
   void clearImageMime() => $_clearField(6);
+}
+
+class LinkRequest extends $pb.GeneratedMessage {
+  factory LinkRequest({
+    $core.String? accountId,
+    $core.String? url,
+  }) {
+    final result = LinkRequest._();
+    if (accountId != null) result.accountId = accountId;
+    if (url != null) result.url = url;
+    return result;
+  }
+
+  LinkRequest._();
+
+  factory LinkRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LinkRequest()..mergeFromBuffer(data, registry);
+  factory LinkRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LinkRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'LinkRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.parley.v1'),
+      createEmptyInstance: LinkRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'accountId')
+    ..aOS(2, _omitFieldNames ? '' : 'url')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LinkRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LinkRequest copyWith(void Function(LinkRequest) updates) =>
+      super.copyWith((message) => updates(message as LinkRequest))
+          as LinkRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use LinkRequest() / LinkRequest.new instead')
+  static LinkRequest create() => LinkRequest._();
+  static $pb.GeneratedMessage $_createMessage() => LinkRequest._();
+  @$core.override
+  LinkRequest createEmptyInstance() => LinkRequest._();
+  @$core.pragma('dart2js:noInline')
+  static LinkRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<LinkRequest>(
+          LinkRequest.$_createMessage);
+  static LinkRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get accountId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set accountId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAccountId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAccountId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get url => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set url($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasUrl() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearUrl() => $_clearField(2);
+}
+
+class LinkAccountsReply extends $pb.GeneratedMessage {
+  factory LinkAccountsReply({
+    $core.Iterable<$core.String>? accountIds,
+  }) {
+    final result = LinkAccountsReply._();
+    if (accountIds != null) result.accountIds.addAll(accountIds);
+    return result;
+  }
+
+  LinkAccountsReply._();
+
+  factory LinkAccountsReply.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LinkAccountsReply()..mergeFromBuffer(data, registry);
+  factory LinkAccountsReply.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LinkAccountsReply()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'LinkAccountsReply',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.parley.v1'),
+      createEmptyInstance: LinkAccountsReply.$_createMessage)
+    ..pPS(1, _omitFieldNames ? '' : 'accountIds')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LinkAccountsReply clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LinkAccountsReply copyWith(void Function(LinkAccountsReply) updates) =>
+      super.copyWith((message) => updates(message as LinkAccountsReply))
+          as LinkAccountsReply;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use LinkAccountsReply() / LinkAccountsReply.new instead')
+  static LinkAccountsReply create() => LinkAccountsReply._();
+  static $pb.GeneratedMessage $_createMessage() => LinkAccountsReply._();
+  @$core.override
+  LinkAccountsReply createEmptyInstance() => LinkAccountsReply._();
+  @$core.pragma('dart2js:noInline')
+  static LinkAccountsReply getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<LinkAccountsReply>(
+          LinkAccountsReply.$_createMessage);
+  static LinkAccountsReply? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<$core.String> get accountIds => $_getList(0);
+}
+
+/// What a messenger link names: a chat to open, or one to join.
+class LinkTarget extends $pb.GeneratedMessage {
+  factory LinkTarget({
+    Chat? chat,
+    $core.String? title,
+    $core.String? about,
+    $core.String? avatarUrl,
+    ChatKind? kind,
+    $core.int? members,
+    $core.bool? request,
+  }) {
+    final result = LinkTarget._();
+    if (chat != null) result.chat = chat;
+    if (title != null) result.title = title;
+    if (about != null) result.about = about;
+    if (avatarUrl != null) result.avatarUrl = avatarUrl;
+    if (kind != null) result.kind = kind;
+    if (members != null) result.members = members;
+    if (request != null) result.request = request;
+    return result;
+  }
+
+  LinkTarget._();
+
+  factory LinkTarget.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LinkTarget()..mergeFromBuffer(data, registry);
+  factory LinkTarget.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LinkTarget()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'LinkTarget',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.parley.v1'),
+      createEmptyInstance: LinkTarget.$_createMessage)
+    ..aOM<Chat>(1, _omitFieldNames ? '' : 'chat',
+        subBuilder: Chat.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'title')
+    ..aOS(3, _omitFieldNames ? '' : 'about')
+    ..aOS(4, _omitFieldNames ? '' : 'avatarUrl')
+    ..aE<ChatKind>(5, _omitFieldNames ? '' : 'kind',
+        enumValues: ChatKind.values)
+    ..aI(6, _omitFieldNames ? '' : 'members')
+    ..aOB(7, _omitFieldNames ? '' : 'request')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LinkTarget clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LinkTarget copyWith(void Function(LinkTarget) updates) =>
+      super.copyWith((message) => updates(message as LinkTarget)) as LinkTarget;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use LinkTarget() / LinkTarget.new instead')
+  static LinkTarget create() => LinkTarget._();
+  static $pb.GeneratedMessage $_createMessage() => LinkTarget._();
+  @$core.override
+  LinkTarget createEmptyInstance() => LinkTarget._();
+  @$core.pragma('dart2js:noInline')
+  static LinkTarget getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<LinkTarget>(LinkTarget.$_createMessage);
+  static LinkTarget? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Chat get chat => $_getN(0);
+  @$pb.TagNumber(1)
+  set chat(Chat value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasChat() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearChat() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Chat ensureChat() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $core.String get title => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set title($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTitle() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTitle() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get about => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set about($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasAbout() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAbout() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get avatarUrl => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set avatarUrl($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAvatarUrl() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAvatarUrl() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  ChatKind get kind => $_getN(4);
+  @$pb.TagNumber(5)
+  set kind(ChatKind value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasKind() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearKind() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.int get members => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set members($core.int value) => $_setSignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasMembers() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearMembers() => $_clearField(6);
+
+  /// Joining sends a request the chat's admins approve. From JoinLink
+  /// without chat: the request was sent.
+  @$pb.TagNumber(7)
+  $core.bool get request => $_getBF(6);
+  @$pb.TagNumber(7)
+  set request($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasRequest() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearRequest() => $_clearField(7);
 }
 
 class ProfileRequest extends $pb.GeneratedMessage {
@@ -7666,8 +8302,9 @@ class Mail extends $pb.GeneratedMessage {
   void clearHasAttachments() => $_clearField(14);
 
   /// GetMail only. text is the visible text (of the HTML part when there is
-  /// one) and format its styles; html is the original HTML part, if any.
-  /// Remote content in it is not loaded by the core.
+  /// one) and format its styles; html is the HTML part, sanitized: no scripts and
+  /// nothing remote; its own pictures are "parley-media:<escaped media ref>".
+  /// Empty when the part is only plain text.
   @$pb.TagNumber(15)
   $core.String get text => $_getSZ(14);
   @$pb.TagNumber(15)

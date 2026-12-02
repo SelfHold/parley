@@ -19,6 +19,7 @@ import '../core/messenger_cubit.dart';
 import 'attach.dart';
 import 'chat_cubit.dart' show outFiles;
 import 'chat_view.dart';
+import 'viewers.dart';
 import 'forward.dart';
 import 'media.dart' show PhotoGallery;
 import 'messages.dart';
@@ -192,10 +193,12 @@ class ThreadCubit extends Cubit<ThreadState> {
         // Deleted here: only the id came, the copy becomes a tombstone.
         final i = state.replies.indexWhere((x) => x.id == m.id);
         if (i >= 0) {
-          _put(state.replies[i].deepCopy()
-            ..deleted = true
-            ..text = ''
-            ..attachments.clear());
+          _put(
+            state.replies[i].deepCopy()
+              ..deleted = true
+              ..text = ''
+              ..attachments.clear(),
+          );
         }
       case pb.Event_Kind.KIND_THREAD_MESSAGE when m.inThread == key.thread:
         _put(m);
@@ -364,26 +367,36 @@ class _ThreadBodyState extends State<_ThreadBody> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                MessageTile(message: m, quoted: null, showSender: !direct && !m.outgoing, gap: false, onForward: () => forwardMessages(context, [m])),
+                MessageTile(
+                  message: m,
+                  quoted: null,
+                  showSender: !direct && !m.outgoing,
+                  gap: false,
+                  onForward: () => forwardMessages(context, [m]),
+                  viewers: viewersLabel(account, chat, m),
+                ),
                 HmServiceNote(n == 0 && !s.loading ? tr('No replies yet', 'Ответов пока нет') : '${tr('Replies', 'Ответы')}: $n'),
               ],
             );
           }
           final prev = i + 1 < entries.length ? entries[i + 1] : null;
           final first = prev is! pb.Message || identical(prev, s.root) || prev.service || prev.sender.id != m.sender.id;
+          final inThread = topic != null ? '' : widget.thread.thread;
           final quoted = topic != null && m.replyToId.isNotEmpty ? s.replies.where((x) => x.id == m.replyToId).firstOrNull : null;
           // A topic's messages are in the chat's history; a thread's replies
           // may live elsewhere (Telegram comments): those go as text.
+          final read = topic == null ? null : readMark(account, m, topic.peerRead);
           return MessageTile(
             message: m,
             quoted: quoted,
             showSender: !direct && !m.outgoing && first,
             gap: first,
+            // A topic has its own read point; the replies of a thread have none.
+            read: read,
+            viewers: viewersLabel(account, chat, m, read: read),
             onEdit: !widget.readOnly && canEditMessage(account, m) ? () => cubit.edit(m) : null,
             // A topic's messages are the chat's own; a thread's are replies.
-            onDelete: !widget.readOnly && canDeleteMessage(account, m)
-                ? () => deleteMessages(context, account, [m], thread: topic != null ? '' : widget.thread.thread)
-                : null,
+            onDelete: canDeleteMessage(account, chat, m, thread: inThread) ? () => deleteMessages(context, account, chat, [m], thread: inThread) : null,
             onForward: () => forwardMessages(context, [m], native: topic != null),
           );
         },

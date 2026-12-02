@@ -357,7 +357,14 @@ class _ChatListState extends State<_ChatList> {
         accountName: (perProvider[a?.provider] ?? 0) > 1 && m.filter.isEmpty ? (a?.name ?? '') : '',
         typing: m.typing[key],
         selected: !hm.mobile && m.open == key,
-        onTap: () => openChat(context, key),
+        onTap: () {
+          // Opening a chat ends the search.
+          if (_query.isNotEmpty || _search.text.isNotEmpty) {
+            _search.clear();
+            setState(() => _query = '');
+          }
+          openChat(context, key);
+        },
       );
     }
 
@@ -492,6 +499,7 @@ class _ChatTile extends StatelessWidget {
     final provider = account?.provider ?? '';
     final last = c.hasLastMessage() ? c.lastMessage : null;
     final direct = c.kind == pb.ChatKind.CHAT_KIND_DIRECT;
+    final mark = last == null || c.saved || c.forum ? null : readMark(account, last, c.peerRead);
     final Widget subtitle = typing != null
         ? Text(tr('$typing is typing…', '$typing печатает…'), style: HmText.small.copyWith(color: HmColors.accent))
         : last == null
@@ -526,6 +534,7 @@ class _ChatTile extends StatelessWidget {
       title: Row(
         children: [
           Flexible(child: Text(chatTitle(c), overflow: TextOverflow.ellipsis)),
+          if (mark != null) ...[const SizedBox(width: 4), ReadMark(mark)],
           if (c.muted) ...[const SizedBox(width: 4), const Icon(Icons.notifications_off_outlined, size: 12, color: HmColors.muted)],
           if (c.pinned) ...[const SizedBox(width: 4), const Icon(Icons.push_pin_outlined, size: 12, color: HmColors.muted)],
         ],

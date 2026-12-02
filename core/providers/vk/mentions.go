@@ -37,6 +37,15 @@ func (s *session) Members(ctx context.Context, chatID, query string, limit int) 
 			all = append(all, s.user(mem.MemberID))
 		}
 	} else {
+		if query == "" && peer > 0 { // a fresh presence: an open chat shows it
+			us, err := apiCall(ctx, s, func(tok string) ([]vkUser, error) {
+				return s.srv.usersGet(ctx, tok, strconv.FormatInt(peer, 10))
+			})
+			if err != nil {
+				return nil, err
+			}
+			s.learn(us, nil)
+		}
 		all = append(all, s.user(peer))
 	}
 	self := s.self.ID

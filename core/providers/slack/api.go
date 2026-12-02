@@ -291,12 +291,23 @@ func plainText(s string, name func(id string) string) string {
 	s = reSpecial.ReplaceAllString(s, "@$1")
 	s = reLink.ReplaceAllStringFunc(s, func(m string) string {
 		sm := reLink.FindStringSubmatch(m)
-		if sm[2] != "" && sm[2] != sm[1] {
-			return sm[2] + " (" + sm[1] + ")"
-		}
-		return strings.TrimPrefix(sm[1], "mailto:")
+		return linkText(sm[2], sm[1])
 	})
 	return html.UnescapeString(s)
+}
+
+// linkText shows a link: its label with the address behind it. Slack itself
+// links the e-mail addresses (and phones) of a text, also inside code: those
+// are only the address, as it was written.
+func linkText(label, url string) string {
+	to := strings.TrimPrefix(strings.TrimPrefix(url, "mailto:"), "tel:")
+	if label == "" || label == url || strings.EqualFold(label, to) {
+		if label != "" && label != url {
+			return label
+		}
+		return to
+	}
+	return label + " (" + to + ")"
 }
 
 // escapeText escapes what Slack treats as markup in outgoing text.

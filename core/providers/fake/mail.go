@@ -182,8 +182,11 @@ func (c *session) MailBody(_ context.Context, id string) (model.Mail, error) {
 	out := *m
 	if out.HasAttachments {
 		ref := "img:" + strings.TrimPrefix(id, "m") + ":640:400"
+		out.HTML = `<html><head><style>.card{background-color:#eef4ff;padding:16px}</style></head><body><h2>Demo newsletter</h2>` +
+			`<table class="card" width="100%"><tr><td><b>Plan</b></td><td style="color:#0a7a4b">active</td></tr></table>` +
+			`<p>` + strings.ReplaceAll(out.Text, "\n", "<br>") + `</p><img src="cid:photo@demo" width="320"></body></html>`
 		out.Attachments = []model.Attachment{
-			{Kind: model.AttachImage, Name: "photo.png", MIME: "image/png", Ref: ref, Thumb: ref, Width: 640, Height: 400, Size: 640 * 400},
+			{ContentID: "photo@demo", Kind: model.AttachImage, Name: "photo.png", MIME: "image/png", Ref: ref, Thumb: ref, Width: 640, Height: 400, Size: 640 * 400},
 		}
 	}
 	return out, nil

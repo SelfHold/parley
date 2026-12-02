@@ -13,7 +13,7 @@ sync between devices through [Shard](https://github.com/SelfHold/shard) (optiona
 
 ## Status
 
-A personal project at an early stage (version 0.1.0). It is used daily by its author, but expect
+A personal project at an early stage (version 0.3.1). It is used daily by its author, but expect
 rough edges, missing features and protocol details that are not verified against every server
 (see the caveats below). There are no releases yet: build from source.
 
@@ -32,7 +32,7 @@ offers depends on the messenger; the app shows a feature only when the account s
 
 | | Telegram | Slack | VK Teams | VK |
 |---|---|---|---|---|
-| Edit / delete own messages | yes / yes (also "for me" outside channels) | yes / yes (for everyone only) | yes / yes (also "for me") | yes / yes (also "for me") |
+| Edit own / delete messages (others' only "for me", unless the messenger lets more) | yes / yes (also "for me" outside channels; others' for everyone in direct chats and as admin) | yes / yes (for everyone only) | yes / yes (also "for me") | yes / yes (also "for me") |
 | Send files and pictures | yes (albums) | yes | yes | yes |
 | Reactions | yes | yes | yes | yes |
 | Forward (inside one account) | yes | yes (as a permalink) | yes | yes |
@@ -43,6 +43,8 @@ offers depends on the messenger; the app shows a feature only when the account s
 | Chat folders | yes | yes (sidebar sections, browser session only) | – | – |
 | Mute / pin / archive / leave | yes | leave | mute, archive, leave | yes |
 | Presence (online dot) | yes | yes (browser session) | yes | yes |
+| Last seen | yes (roughly when the person hides it) | only while Parley runs (browser session) | yes | yes |
+| Read marks on own messages | yes | – | yes | yes |
 | 1:1 audio and video calls | yes (WebRTC, end-to-end encrypted) | – | – | – |
 
 Group calls are planned. Forwarding to another account, or forwarding a thread reply or a text
@@ -82,8 +84,8 @@ sign-in stops working until the provider is updated. Use it at your own risk.
   marked, moved and deleted in bulk, across accounts.
 - Nothing of the mail is cached on disk: lists and bodies come from the providers on every read.
   Accounts that fail are reported next to the results; the others still show.
-- Messages are shown as text with styles; an HTML-only message is reduced to text in the core,
-  and remote content is never loaded. Outgoing mail is sent as plain text + HTML from Markdown.
+- HTML messages are shown with their layout, tables and embedded pictures, sanitized in the core;
+  plain text is read as Markdown. Scripts are dropped and remote content is never loaded. Outgoing mail is sent as plain text + HTML from Markdown.
 - Events can be created, edited and deleted, including repeating ones (this occurrence / this
   and following / the whole series), in Google Calendar and CalDAV.
 - Google needs an OAuth client of type "Desktop app" with the Gmail API and the Calendar API

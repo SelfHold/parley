@@ -9,9 +9,10 @@ import 'overlays.dart';
 /// A link found in a text: where it is and what opening it opens.
 typedef TextLink = ({int start, int end, Uri uri});
 
-// A web address with a scheme or "www.", or an e-mail address. Stops at
-// spaces, quotes and angle brackets; trailing punctuation is cut below.
-final _linkRe = RegExp(r'''(?:https?://|www\.)[^\s<>"'«»]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-zA-Z]{2,}''', caseSensitive: false);
+// A web address with a scheme or "www.", a Telegram link (tg://), or an
+// e-mail address. Stops at spaces, quotes and angle brackets; trailing
+// punctuation is cut below.
+final _linkRe = RegExp(r'''(?:https?://|tg://|www\.)[^\s<>"'«»]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-zA-Z]{2,}''', caseSensitive: false);
 
 /// The links in [text], in order. Punctuation ending a sentence and a
 /// closing bracket without its opening one stay outside the link.
@@ -43,9 +44,18 @@ List<TextLink> findLinks(String text) {
   return out;
 }
 
-/// Opens a link in the browser or mail app of the device. Only web and
-/// mail links: a message cannot make the app open anything else.
+/// Opens a messenger's own link inside the app (a Telegram invite or
+/// public name: presentation/core/link_opener.dart); false when no account
+/// owns it. Null until the app sets it.
+Future<bool> Function(Uri uri)? messengerLinks;
+
+/// Opens a link: a messenger's own (t.me, tg://) inside the app when an
+/// account owns it, else in the browser or mail app of the device. Only
+/// web and mail links go out: a message cannot make the app open anything
+/// else.
 Future<void> openLink(Uri uri) async {
+  final inApp = messengerLinks;
+  if (inApp != null && const {'http', 'https', 'tg'}.contains(uri.scheme) && await inApp(uri)) return;
   if (!const {'http', 'https', 'mailto'}.contains(uri.scheme)) return;
   final ok = await launchUrl(uri, mode: LaunchMode.externalApplication).catchError((_) => false);
   if (!ok) Toasts.error(tr('Could not open the link', 'Не удалось открыть ссылку'), uri.toString());

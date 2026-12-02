@@ -1,6 +1,7 @@
 package google
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"fmt"
@@ -232,7 +233,7 @@ func (s *session) MailBody(ctx context.Context, id string) (model.Mail, error) {
 	var walk func(p part)
 	walk = func(p part) {
 		switch {
-		case p.Filename != "":
+		case p.Filename != "", strings.HasPrefix(p.MimeType, "image/") && p.header("Content-ID") != "":
 			ref := ""
 			if p.Body.AttachmentID != "" {
 				ref = "att:" + m.ID + ":" + p.Body.AttachmentID
@@ -240,7 +241,8 @@ func (s *session) MailBody(ctx context.Context, id string) (model.Mail, error) {
 				ref = "att:" + m.ID + ":part=" + p.PartID
 			}
 			out.Attachments = append(out.Attachments, model.Attachment{
-				Kind: mailutil.AttachmentKind(p.MimeType), Name: p.Filename, MIME: p.MimeType, Size: p.Body.Size, Ref: ref,
+				Kind: mailutil.AttachmentKind(p.MimeType), Name: cmp.Or(p.Filename, "image"), MIME: p.MimeType, Size: p.Body.Size, Ref: ref,
+				ContentID: strings.Trim(p.header("Content-ID"), "<> "),
 			})
 		case p.MimeType == "text/plain" && out.Text == "":
 			if b, err := decodeData(p.Body.Data); err == nil {

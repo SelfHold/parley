@@ -410,7 +410,7 @@ func TestAppMessages(t *testing.T) {
 	if err != nil || len(msgs) != 3 {
 		t.Fatalf("history: %+v %v", msgs, err)
 	}
-	want := "New Website Form Submission\nName:\nJohn Doe\nEmail:\njohn@x.io (mailto:john@x.io)\n\nComment:\nCall me & @Ann\nvia site"
+	want := "New Website Form Submission\nName:\nJohn Doe\nEmail:\njohn@x.io\n\nComment:\nCall me & @Ann\nvia site"
 	bold := 0
 	for _, f := range msgs[0].Format {
 		if f.Kind == model.SpanBold {
@@ -456,5 +456,39 @@ func TestMentionMembers(t *testing.T) {
 	}
 	if us, _ = sess.(provider.Mentioner).Members(context.Background(), "C1", "zz", 10); len(us) != 0 {
 		t.Fatalf("no match: %+v", us)
+	}
+}
+
+func TestMailLinks(t *testing.T) {
+	for in, want := range map[string]string{
+		"```\"email\": \"<mailto:admin@example.com|admin@example.com>\"```": "```\"email\": \"admin@example.com\"```",
+		"<mailto:a@x.io>":             "a@x.io",
+		"<mailto:a@x.io|write us>":    "write us (a@x.io)",
+		"<tel:+123|+123>":             "+123",
+		"<https://x.io|site>":         "site (https://x.io)",
+		"<https://x.io|https://x.io>": "https://x.io",
+	} {
+		if got := plainText(in, func(id string) string { return id }); got != want {
+			t.Errorf("%s: %q, want %q", in, got, want)
+		}
+	}
+	bs := parseBlocks([]byte(`[{"type":"rich_text","elements":[{"type":"rich_text_preformatted","elements":[
+ {"type":"link","url":"mailto:a@x.io","text":"a@x.io"}]}]}]`))
+	if got := blocksText(bs, nil); got != "```\na@x.io\n```" {
+		t.Errorf("%q", got)
+	}
+}
+
+func TestViewersOf(t *testing.T) {
+	rs := []wReaction{
+		{Name: "thumbsup", Count: 2, Users: []string{"U1", "U2"}},
+		{Name: "party-parrot", Count: 1, Users: []string{"U1"}},
+	}
+	vs := viewersOf(rs, func(id string) model.User { return model.User{ID: id, Name: "n" + id} })
+	if len(vs) != 2 || vs[0].User.Name != "nU1" || len(vs[0].Reactions) != 2 || vs[1].User.ID != "U2" {
+		t.Fatalf("viewers = %+v", vs)
+	}
+	if vs[0].Reactions[0] != emojiOf("thumbsup") || vs[0].Reactions[1] != ":party-parrot:" {
+		t.Errorf("names = %v", vs[0].Reactions)
 	}
 }

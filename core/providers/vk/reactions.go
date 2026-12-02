@@ -10,7 +10,10 @@ import (
 	"github.com/SelfHold/parley/core/provider"
 )
 
-var _ provider.Reactor = (*session)(nil)
+var (
+	_ provider.Reactor = (*session)(nil)
+	_ provider.Viewers = (*session)(nil)
+)
 
 // React adds or removes the account's reaction and returns the message's
 // reactions afterwards. VK keys reactions by conversation_message_id, which
@@ -25,20 +28,10 @@ func (s *session) React(ctx context.Context, chatID, msgID, emoji string, on boo
 	if err != nil {
 		return nil, err
 	}
-	id, err := strconv.ParseInt(msgID, 10, 64)
-	if err != nil {
-		return nil, fmt.Errorf("vk: bad message id %q", msgID)
-	}
-	msgs, err := apiCall(ctx, s, func(tok string) ([]vkMessage, error) {
-		return s.srv.getByID(ctx, tok, []int64{id})
-	})
+	cmid, err := s.cmid(ctx, msgID)
 	if err != nil {
 		return nil, err
 	}
-	if len(msgs) == 0 || msgs[0].ConvMsgID == 0 {
-		return nil, fmt.Errorf("vk: cannot find message %s to react to", msgID)
-	}
-	cmid := msgs[0].ConvMsgID
 
 	if on {
 		rid, ok := reactionID(emoji)
@@ -69,6 +62,58 @@ func (s *session) React(ctx context.Context, chatID, msgID, emoji string, on boo
 		}
 	}
 	return nil, nil
+}
+
+// Viewers tells who reacted to a message (messages.getReactedPeers,
+// UNVERIFIED). VK tells neither when, nor who read a message: a direct
+// chat's read point is Chat.PeerRead, group chats have none per person.
+func (s *session) Viewers(ctx context.Context, chatID, msgID string) (model.Viewers, error) {
+	peer, err := parsePeer(chatID)
+	if err != nil {
+		return model.Viewers{}, err
+	}
+	cmid, err := s.cmid(ctx, msgID)
+	if err != nil {
+		return model.Viewers{}, err
+	}
+	r, err := apiCall(ctx, s, func(tok string) (reactedPeers, error) {
+		return s.srv.getReactedPeers(ctx, tok, peer, cmid)
+	})
+	if err != nil {
+		return model.Viewers{}, err
+	}
+	s.learn(r.Profiles, r.Groups)
+	var out model.Viewers
+	at := map[int64]int{}
+	for _, x := range r.Reactions {
+		i, ok := at[x.UserID]
+		if !ok {
+			i = len(out.List)
+			at[x.UserID] = i
+			out.List = append(out.List, model.Viewer{User: s.user(x.UserID)})
+		}
+		out.List[i].Reactions = append(out.List[i].Reactions, reactionName(x.ReactionID))
+	}
+	return out, nil
+}
+
+// cmid resolves a message's conversation_message_id, which reactions are
+// keyed by, from its global id.
+func (s *session) cmid(ctx context.Context, msgID string) (int64, error) {
+	id, err := strconv.ParseInt(msgID, 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("vk: bad message id %q", msgID)
+	}
+	msgs, err := apiCall(ctx, s, func(tok string) ([]vkMessage, error) {
+		return s.srv.getByID(ctx, tok, []int64{id})
+	})
+	if err != nil {
+		return 0, err
+	}
+	if len(msgs) == 0 || msgs[0].ConvMsgID == 0 {
+		return 0, fmt.Errorf("vk: cannot find message %s", msgID)
+	}
+	return msgs[0].ConvMsgID, nil
 }
 
 // toReactions maps VK reaction counts to the model's set.
@@ -115,3 +160,6 @@ func reactionID(emoji string) (int, bool) {
 // Left empty until verified against messages.getReactionsAssets on a live
 // server; everything else falls back to ":vk-<id>:".
 var vkReactionEmoji = map[int]string{}
+
+// TellsReads: VK tells only who reacted.
+func (s *session) TellsReads() bool { return false }

@@ -333,6 +333,15 @@ class ParleyClient extends $grpc.Client {
     return $createUnaryCall(_$react, request, options: options);
   }
 
+  /// Who read a message and who reacted to it, latest first, as far as the
+  /// messenger tells. Not cached. CAPABILITY_VIEWERS.
+  $grpc.ResponseFuture<$0.ViewersReply> viewers(
+    $0.ViewersRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$viewers, request, options: options);
+  }
+
   /// Replaces the text of one of the account's own messages; returns the
   /// message as it is now (a KIND_MESSAGE_EDIT follows). CAPABILITY_EDIT.
   $grpc.ResponseFuture<$0.Message> edit(
@@ -342,9 +351,9 @@ class ParleyClient extends $grpc.Client {
     return $createUnaryCall(_$edit, request, options: options);
   }
 
-  /// Deletes the account's own messages of one chat for everyone
-  /// (CAPABILITY_DELETE) or only for this account (for_all false,
-  /// CAPABILITY_DELETE_FOR_ME); KIND_MESSAGE_DELETE (KIND_THREAD_MESSAGE
+  /// Deletes messages of one chat for everyone (CAPABILITY_DELETE; other
+  /// people's where Chat.delete_any) or only for this account (for_all
+  /// false, CAPABILITY_DELETE_FOR_ME unless Chat.no_delete_for_me); KIND_MESSAGE_DELETE (KIND_THREAD_MESSAGE
   /// with deleted for thread replies) follows.
   $grpc.ResponseFuture<$0.Empty> delete(
     $0.DeleteRequest request, {
@@ -406,6 +415,35 @@ class ParleyClient extends $grpc.Client {
     $grpc.CallOptions? options,
   }) {
     return $createUnaryCall(_$chatFolders, request, options: options);
+  }
+
+  /// Messenger links (CAPABILITY_LINKS: Telegram's tg:// and t.me). The
+  /// enabled accounts whose messenger owns a link, in account order; none:
+  /// the link is not a messenger's (open it in the browser).
+  $grpc.ResponseFuture<$0.LinkAccountsReply> linkAccounts(
+    $0.LinkRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$linkAccounts, request, options: options);
+  }
+
+  /// What a link names for an account: a chat to open (LinkTarget.chat; a
+  /// KIND_CHAT follows, it is new to the list when it was not there) or a
+  /// chat to join. NotFound: a wrong or expired link.
+  $grpc.ResponseFuture<$0.LinkTarget> openLink(
+    $0.LinkRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$openLink, request, options: options);
+  }
+
+  /// Joins the chat a link names: LinkTarget.chat, or request without a
+  /// chat when a join request was sent to the chat's admins.
+  $grpc.ResponseFuture<$0.LinkTarget> joinLink(
+    $0.LinkRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$joinLink, request, options: options);
   }
 
   /// 1:1 calls (CAPABILITY_CALLS). Media runs in the app as a standard
@@ -724,6 +762,11 @@ class ParleyClient extends $grpc.Client {
       '/selfhold.parley.v1.Parley/React',
       ($0.ReactRequest value) => value.writeToBuffer(),
       $0.Message.fromBuffer);
+  static final _$viewers =
+      $grpc.ClientMethod<$0.ViewersRequest, $0.ViewersReply>(
+          '/selfhold.parley.v1.Parley/Viewers',
+          ($0.ViewersRequest value) => value.writeToBuffer(),
+          $0.ViewersReply.fromBuffer);
   static final _$edit = $grpc.ClientMethod<$0.EditRequest, $0.Message>(
       '/selfhold.parley.v1.Parley/Edit',
       ($0.EditRequest value) => value.writeToBuffer(),
@@ -760,6 +803,19 @@ class ParleyClient extends $grpc.Client {
           '/selfhold.parley.v1.Parley/ChatFolders',
           ($0.AccountsRequest value) => value.writeToBuffer(),
           $0.ChatFoldersReply.fromBuffer);
+  static final _$linkAccounts =
+      $grpc.ClientMethod<$0.LinkRequest, $0.LinkAccountsReply>(
+          '/selfhold.parley.v1.Parley/LinkAccounts',
+          ($0.LinkRequest value) => value.writeToBuffer(),
+          $0.LinkAccountsReply.fromBuffer);
+  static final _$openLink = $grpc.ClientMethod<$0.LinkRequest, $0.LinkTarget>(
+      '/selfhold.parley.v1.Parley/OpenLink',
+      ($0.LinkRequest value) => value.writeToBuffer(),
+      $0.LinkTarget.fromBuffer);
+  static final _$joinLink = $grpc.ClientMethod<$0.LinkRequest, $0.LinkTarget>(
+      '/selfhold.parley.v1.Parley/JoinLink',
+      ($0.LinkRequest value) => value.writeToBuffer(),
+      $0.LinkTarget.fromBuffer);
   static final _$startCall = $grpc.ClientMethod<$0.StartCallRequest, $0.Call>(
       '/selfhold.parley.v1.Parley/StartCall',
       ($0.StartCallRequest value) => value.writeToBuffer(),
@@ -1105,6 +1161,13 @@ abstract class ParleyServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) => $0.ReactRequest.fromBuffer(value),
         ($0.Message value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ViewersRequest, $0.ViewersReply>(
+        'Viewers',
+        viewers_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.ViewersRequest.fromBuffer(value),
+        ($0.ViewersReply value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.EditRequest, $0.Message>(
         'Edit',
         edit_Pre,
@@ -1162,6 +1225,27 @@ abstract class ParleyServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) => $0.AccountsRequest.fromBuffer(value),
         ($0.ChatFoldersReply value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.LinkRequest, $0.LinkAccountsReply>(
+        'LinkAccounts',
+        linkAccounts_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.LinkRequest.fromBuffer(value),
+        ($0.LinkAccountsReply value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.LinkRequest, $0.LinkTarget>(
+        'OpenLink',
+        openLink_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.LinkRequest.fromBuffer(value),
+        ($0.LinkTarget value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.LinkRequest, $0.LinkTarget>(
+        'JoinLink',
+        joinLink_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.LinkRequest.fromBuffer(value),
+        ($0.LinkTarget value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.StartCallRequest, $0.Call>(
         'StartCall',
         startCall_Pre,
@@ -1583,6 +1667,14 @@ abstract class ParleyServiceBase extends $grpc.Service {
   $async.Future<$0.Message> react(
       $grpc.ServiceCall call, $0.ReactRequest request);
 
+  $async.Future<$0.ViewersReply> viewers_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.ViewersRequest> $request) async {
+    return viewers($call, await $request);
+  }
+
+  $async.Future<$0.ViewersReply> viewers(
+      $grpc.ServiceCall call, $0.ViewersRequest request);
+
   $async.Future<$0.Message> edit_Pre(
       $grpc.ServiceCall $call, $async.Future<$0.EditRequest> $request) async {
     return edit($call, await $request);
@@ -1646,6 +1738,30 @@ abstract class ParleyServiceBase extends $grpc.Service {
 
   $async.Future<$0.ChatFoldersReply> chatFolders(
       $grpc.ServiceCall call, $0.AccountsRequest request);
+
+  $async.Future<$0.LinkAccountsReply> linkAccounts_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.LinkRequest> $request) async {
+    return linkAccounts($call, await $request);
+  }
+
+  $async.Future<$0.LinkAccountsReply> linkAccounts(
+      $grpc.ServiceCall call, $0.LinkRequest request);
+
+  $async.Future<$0.LinkTarget> openLink_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.LinkRequest> $request) async {
+    return openLink($call, await $request);
+  }
+
+  $async.Future<$0.LinkTarget> openLink(
+      $grpc.ServiceCall call, $0.LinkRequest request);
+
+  $async.Future<$0.LinkTarget> joinLink_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.LinkRequest> $request) async {
+    return joinLink($call, await $request);
+  }
+
+  $async.Future<$0.LinkTarget> joinLink(
+      $grpc.ServiceCall call, $0.LinkRequest request);
 
   $async.Future<$0.Call> startCall_Pre($grpc.ServiceCall $call,
       $async.Future<$0.StartCallRequest> $request) async {

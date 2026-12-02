@@ -1,7 +1,7 @@
 name: parley
 description: Parley — one client for VK Teams, Slack and Telegram, several accounts each.
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.3.1+4
 
 environment:
   sdk: ^3.11.3
@@ -30,11 +30,17 @@ dependencies:
   media_kit_libs_video: ^1.0.7
   flutter_webrtc: ^1.6.3
   file_selector: ^1.1.0
+  flutter_widget_from_html_core: ^0.17.4
 
 # media_kit_video's wakelock_plus pulls in win32; see packages/wakelock_plus.
+# media_kit 1.2.6 with mpv's Lua scripts off (load-scripts=no): on Linux a
+# LuaJIT error unwinds through the Flutter engine and crashes the app when a
+# video plays. See packages/media_kit/lib/src/player/native/player/real.dart.
 dependency_overrides:
   wakelock_plus:
     path: packages/wakelock_plus
+  media_kit:
+    path: packages/media_kit
 
 dev_dependencies:
   flutter_test:

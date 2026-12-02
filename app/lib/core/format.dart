@@ -1,5 +1,6 @@
 import 'package:fixnum/fixnum.dart';
 
+import '../data/rpc/gen/parley.pbenum.dart' as pb;
 import 'i18n.dart';
 
 DateTime fromMs(Int64 ms) => DateTime.fromMillisecondsSinceEpoch(ms.toInt());
@@ -42,6 +43,26 @@ String formatDay(DateTime t) {
     'января февраля марта апреля мая июня июля августа сентября октября ноября декабря',
   ).split(' ')[t.month - 1];
   return t.year == now.year ? '${t.day} $month' : '${t.day} $month ${t.year}';
+}
+
+/// "last seen yesterday at 14:05", or as roughly as the messenger tells it;
+/// empty when nothing is known.
+String formatLastSeen(Int64 ms, [pb.SeenRough rough = pb.SeenRough.SEEN_ROUGH_UNSPECIFIED]) {
+  final seen = tr('last seen', 'был(а) в сети');
+  if (ms <= Int64.ZERO) {
+    return switch (rough) {
+      pb.SeenRough.SEEN_ROUGH_RECENTLY => '$seen ${tr('recently', 'недавно')}',
+      pb.SeenRough.SEEN_ROUGH_WEEK => '$seen ${tr('within a week', 'на этой неделе')}',
+      pb.SeenRough.SEEN_ROUGH_MONTH => '$seen ${tr('within a month', 'в этом месяце')}',
+      _ => '',
+    };
+  }
+  final t = fromMs(ms), now = DateTime.now();
+  final clock = '${tr('at', 'в')} ${formatClock(ms)}';
+  if (sameDay(t, now)) return '$seen $clock';
+  if (sameDay(t, DateTime(now.year, now.month, now.day - 1))) return '$seen ${tr('yesterday', 'вчера')} $clock';
+  final date = '${_two(t.day)}.${_two(t.month)}${t.year == now.year ? '' : '.${t.year}'}';
+  return '$seen $date $clock';
 }
 
 List<String> _weekdays() => tr('Mon Tue Wed Thu Fri Sat Sun', 'Пн Вт Ср Чт Пт Сб Вс').split(' ');

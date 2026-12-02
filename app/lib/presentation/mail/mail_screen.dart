@@ -16,6 +16,7 @@ import '../accounts/login_wizard.dart';
 import '../accounts/providers.dart';
 import '../chats/media.dart';
 import '../common/hm.dart';
+import '../common/mail_html.dart';
 import '../core/messenger_cubit.dart';
 import 'compose.dart';
 import 'mail_cubit.dart';
@@ -653,6 +654,8 @@ class MailReader extends StatelessWidget {
       );
     }
     final a = m.account(x.accountId);
+    // Pictures shown inside the message are not listed above it again.
+    final files = [...?body?.attachments.where((f) => !f.inline)];
     String list(List<pb.Address> l) => l.map((a) => a.name.isEmpty ? a.email : '${a.name} <${a.email}>').join(', ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -686,9 +689,9 @@ class MailReader extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 16),
-                if (body != null && body.attachments.isNotEmpty) ...[
+                if (files.isNotEmpty) ...[
                   MessageAttachments(
-                    message: pb.Message(accountId: x.accountId, attachments: body.attachments),
+                    message: pb.Message(accountId: x.accountId, attachments: files),
                     maxWidth: 360,
                   ),
                   const SizedBox(height: 16),
@@ -701,6 +704,12 @@ class MailReader extends StatelessWidget {
                   const Padding(
                     padding: EdgeInsets.all(24),
                     child: Center(child: HmSpinner()),
+                  )
+                else if (body.html.isNotEmpty)
+                  HmMailHtml(
+                    body.html,
+                    account: x.accountId,
+                    load: (ref) => context.read<MessengerCubit>().media.load(x.accountId, ref, maxBytes: 16 << 20),
                   )
                 else
                   HmRichText(

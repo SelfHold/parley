@@ -13,6 +13,7 @@ import 'presentation/call/call_cubit.dart';
 import 'presentation/call/call_view.dart';
 import 'presentation/common/overlays.dart';
 import 'presentation/core/core_cubit.dart';
+import 'presentation/core/link_opener.dart';
 import 'presentation/core/messenger_cubit.dart';
 import 'presentation/core/notifier.dart';
 import 'presentation/shell/app_shell.dart';
@@ -36,18 +37,23 @@ class _ParleyAppState extends State<ParleyApp> {
   late final _calls = CallCubit(widget.core);
   // Not under dev tools (frame): they draw the app, nothing to notify.
   late final _notifier = DesktopNotifier.supported && widget.frame == null ? DesktopNotifier(widget.core, _messenger) : null;
+  // Dialogs and chat pages of links opened from outside the widget tree.
+  final _navigator = GlobalKey<NavigatorState>();
+  late final _links = widget.frame == null ? LinkOpener(widget.core, _messenger, _navigator) : null;
 
   @override
   void initState() {
     super.initState();
     lang.addListener(_relabel);
     _notifier;
+    _links;
   }
 
   @override
   void dispose() {
     lang.removeListener(_relabel);
     _notifier?.close();
+    _links?.close();
     _messenger.close();
     _calls.close();
     super.dispose();
@@ -78,6 +84,7 @@ class _ParleyAppState extends State<ParleyApp> {
     ],
     child: MaterialApp(
       title: 'Parley',
+      navigatorKey: _navigator,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark,
       darkTheme: AppTheme.dark,

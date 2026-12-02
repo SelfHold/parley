@@ -122,6 +122,7 @@ func forumTopic(t *tg.ForumTopic, last map[int]model.Message) model.Topic {
 	x := model.Topic{
 		ID: strconv.Itoa(t.ID), Title: t.Title, Unread: t.UnreadCount, Color: t.IconColor,
 		Pinned: t.Pinned, Closed: t.Closed, Hidden: t.Hidden, Updated: time.Unix(int64(t.Date), 0),
+		PeerRead: int64(t.ReadOutboxMaxID),
 	}
 	if m, ok := last[t.TopMessage]; ok {
 		m.InThread = x.ID

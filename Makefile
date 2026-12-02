@@ -3,7 +3,7 @@
 # Every build output lands in builds/ at the repo root.
 BIN := builds
 SHA := $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
-VERSION := 0.1.0
+VERSION := 0.3.1
 # One stamp per make run: the app and the core built together share it (the
 # app's CMake build runs `make core-lib` with PARLEY_BUILD_ID set).
 STAMP := $(shell date +%m%d.%H%M%S)
@@ -21,11 +21,13 @@ GO_LDFLAGS = -X github.com/SelfHold/parley/core/rpc.Version=$(VERSION) -X github
 NDK ?= $(lastword $(sort $(wildcard $(HOME)/Android/Sdk/ndk/*)))
 PROTOC_DART := $(HOME)/.pub-cache/bin/protoc-gen-dart
 
-# Test runs are capped at 1 GB and run one at a time. Linking a test binary
+# Go test runs are capped at 1 GB, Flutter ones at 3 GB (APP_CAP); one run at a time. Linking a test binary
 # with gotd's generated tg package does not fit in 1 GB by default: one
 # compiler process, aggressive GC and no DWARF make it fit (vet runs in
 # `make vet`).
 CAP := systemd-run --user --scope -p MemoryMax=1G -p MemorySwapMax=0 --quiet
+# The Dart frontend server alone takes over 800 MB.
+APP_CAP := systemd-run --user --scope -p MemoryMax=3G -p MemorySwapMax=0 --quiet
 GOTEST := $(CAP) env GOMAXPROCS=1 GOGC=10 go test -p 1 -vet=off -ldflags=-w
 
 all: vet test build
@@ -99,7 +101,7 @@ app-deps:
 	cd app && flutter pub get
 
 app-test: app-deps
-	cd app && flutter analyze && $(CAP) env NODE_OPTIONS=--max-old-space-size=768 flutter test --concurrency=1
+	cd app && flutter analyze && $(APP_CAP) env NODE_OPTIONS=--max-old-space-size=768 flutter test --concurrency=1
 
 # Desktop app: the core is linked into builds/linux/parley, one process.
 # A CMake cache made at another checkout path (the repo was moved or renamed)

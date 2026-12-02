@@ -73,12 +73,12 @@ func (f *fakeServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.wim(w, 200, map[string]any{"fetchBaseURL": next, "events": []any{
 			map[string]any{"type": "myInfo", "eventData": map[string]any{"aimId": "me@corp.ru", "friendly": "Me"}},
 			map[string]any{"type": "histDlgState", "eventData": map[string]any{
-				"sn": "ann@corp.ru", "unreadCnt": 1, "lastMsgId": 102,
+				"sn": "ann@corp.ru", "unreadCnt": 1, "lastMsgId": 102, "theirs": map[string]any{"lastRead": "101"},
 				"persons":  []any{map[string]any{"sn": "ann@corp.ru", "friendly": "Ann"}},
 				"messages": []any{map[string]any{"msgId": 102, "time": 1700000000, "text": "hi"}},
 			}},
 			map[string]any{"type": "typing", "eventData": map[string]any{"aimId": "ann@corp.ru", "typingStatus": "typing"}},
-			map[string]any{"type": "presence", "eventData": map[string]any{"aimId": "ann@corp.ru", "state": "online"}},
+			map[string]any{"type": "presence", "eventData": map[string]any{"aimId": "ann@corp.ru", "state": "online", "lastseen": 1700000000}},
 		}})
 	case "/api/v132/rapi/getHistory":
 		var body struct {
@@ -240,10 +240,10 @@ func TestPasswordLoginSessionAndRenew(t *testing.T) {
 	if ev := k.has(model.EvMessageNew); ev == nil || ev.Message.Sender.Name != "Ann" || ev.Message.Text != "hi" {
 		t.Fatalf("message: %+v", ev)
 	}
-	if ev := k.has(model.EvChat); ev.Chat.Title != "Ann" || ev.Chat.Unread != 1 || ev.Chat.Kind != model.ChatDirect {
+	if ev := k.has(model.EvChat); ev.Chat.Title != "Ann" || ev.Chat.Unread != 1 || ev.Chat.PeerRead != 101 || ev.Chat.Kind != model.ChatDirect {
 		t.Fatalf("chat: %+v", ev.Chat)
 	}
-	if ev := k.has(model.EvPresence); ev.Chat.ID != "ann@corp.ru" || !ev.Online {
+	if ev := k.has(model.EvPresence); ev.Chat.ID != "ann@corp.ru" || !ev.Online || ev.LastSeen.At.Unix() != 1700000000 {
 		t.Fatalf("presence: %+v %v", ev.Chat, ev.Online)
 	}
 
@@ -697,5 +697,50 @@ func TestThreadIsNotAChat(t *testing.T) {
 	}
 	if got := s.homeOf("1@chat.agent", "50"); got != "7@chat.agent" {
 		t.Fatalf("reply lives in %q", got)
+	}
+}
+
+// A poll address the server no longer knows (its bos node is gone) gets a
+// bare HTTP 404: a password account starts a new session, a web session
+// asks to sign in again instead of polling the dead address forever.
+func TestDeadPollAddress(t *testing.T) {
+	fs := &fakeServer{t: t, aimsid: "none"}
+	srv := httptest.NewServer(fs)
+	defer srv.Close()
+	p := &Provider{scheme: "http"}
+	host := strings.TrimPrefix(srv.URL, "http://")
+	ctx := context.Background()
+	l, _ := p.Login(ctx, methodPassword, nil, provider.Env{HTTP: srv.Client()})
+	step, err := l.Next(ctx, map[string]string{"host": host, "login": "me@corp.ru", "password": "secret", "dev_id": "dev"})
+	if err != nil || !step.Done {
+		t.Fatalf("login: %+v %v", step, err)
+	}
+	kv := provider.NewMemKV()
+	kv.Put(keyAimsid, []byte("AIM2"))
+	kv.Put(keyFetch, []byte(srv.URL+"/api/v132/bos/gone/aim/fetchEvents?aimsid=AIM2"))
+	sess, _ := p.Open(provider.Account{ID: "a", Login: step.Result.Login, Params: step.Result.Params}, provider.Env{State: kv, HTTP: srv.Client()})
+	k := &sink{connected: make(chan model.User, 1)}
+	rctx, cancel := context.WithCancel(ctx)
+	done := make(chan error, 1)
+	go func() { done <- sess.Run(rctx, k) }()
+	select {
+	case <-k.connected:
+	case err := <-done:
+		t.Fatalf("run: %v", err)
+	case <-time.After(3 * time.Second):
+		t.Fatal("not connected")
+	}
+	cancel()
+	<-done
+	if b, _ := kv.Get(keyFetch); strings.Contains(string(b), "/gone/") {
+		t.Fatalf("dead poll address kept: %s", b)
+	}
+
+	web := provider.NewMemKV()
+	web.Put(keyFetch, []byte(srv.URL+"/api/v132/bos/gone/aim/fetchEvents?aimsid=AIM1"))
+	sess, _ = p.Open(provider.Account{ID: "b", Login: host + "/me@corp.ru", Params: map[string]string{"method": methodAimsid, "host": host, "aimsid": "AIM1"}},
+		provider.Env{State: web, HTTP: srv.Client()})
+	if err := sess.Run(ctx, &sink{connected: make(chan model.User, 1)}); !errors.Is(err, provider.ErrAuth) {
+		t.Fatalf("web session: %v", err)
 	}
 }

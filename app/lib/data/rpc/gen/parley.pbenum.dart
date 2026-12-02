@@ -57,6 +57,14 @@ class Capability extends $pb.ProtobufEnum {
       Capability._(17, _omitEnumNames ? '' : 'CAPABILITY_CHAT_FOLDERS');
   static const Capability CAPABILITY_MANAGE_CHATS =
       Capability._(18, _omitEnumNames ? '' : 'CAPABILITY_MANAGE_CHATS');
+  static const Capability CAPABILITY_READ_RECEIPTS =
+      Capability._(19, _omitEnumNames ? '' : 'CAPABILITY_READ_RECEIPTS');
+  static const Capability CAPABILITY_VIEWERS =
+      Capability._(20, _omitEnumNames ? '' : 'CAPABILITY_VIEWERS');
+  static const Capability CAPABILITY_READERS =
+      Capability._(21, _omitEnumNames ? '' : 'CAPABILITY_READERS');
+  static const Capability CAPABILITY_LINKS =
+      Capability._(22, _omitEnumNames ? '' : 'CAPABILITY_LINKS');
 
   static const $core.List<Capability> values = <Capability>[
     CAPABILITY_UNSPECIFIED,
@@ -78,10 +86,14 @@ class Capability extends $pb.ProtobufEnum {
     CAPABILITY_MENTIONS,
     CAPABILITY_CHAT_FOLDERS,
     CAPABILITY_MANAGE_CHATS,
+    CAPABILITY_READ_RECEIPTS,
+    CAPABILITY_VIEWERS,
+    CAPABILITY_READERS,
+    CAPABILITY_LINKS,
   ];
 
   static final $core.List<Capability?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 18);
+      $pb.ProtobufEnum.$_initByValueList(values, 22);
   static Capability? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -180,6 +192,32 @@ class ChatKind extends $pb.ProtobufEnum {
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const ChatKind._(super.value, super.name);
+}
+
+/// A last-seen time the person hides, as the messenger rounds it.
+class SeenRough extends $pb.ProtobufEnum {
+  static const SeenRough SEEN_ROUGH_UNSPECIFIED =
+      SeenRough._(0, _omitEnumNames ? '' : 'SEEN_ROUGH_UNSPECIFIED');
+  static const SeenRough SEEN_ROUGH_RECENTLY =
+      SeenRough._(1, _omitEnumNames ? '' : 'SEEN_ROUGH_RECENTLY');
+  static const SeenRough SEEN_ROUGH_WEEK =
+      SeenRough._(2, _omitEnumNames ? '' : 'SEEN_ROUGH_WEEK');
+  static const SeenRough SEEN_ROUGH_MONTH =
+      SeenRough._(3, _omitEnumNames ? '' : 'SEEN_ROUGH_MONTH');
+
+  static const $core.List<SeenRough> values = <SeenRough>[
+    SEEN_ROUGH_UNSPECIFIED,
+    SEEN_ROUGH_RECENTLY,
+    SEEN_ROUGH_WEEK,
+    SEEN_ROUGH_MONTH,
+  ];
+
+  static final $core.List<SeenRough?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static SeenRough? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const SeenRough._(super.value, super.name);
 }
 
 class AttachmentKind extends $pb.ProtobufEnum {

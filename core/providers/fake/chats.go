@@ -3,6 +3,8 @@ package fake
 import (
 	"context"
 	"fmt"
+	"strconv"
+	"time"
 
 	"github.com/SelfHold/parley/core/model"
 	"github.com/SelfHold/parley/core/provider"
@@ -33,7 +35,14 @@ func (s *Server) SeedSpecial(login string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	u := s.user(login)
-	u.chats["saved"] = &chat{Chat: model.Chat{ID: "saved", Kind: model.ChatDirect, Title: login, Saved: true, Access: model.AccessWrite}, threads: map[string][]model.Message{}}
+	saved := &chat{Chat: model.Chat{ID: "saved", Kind: model.ChatDirect, Title: login, Saved: true, Access: model.AccessWrite}, threads: map[string][]model.Message{}}
+	s.seq++
+	saved.msgs = []model.Message{{
+		ChatID: "saved", ID: strconv.FormatInt(s.seq, 10), Seq: s.seq, Outgoing: true, Time: time.Now().Add(-time.Hour),
+		Sender: model.User{ID: "me", Name: login},
+		Text:   "Links open inside the app: https://" + LinkHost + "/c3 · https://" + LinkHost + "/+demo · https://" + LinkHost + "/+request",
+	}}
+	u.chats["saved"] = saved
 	if c := u.chats["c10"]; c != nil {
 		c.Archived = true
 	}

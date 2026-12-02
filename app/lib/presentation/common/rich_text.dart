@@ -104,10 +104,8 @@ class _HmRichTextState extends State<HmRichText> {
       border: Border.all(color: HmColors.border),
       borderRadius: BorderRadius.circular(4),
     ),
-    child: SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Text(body, style: (widget.style ?? HmText.body).copyWith(fontFamily: HmText.mono, height: 1.4)),
-    ),
+    // Long lines wrap.
+    child: Text(body, style: (widget.style ?? HmText.body).copyWith(fontFamily: HmText.mono, height: 1.4)),
   );
 
   Widget _quote(InlineSpan body) => Container(

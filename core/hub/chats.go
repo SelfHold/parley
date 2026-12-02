@@ -92,11 +92,8 @@ func (h *Hub) applyChatFlags(acct, chat string, f model.ChatFlags) (model.Chat, 
 		return c, err
 	}
 	if changed {
-		h.mu.Lock()
-		if r := h.runs[acct]; r != nil {
-			c.Online = r.online[chat]
-		}
-		h.mu.Unlock()
+		p := h.presence(acct, chat)
+		c.Online, c.LastSeen = p.online, p.seen
 		h.emit(Event{Kind: EvChat, AccountID: acct, Chat: &c})
 	}
 	return c, nil

@@ -38,6 +38,10 @@ const Capability$json = {
     {'1': 'CAPABILITY_MENTIONS', '2': 16},
     {'1': 'CAPABILITY_CHAT_FOLDERS', '2': 17},
     {'1': 'CAPABILITY_MANAGE_CHATS', '2': 18},
+    {'1': 'CAPABILITY_READ_RECEIPTS', '2': 19},
+    {'1': 'CAPABILITY_VIEWERS', '2': 20},
+    {'1': 'CAPABILITY_READERS', '2': 21},
+    {'1': 'CAPABILITY_LINKS', '2': 22},
   ],
 };
 
@@ -51,7 +55,9 @@ final $typed_data.Uint8List capabilityDescriptor = $convert.base64Decode(
     'QQChIUChBDQVBBQklMSVRZX0ZJTEVTEAsSFwoTQ0FQQUJJTElUWV9QUk9GSUxFUxAMEhMKD0NB'
     'UEFCSUxJVFlfRURJVBANEhUKEUNBUEFCSUxJVFlfREVMRVRFEA4SHAoYQ0FQQUJJTElUWV9ERU'
     'xFVEVfRk9SX01FEA8SFwoTQ0FQQUJJTElUWV9NRU5USU9OUxAQEhsKF0NBUEFCSUxJVFlfQ0hB'
-    'VF9GT0xERVJTEBESGwoXQ0FQQUJJTElUWV9NQU5BR0VfQ0hBVFMQEg==');
+    'VF9GT0xERVJTEBESGwoXQ0FQQUJJTElUWV9NQU5BR0VfQ0hBVFMQEhIcChhDQVBBQklMSVRZX1'
+    'JFQURfUkVDRUlQVFMQExIWChJDQVBBQklMSVRZX1ZJRVdFUlMQFBIWChJDQVBBQklMSVRZX1JF'
+    'QURFUlMQFRIUChBDQVBBQklMSVRZX0xJTktTEBY=');
 
 @$core.Deprecated('Use chatActionDescriptor instead')
 const ChatAction$json = {
@@ -110,6 +116,22 @@ const ChatKind$json = {
 final $typed_data.Uint8List chatKindDescriptor = $convert.base64Decode(
     'CghDaGF0S2luZBIZChVDSEFUX0tJTkRfVU5TUEVDSUZJRUQQABIUChBDSEFUX0tJTkRfRElSRU'
     'NUEAESEwoPQ0hBVF9LSU5EX0dST1VQEAISFQoRQ0hBVF9LSU5EX0NIQU5ORUwQAw==');
+
+@$core.Deprecated('Use seenRoughDescriptor instead')
+const SeenRough$json = {
+  '1': 'SeenRough',
+  '2': [
+    {'1': 'SEEN_ROUGH_UNSPECIFIED', '2': 0},
+    {'1': 'SEEN_ROUGH_RECENTLY', '2': 1},
+    {'1': 'SEEN_ROUGH_WEEK', '2': 2},
+    {'1': 'SEEN_ROUGH_MONTH', '2': 3},
+  ],
+};
+
+/// Descriptor for `SeenRough`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List seenRoughDescriptor = $convert.base64Decode(
+    'CglTZWVuUm91Z2gSGgoWU0VFTl9ST1VHSF9VTlNQRUNJRklFRBAAEhcKE1NFRU5fUk9VR0hfUk'
+    'VDRU5UTFkQARITCg9TRUVOX1JPVUdIX1dFRUsQAhIUChBTRUVOX1JPVUdIX01PTlRIEAM=');
 
 @$core.Deprecated('Use attachmentKindDescriptor instead')
 const AttachmentKind$json = {
@@ -796,6 +818,15 @@ const User$json = {
     {'1': 'username', '3': 3, '4': 1, '5': 9, '10': 'username'},
     {'1': 'avatar_url', '3': 4, '4': 1, '5': 9, '10': 'avatarUrl'},
     {'1': 'online', '3': 5, '4': 1, '5': 8, '10': 'online'},
+    {'1': 'last_seen_ms', '3': 6, '4': 1, '5': 3, '10': 'lastSeenMs'},
+    {
+      '1': 'last_seen_rough',
+      '3': 7,
+      '4': 1,
+      '5': 14,
+      '6': '.selfhold.parley.v1.SeenRough',
+      '10': 'lastSeenRough'
+    },
   ],
 };
 
@@ -803,7 +834,9 @@ const User$json = {
 final $typed_data.Uint8List userDescriptor = $convert.base64Decode(
     'CgRVc2VyEg4KAmlkGAEgASgJUgJpZBISCgRuYW1lGAIgASgJUgRuYW1lEhoKCHVzZXJuYW1lGA'
     'MgASgJUgh1c2VybmFtZRIdCgphdmF0YXJfdXJsGAQgASgJUglhdmF0YXJVcmwSFgoGb25saW5l'
-    'GAUgASgIUgZvbmxpbmU=');
+    'GAUgASgIUgZvbmxpbmUSIAoMbGFzdF9zZWVuX21zGAYgASgDUgpsYXN0U2Vlbk1zEkUKD2xhc3'
+    'Rfc2Vlbl9yb3VnaBgHIAEoDjIdLnNlbGZob2xkLnBhcmxleS52MS5TZWVuUm91Z2hSDWxhc3RT'
+    'ZWVuUm91Z2g=');
 
 @$core.Deprecated('Use chatDescriptor instead')
 const Chat$json = {
@@ -839,6 +872,18 @@ const Chat$json = {
     {'1': 'saved', '3': 14, '4': 1, '5': 8, '10': 'saved'},
     {'1': 'archived', '3': 15, '4': 1, '5': 8, '10': 'archived'},
     {'1': 'folders', '3': 16, '4': 3, '5': 9, '10': 'folders'},
+    {'1': 'last_seen_ms', '3': 17, '4': 1, '5': 3, '10': 'lastSeenMs'},
+    {
+      '1': 'last_seen_rough',
+      '3': 18,
+      '4': 1,
+      '5': 14,
+      '6': '.selfhold.parley.v1.SeenRough',
+      '10': 'lastSeenRough'
+    },
+    {'1': 'peer_read', '3': 19, '4': 1, '5': 3, '10': 'peerRead'},
+    {'1': 'delete_any', '3': 20, '4': 1, '5': 8, '10': 'deleteAny'},
+    {'1': 'no_delete_for_me', '3': 21, '4': 1, '5': 8, '10': 'noDeleteForMe'},
   ],
 };
 
@@ -852,7 +897,11 @@ final $typed_data.Uint8List chatDescriptor = $convert.base64Decode(
     '9tcxgJIAEoA1IJdXBkYXRlZE1zEhYKBnBpbm5lZBgKIAEoCFIGcGlubmVkEhsKCXJlYWRfb25s'
     'eRgLIAEoCFIIcmVhZE9ubHkSFAoFZm9ydW0YDCABKAhSBWZvcnVtEhYKBm9ubGluZRgNIAEoCF'
     'IGb25saW5lEhQKBXNhdmVkGA4gASgIUgVzYXZlZBIaCghhcmNoaXZlZBgPIAEoCFIIYXJjaGl2'
-    'ZWQSGAoHZm9sZGVycxgQIAMoCVIHZm9sZGVycw==');
+    'ZWQSGAoHZm9sZGVycxgQIAMoCVIHZm9sZGVycxIgCgxsYXN0X3NlZW5fbXMYESABKANSCmxhc3'
+    'RTZWVuTXMSRQoPbGFzdF9zZWVuX3JvdWdoGBIgASgOMh0uc2VsZmhvbGQucGFybGV5LnYxLlNl'
+    'ZW5Sb3VnaFINbGFzdFNlZW5Sb3VnaBIbCglwZWVyX3JlYWQYEyABKANSCHBlZXJSZWFkEh0KCm'
+    'RlbGV0ZV9hbnkYFCABKAhSCWRlbGV0ZUFueRInChBub19kZWxldGVfZm9yX21lGBUgASgIUg1u'
+    'b0RlbGV0ZUZvck1l');
 
 @$core.Deprecated('Use manageChatRequestDescriptor instead')
 const ManageChatRequest$json = {
@@ -984,6 +1033,7 @@ const Attachment$json = {
     {'1': 'width', '3': 7, '4': 1, '5': 5, '10': 'width'},
     {'1': 'height', '3': 8, '4': 1, '5': 5, '10': 'height'},
     {'1': 'duration_ms', '3': 9, '4': 1, '5': 5, '10': 'durationMs'},
+    {'1': 'inline', '3': 10, '4': 1, '5': 8, '10': 'inline'},
   ],
 };
 
@@ -993,7 +1043,7 @@ final $typed_data.Uint8List attachmentDescriptor = $convert.base64Decode(
     'VudEtpbmRSBGtpbmQSEgoEbmFtZRgCIAEoCVIEbmFtZRISCgRtaW1lGAMgASgJUgRtaW1lEhIK'
     'BHNpemUYBCABKANSBHNpemUSEAoDcmVmGAUgASgJUgNyZWYSFAoFdGh1bWIYBiABKAlSBXRodW'
     '1iEhQKBXdpZHRoGAcgASgFUgV3aWR0aBIWCgZoZWlnaHQYCCABKAVSBmhlaWdodBIfCgtkdXJh'
-    'dGlvbl9tcxgJIAEoBVIKZHVyYXRpb25Ncw==');
+    'dGlvbl9tcxgJIAEoBVIKZHVyYXRpb25NcxIWCgZpbmxpbmUYCiABKAhSBmlubGluZQ==');
 
 @$core.Deprecated('Use reactionDescriptor instead')
 const Reaction$json = {
@@ -1095,6 +1145,7 @@ const Message$json = {
       '10': 'format'
     },
     {'1': 'markdown', '3': 22, '4': 1, '5': 9, '10': 'markdown'},
+    {'1': 'seq', '3': 23, '4': 1, '5': 3, '10': 'seq'},
   ],
 };
 
@@ -1113,7 +1164,7 @@ final $typed_data.Uint8List messageDescriptor = $convert.base64Decode(
     'b25lZBgRIAEoCFIJbWVudGlvbmVkEhwKCWZvcndhcmRlZBgSIAEoCFIJZm9yd2FyZGVkEiUKDm'
     'ZvcndhcmRlZF9mcm9tGBMgASgJUg1mb3J3YXJkZWRGcm9tEhQKBXF1b3RlGBQgASgJUgVxdW90'
     'ZRI0CgZmb3JtYXQYFSADKAsyHC5zZWxmaG9sZC5wYXJsZXkudjEuVGV4dFNwYW5SBmZvcm1hdB'
-    'IaCghtYXJrZG93bhgWIAEoCVIIbWFya2Rvd24=');
+    'IaCghtYXJrZG93bhgWIAEoCVIIbWFya2Rvd24SEAoDc2VxGBcgASgDUgNzZXE=');
 
 @$core.Deprecated('Use textSpanDescriptor instead')
 const TextSpan$json = {
@@ -1192,6 +1243,7 @@ const Topic$json = {
       '10': 'lastMessage'
     },
     {'1': 'updated_ms', '3': 9, '4': 1, '5': 3, '10': 'updatedMs'},
+    {'1': 'peer_read', '3': 10, '4': 1, '5': 3, '10': 'peerRead'},
   ],
 };
 
@@ -1201,7 +1253,8 @@ final $typed_data.Uint8List topicDescriptor = $convert.base64Decode(
     'gDIAEoBVIGdW5yZWFkEhQKBWNvbG9yGAQgASgFUgVjb2xvchIWCgZwaW5uZWQYBSABKAhSBnBp'
     'bm5lZBIWCgZjbG9zZWQYBiABKAhSBmNsb3NlZBIWCgZoaWRkZW4YByABKAhSBmhpZGRlbhI+Cg'
     'xsYXN0X21lc3NhZ2UYCCABKAsyGy5zZWxmaG9sZC5wYXJsZXkudjEuTWVzc2FnZVILbGFzdE1l'
-    'c3NhZ2USHQoKdXBkYXRlZF9tcxgJIAEoA1IJdXBkYXRlZE1z');
+    'c3NhZ2USHQoKdXBkYXRlZF9tcxgJIAEoA1IJdXBkYXRlZE1zEhsKCXBlZXJfcmVhZBgKIAEoA1'
+    'IIcGVlclJlYWQ=');
 
 @$core.Deprecated('Use topicsReplyDescriptor instead')
 const TopicsReply$json = {
@@ -1240,6 +1293,68 @@ final $typed_data.Uint8List reactRequestDescriptor = $convert.base64Decode(
     'CgxSZWFjdFJlcXVlc3QSHQoKYWNjb3VudF9pZBgBIAEoCVIJYWNjb3VudElkEhcKB2NoYXRfaW'
     'QYAiABKAlSBmNoYXRJZBIdCgptZXNzYWdlX2lkGAMgASgJUgltZXNzYWdlSWQSFAoFZW1vamkY'
     'BCABKAlSBWVtb2ppEg4KAm9uGAUgASgIUgJvbg==');
+
+@$core.Deprecated('Use viewersRequestDescriptor instead')
+const ViewersRequest$json = {
+  '1': 'ViewersRequest',
+  '2': [
+    {'1': 'account_id', '3': 1, '4': 1, '5': 9, '10': 'accountId'},
+    {'1': 'chat_id', '3': 2, '4': 1, '5': 9, '10': 'chatId'},
+    {'1': 'message_id', '3': 3, '4': 1, '5': 9, '10': 'messageId'},
+  ],
+};
+
+/// Descriptor for `ViewersRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List viewersRequestDescriptor = $convert.base64Decode(
+    'Cg5WaWV3ZXJzUmVxdWVzdBIdCgphY2NvdW50X2lkGAEgASgJUglhY2NvdW50SWQSFwoHY2hhdF'
+    '9pZBgCIAEoCVIGY2hhdElkEh0KCm1lc3NhZ2VfaWQYAyABKAlSCW1lc3NhZ2VJZA==');
+
+@$core.Deprecated('Use viewerDescriptor instead')
+const Viewer$json = {
+  '1': 'Viewer',
+  '2': [
+    {
+      '1': 'user',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.selfhold.parley.v1.User',
+      '10': 'user'
+    },
+    {'1': 'read_ms', '3': 2, '4': 1, '5': 3, '10': 'readMs'},
+    {'1': 'reactions', '3': 3, '4': 3, '5': 9, '10': 'reactions'},
+    {'1': 'reacted_ms', '3': 4, '4': 1, '5': 3, '10': 'reactedMs'},
+  ],
+};
+
+/// Descriptor for `Viewer`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List viewerDescriptor = $convert.base64Decode(
+    'CgZWaWV3ZXISLAoEdXNlchgBIAEoCzIYLnNlbGZob2xkLnBhcmxleS52MS5Vc2VyUgR1c2VyEh'
+    'cKB3JlYWRfbXMYAiABKANSBnJlYWRNcxIcCglyZWFjdGlvbnMYAyADKAlSCXJlYWN0aW9ucxId'
+    'CgpyZWFjdGVkX21zGAQgASgDUglyZWFjdGVkTXM=');
+
+@$core.Deprecated('Use viewersReplyDescriptor instead')
+const ViewersReply$json = {
+  '1': 'ViewersReply',
+  '2': [
+    {
+      '1': 'viewers',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.selfhold.parley.v1.Viewer',
+      '10': 'viewers'
+    },
+    {'1': 'reads', '3': 2, '4': 1, '5': 8, '10': 'reads'},
+    {'1': 'views', '3': 3, '4': 1, '5': 5, '10': 'views'},
+  ],
+};
+
+/// Descriptor for `ViewersReply`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List viewersReplyDescriptor = $convert.base64Decode(
+    'CgxWaWV3ZXJzUmVwbHkSNAoHdmlld2VycxgBIAMoCzIaLnNlbGZob2xkLnBhcmxleS52MS5WaW'
+    'V3ZXJSB3ZpZXdlcnMSFAoFcmVhZHMYAiABKAhSBXJlYWRzEhQKBXZpZXdzGAMgASgFUgV2aWV3'
+    'cw==');
 
 @$core.Deprecated('Use editRequestDescriptor instead')
 const EditRequest$json = {
@@ -1367,6 +1482,68 @@ final $typed_data.Uint8List linkPreviewReplyDescriptor = $convert.base64Decode(
     'IIc2l0ZU5hbWUSFAoFdGl0bGUYAyABKAlSBXRpdGxlEiAKC2Rlc2NyaXB0aW9uGAQgASgJUgtk'
     'ZXNjcmlwdGlvbhIUCgVpbWFnZRgFIAEoDFIFaW1hZ2USHQoKaW1hZ2VfbWltZRgGIAEoCVIJaW'
     '1hZ2VNaW1l');
+
+@$core.Deprecated('Use linkRequestDescriptor instead')
+const LinkRequest$json = {
+  '1': 'LinkRequest',
+  '2': [
+    {'1': 'account_id', '3': 1, '4': 1, '5': 9, '10': 'accountId'},
+    {'1': 'url', '3': 2, '4': 1, '5': 9, '10': 'url'},
+  ],
+};
+
+/// Descriptor for `LinkRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List linkRequestDescriptor = $convert.base64Decode(
+    'CgtMaW5rUmVxdWVzdBIdCgphY2NvdW50X2lkGAEgASgJUglhY2NvdW50SWQSEAoDdXJsGAIgAS'
+    'gJUgN1cmw=');
+
+@$core.Deprecated('Use linkAccountsReplyDescriptor instead')
+const LinkAccountsReply$json = {
+  '1': 'LinkAccountsReply',
+  '2': [
+    {'1': 'account_ids', '3': 1, '4': 3, '5': 9, '10': 'accountIds'},
+  ],
+};
+
+/// Descriptor for `LinkAccountsReply`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List linkAccountsReplyDescriptor = $convert.base64Decode(
+    'ChFMaW5rQWNjb3VudHNSZXBseRIfCgthY2NvdW50X2lkcxgBIAMoCVIKYWNjb3VudElkcw==');
+
+@$core.Deprecated('Use linkTargetDescriptor instead')
+const LinkTarget$json = {
+  '1': 'LinkTarget',
+  '2': [
+    {
+      '1': 'chat',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.selfhold.parley.v1.Chat',
+      '10': 'chat'
+    },
+    {'1': 'title', '3': 2, '4': 1, '5': 9, '10': 'title'},
+    {'1': 'about', '3': 3, '4': 1, '5': 9, '10': 'about'},
+    {'1': 'avatar_url', '3': 4, '4': 1, '5': 9, '10': 'avatarUrl'},
+    {
+      '1': 'kind',
+      '3': 5,
+      '4': 1,
+      '5': 14,
+      '6': '.selfhold.parley.v1.ChatKind',
+      '10': 'kind'
+    },
+    {'1': 'members', '3': 6, '4': 1, '5': 5, '10': 'members'},
+    {'1': 'request', '3': 7, '4': 1, '5': 8, '10': 'request'},
+  ],
+};
+
+/// Descriptor for `LinkTarget`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List linkTargetDescriptor = $convert.base64Decode(
+    'CgpMaW5rVGFyZ2V0EiwKBGNoYXQYASABKAsyGC5zZWxmaG9sZC5wYXJsZXkudjEuQ2hhdFIEY2'
+    'hhdBIUCgV0aXRsZRgCIAEoCVIFdGl0bGUSFAoFYWJvdXQYAyABKAlSBWFib3V0Eh0KCmF2YXRh'
+    'cl91cmwYBCABKAlSCWF2YXRhclVybBIwCgRraW5kGAUgASgOMhwuc2VsZmhvbGQucGFybGV5Ln'
+    'YxLkNoYXRLaW5kUgRraW5kEhgKB21lbWJlcnMYBiABKAVSB21lbWJlcnMSGAoHcmVxdWVzdBgH'
+    'IAEoCFIHcmVxdWVzdA==');
 
 @$core.Deprecated('Use profileRequestDescriptor instead')
 const ProfileRequest$json = {

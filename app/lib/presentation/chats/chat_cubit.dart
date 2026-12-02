@@ -115,7 +115,9 @@ class ChatCubit extends Cubit<ChatState> {
     });
     load();
     final account = _messenger.state.accounts.where((a) => a.id == key.account).firstOrNull;
-    if (_messenger.state.chats[key]?.kind == pb.ChatKind.CHAT_KIND_GROUP && (account?.capabilities ?? const []).contains(pb.Capability.CAPABILITY_MENTIONS)) {
+    final chat = _messenger.state.chats[key];
+    final people = chat?.kind == pb.ChatKind.CHAT_KIND_GROUP || chat?.kind == pb.ChatKind.CHAT_KIND_DIRECT && !chat!.saved;
+    if (people && (account?.capabilities ?? const []).contains(pb.Capability.CAPABILITY_MENTIONS)) {
       _loadPresence();
       _presenceTimer = Timer.periodic(const Duration(minutes: 1), (_) => _loadPresence());
     }
@@ -124,7 +126,9 @@ class ChatCubit extends Cubit<ChatState> {
   static const _page = 50;
 
   /// Who of the group is online: the member list (a capped sample) carries
-  /// live presence. A failure keeps what was known.
+  /// live presence. Asked for a direct chat, the messenger refreshes the
+  /// person's presence and it comes as a chat event. A failure keeps what
+  /// was known.
   Future<void> _loadPresence() async {
     try {
       final r = await _api.members(pb.MembersRequest(accountId: key.account, chatId: key.chat, limit: 50));

@@ -41,7 +41,7 @@ Generated code (`core/rpc/pb`, `core/shard/pb`, `app/lib/data/rpc/gen`) comes fr
 - Providers are plugins behind `core/provider`. The hub knows only `Provider` / `Session` /
   `Login` and capability interfaces checked by type assertion (messages, threads, reactions,
   media, forwarding, files, edit, delete, mentions, profiles, chat folders, chat management,
-  calls, mail, calendars). A new feature is a new capability interface; provider-specific code
+  viewers, links, calls, mail, calendars). A new feature is a new capability interface; provider-specific code
   never goes into the hub, the rpc layer or the app. The hub lists an account's capabilities in
   `Account.capabilities`, and the app shows a feature only when it is there.
 - Sign-in is a dialog of `provider.Step`s driven by the core (fields, a URL to open, errors in the
@@ -68,6 +68,8 @@ Generated code (`core/rpc/pb`, `core/shard/pb`, `app/lib/data/rpc/gen`) comes fr
   the vault id.
 - One process per cache: bbolt locks the file. The core lives in the app's process (no daemon);
   the CLI and a second app instance reach it through `endpoint.json`, never open the store.
+  Release builds on Linux are a unique GApplication: a second launch only shows the running
+  window and hands it its links over D-Bus (debug builds stay non-unique).
 - App preferences (language, notifications, tray, media autoload) are per device, in
   `<config dir>/parley/app.json` (Android: app support dir). They are never in the vault and
   never synced.
@@ -108,15 +110,33 @@ Generated code (`core/rpc/pb`, `core/shard/pb`, `app/lib/data/rpc/gen`) comes fr
   Anything else the app sends as text ("Forwarded from X:").
 - Files to send ride in the request (100 MB together). Pasted files and pictures never touch the
   disk.
-- Presence is kept in memory per session, never in the store.
+- Presence and last seen are kept in memory per session, never in the store.
+- What the other side has read is one point per chat (`Chat.PeerRead`, compared with
+  `Message.Seq`), cached with the chat; it only moves forward. Forum topics have their own.
+- Who read a message and who reacted to it (`Viewers`) is asked from the messenger when the user
+  opens it and never cached. Each messenger tells what it can: Telegram read times (direct chats,
+  small groups), a post's views and who reacted; Slack, VK and VK Teams only who reacted.
+  `CAPABILITY_READERS` says whether an account names readers at all.
 - Mail and calendars are not cached on disk: the hub reads every account at once and merges (mail
   by time, then account, then id). A failing account is reported next to the results and never
-  fails the whole read. Mail remote content is never fetched; mail HTML is reduced to text and
-  styles.
+  fails the whole read. Mail remote content is never fetched; mail HTML is rebuilt in the
+  core from an allowlist (`richtext.SanitizeHTML`); pictures are parts of the message, shown through
+  media refs. The app draws it as widgets on `HmColors.paper` when it has colours or pictures.
 - Repeating events: the series' RRULE is on every occurrence; saves and deletes take a scope
   (this / this and following / all). A series never silently becomes a single event.
 - Link previews: the core fetches Open Graph data itself, only from public addresses (checked on
   every dial, redirects too), size- and time-limited, cached in memory, never on disk.
+
+### Links
+
+- A messenger's own links (Telegram's `tg://` and `t.me`) open inside the app: `provider.Links`
+  says, without the network, whether a link is the messenger's, resolves it to a chat to open or
+  one to join, and joins. The app asks before joining; with several accounts of the messenger
+  it opens the chat in the one that has it, or asks which account joins.
+- Links reach the app from the system (Linux: `x-scheme-handler/tg` in the `.desktop` entry,
+  `parley %u`; Android: VIEW intent filters) through the `dev.selfhold.parley/links` channel
+  (`lib/data/link_inbox.dart`), and from taps in messages (`openLink`). A link no account owns
+  goes to the browser; from the system, the app says that no account opens it.
 
 ### Calls and notifications
 

@@ -278,13 +278,15 @@ class HmPhoto extends StatelessWidget {
 }
 
 /// The reactions under a message: emoji with counts; the account's own
-/// are lit. A tap toggles one ([onTap] null: display only).
+/// are lit. A tap toggles one ([onTap] null: display only); a long press
+/// or a right click shows who chose it ([onHold]).
 class HmReactions extends StatelessWidget {
-  const HmReactions({super.key, required this.items, this.onTap});
+  const HmReactions({super.key, required this.items, this.onTap, this.onHold});
 
   /// (emoji, count, mine)
   final List<(String, int, bool)> items;
   final ValueChanged<String>? onTap;
+  final ValueChanged<String>? onHold;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -295,9 +297,11 @@ class HmReactions extends StatelessWidget {
       children: [
         for (final (emoji, count, mine) in items)
           MouseRegion(
-            cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+            cursor: onTap == null && onHold == null ? MouseCursor.defer : SystemMouseCursors.click,
             child: GestureDetector(
-              onTap: onTap == null ? null : () => onTap!(emoji),
+              onTap: onTap == null ? (onHold == null ? null : () => onHold!(emoji)) : () => onTap!(emoji),
+              onLongPress: onHold == null ? null : () => onHold!(emoji),
+              onSecondaryTap: onHold == null ? null : () => onHold!(emoji),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(

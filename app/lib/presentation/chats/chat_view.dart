@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -30,6 +31,7 @@ import 'mentions.dart';
 import 'profile_view.dart';
 import 'reactions.dart';
 import 'thread_view.dart';
+import 'viewers.dart';
 import 'topics.dart';
 import 'chat_actions.dart';
 
@@ -119,8 +121,9 @@ class _ChatBodyState extends State<_ChatBody> {
       children: [
         BlocSelector<ChatCubit, ChatState, int>(
           selector: (s) => s.selected.length,
-          builder: (context, n) =>
-              n > 0 && topic == null ? _SelectionBar(count: n) : _Header(chat: chat, account: account, typing: m.typing[widget.chat], onBack: widget.onBack),
+          builder: (context, n) => n > 0 && topic == null
+              ? _SelectionBar(count: n, chat: chat, account: account)
+              : _Header(chat: chat, account: account, typing: m.typing[widget.chat], onBack: widget.onBack),
         ),
         if (topics != null) TopicBar(chat: chat),
         if (topic != null)
@@ -141,6 +144,12 @@ class _ChatBodyState extends State<_ChatBody> {
               group: chat?.kind == pb.ChatKind.CHAT_KIND_GROUP,
               canReact: (account?.capabilities ?? const []).contains(pb.Capability.CAPABILITY_REACTIONS) && !(chat?.readOnly ?? false),
               account: chat?.readOnly ?? false ? null : account,
+              // Deleting works in a chat one can only read, too.
+              chat: chat,
+              deleter: account,
+              // A forum's topics are read apart: the mark is in the topic.
+              receipts: chat == null || chat.saved || chat.forum ? null : account,
+              peerRead: chat?.peerRead ?? Int64.ZERO,
               canThread: (account?.capabilities ?? const []).contains(pb.Capability.CAPABILITY_THREADS),
               openThread: m.thread,
             ),
@@ -186,7 +195,13 @@ class _Header extends StatelessWidget {
     final provider = account?.provider ?? '';
     final info = context.read<MessengerCubit>().state.provider(provider);
     final where = [if (account != null) account!.name, providerName(provider, info)].where((s) => s.isNotEmpty).join(' · ');
-    final online = chat != null && chat!.kind == pb.ChatKind.CHAT_KIND_DIRECT && chat!.online;
+    final person = chat != null && chat!.kind == pb.ChatKind.CHAT_KIND_DIRECT && !chat!.saved;
+    final online = person && chat!.online;
+    final presence = online
+        ? tr('online', 'в сети')
+        : person
+        ? formatLastSeen(chat!.lastSeenMs, chat!.lastSeenRough)
+        : '';
     return Container(
       height: hm.mobile ? 56 : 64,
       padding: EdgeInsets.symmetric(horizontal: hm.mobile ? 8 : 20),
@@ -234,10 +249,10 @@ class _Header extends StatelessWidget {
                                 : Text.rich(
                                     TextSpan(
                                       children: [
-                                        if (online)
+                                        if (presence.isNotEmpty)
                                           TextSpan(
-                                            text: where.isEmpty ? tr('online', 'в сети') : '${tr('online', 'в сети')} · ',
-                                            style: HmText.footer.copyWith(color: HmColors.ok),
+                                            text: where.isEmpty ? presence : '$presence · ',
+                                            style: online ? HmText.footer.copyWith(color: HmColors.ok) : null,
                                           ),
                                         TextSpan(text: where),
                                       ],
@@ -408,7 +423,11 @@ class _Messages extends StatelessWidget {
     required this.group,
     required this.canReact,
     required this.canThread,
+    required this.peerRead,
+    this.receipts,
     this.account,
+    this.chat,
+    this.deleter,
     this.openThread,
   });
 
@@ -422,8 +441,17 @@ class _Messages extends StatelessWidget {
 
   /// For editing: the account's capabilities (null: never; a read-only chat).
   final pb.Account? account;
+
+  /// For deleting: the chat with its rights and the account.
+  final pb.Chat? chat;
+  final pb.Account? deleter;
   final bool canThread;
   final ThreadKey? openThread;
+
+  /// For the read marks: the account (null: no marks here) and how far the
+  /// other side has read.
+  final pb.Account? receipts;
+  final Int64 peerRead;
 
   @override
   Widget build(BuildContext context) {
@@ -509,6 +537,7 @@ class _Messages extends StatelessWidget {
             final prev = i > 0 ? msgs[i - 1] : null;
             final first = prev == null || prev.service || prev.sender.id != m.sender.id || !sameDay(fromMs(prev.timeMs), fromMs(m.timeMs));
             final parts = groups[i].parts;
+            final read = readMark(receipts, groups[i].newest, peerRead);
             final tile = MessageTile(
               message: m,
               quoted: m.replyToId.isEmpty ? null : s.byId(m.replyToId),
@@ -516,15 +545,12 @@ class _Messages extends StatelessWidget {
               gap: first,
               onReply: () => cubit.reply(m),
               onEdit: canEditMessage(account, m) ? () => cubit.edit(m) : null,
-              onDelete: canDeleteMessage(account, m)
-                  ? () => deleteMessages(context, account, [
-                      for (final x in parts)
-                        if (canDeleteMessage(account, x)) x,
-                    ])
-                  : null,
+              onDelete: parts.any((x) => canDeleteMessage(deleter, chat, x)) ? () => deleteMessages(context, deleter, chat, parts) : null,
               onQuote: (q) => cubit.reply(m, quote: q),
               onForward: () => forwardMessages(context, parts),
               parts: parts,
+              read: read,
+              viewers: viewersLabel(deleter, chat, m, read: read),
               onSelect: () => cubit.toggleSelected(m.id),
               selecting: s.selected.isNotEmpty,
               selected: s.selected.contains(m.id),
@@ -593,6 +619,8 @@ class MessageTile extends StatefulWidget {
     this.selected = false,
     this.threadOpen = false,
     this.leading,
+    this.read,
+    this.viewers,
   });
 
   final pb.Message message;
@@ -638,6 +666,13 @@ class MessageTile extends StatefulWidget {
   /// Left of the bubble: the sender's avatar in group chats (null: none).
   final Widget? leading;
 
+  /// The other side read it (null: no mark).
+  final bool? read;
+
+  /// The menu's item for who read it and who reacted ([viewersLabel]);
+  /// null: none.
+  final String? viewers;
+
   @override
   State<MessageTile> createState() => _MessageTileState();
 }
@@ -674,6 +709,7 @@ class _MessageTileState extends State<MessageTile> {
       if (live && widget.onThread != null)
         (value: 'thread', label: replies > 0 ? tr('Open thread', 'Открыть тред') : tr('Reply in thread', 'Ответить в треде')),
       if (live && widget.onReact != null) (value: 'react', label: tr('React', 'Реакция')),
+      if (live && widget.viewers != null) (value: 'viewers', label: widget.viewers!),
       if (live && m.text.isNotEmpty) (value: 'copy', label: tr('Copy text', 'Копировать текст')),
       for (final (i, l) in links.indexed) (value: 'copyLink$i', label: '${tr('Copy link', 'Копировать ссылку')} · ${_linkLabel(l)}'),
       if (live && m.text.isNotEmpty && !_inlineSelect) (value: 'selectText', label: tr('Select text', 'Выделить текст')),
@@ -704,6 +740,8 @@ class _MessageTileState extends State<MessageTile> {
       case 'react':
         final e = await pickReaction(context);
         if (e != null) widget.onReact!(e);
+      case 'viewers':
+        await showViewers(context, m, read: widget.read);
       case 'copy':
         await _copy(m.text);
       case 'selectText':
@@ -822,7 +860,11 @@ class _MessageTileState extends State<MessageTile> {
               ),
             if (preview != null) LinkPreviewCard(uri: preview, maxWidth: mediaWidth),
             if (m.reactions.isNotEmpty)
-              HmReactions(items: [for (final r in m.reactions) (r.emoji, r.count, r.mine)], onTap: widget.selecting ? null : widget.onReact),
+              HmReactions(
+                items: [for (final r in m.reactions) (r.emoji, r.count, r.mine)],
+                onTap: widget.selecting ? null : widget.onReact,
+                onHold: widget.selecting || widget.viewers == null ? null : (e) => showViewers(context, m, emoji: e, read: widget.read),
+              ),
             if (thread != null)
               HmThreadSummary(
                 label: '${thread.replies} ${_replies(thread.replies)}',
@@ -837,7 +879,13 @@ class _MessageTileState extends State<MessageTile> {
           Tooltip(
             message: formatStamp(m.timeMs),
             waitDuration: const Duration(milliseconds: 500),
-            child: Text(edited ? '${tr('edited', 'изменено')} · ${formatClock(m.timeMs)}' : formatClock(m.timeMs), style: HmText.footer),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(edited ? '${tr('edited', 'изменено')} · ${formatClock(m.timeMs)}' : formatClock(m.timeMs), style: HmText.footer),
+                if (widget.read != null && !m.deleted) ...[const SizedBox(width: 4), ReadMark(widget.read!)],
+              ],
+            ),
           ),
         ],
       ),
@@ -908,11 +956,13 @@ class _MessageTileState extends State<MessageTile> {
 }
 
 /// Instead of the header while messages are picked: how many, copy,
-/// forward, cancel (Escape).
+/// forward, delete, cancel (Escape).
 class _SelectionBar extends StatelessWidget {
-  const _SelectionBar({required this.count});
+  const _SelectionBar({required this.count, required this.chat, required this.account});
 
   final int count;
+  final pb.Chat? chat;
+  final pb.Account? account;
 
   /// The picked messages with their albums, oldest first.
   List<MessageGroup> _picked(ChatState s) => [
@@ -960,6 +1010,22 @@ class _SelectionBar extends StatelessWidget {
                   },
                 ),
               ),
+              if ((account?.capabilities ?? const []).contains(pb.Capability.CAPABILITY_DELETE))
+                Builder(
+                  builder: (context) {
+                    final can = context.select<ChatCubit, bool>((c) => _picked(c.state).any((g) => g.parts.any((m) => canDeleteMessage(account, chat, m))));
+                    return HmIconButton(
+                      icon: Icons.delete_outline,
+                      label: tr('Delete', 'Удалить'),
+                      onPressed: !can
+                          ? null
+                          : () async {
+                              final parts = [for (final g in _picked(cubit.state)) ...g.parts];
+                              if (await deleteMessages(context, account, chat, parts)) cubit.clearSelected();
+                            },
+                    );
+                  },
+                ),
             ],
           ),
         ),

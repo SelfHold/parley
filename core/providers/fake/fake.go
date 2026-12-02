@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -62,7 +63,8 @@ type chat struct {
 	// A forum: its topics, and the topic of each message by id.
 	topics []model.Topic
 	topic  map[string]string
-	online bool // a direct chat's contact is online
+	online bool      // a direct chat's contact is online
+	seen   time.Time // when they last were
 }
 
 // demoTopics are the topics of a demo forum.
@@ -102,8 +104,10 @@ func (s *Server) Seed(login string, n, m int) {
 		switch i % 5 {
 		case 2:
 			c.Kind, c.Title = model.ChatGroup, fmt.Sprintf("Team %d", i+1)
+			c.DeleteAny = true
 			if i == 7 {
 				c.Title, c.Forum, c.topic = "Forum "+strconv.Itoa(i+1), true, map[string]string{}
+				c.DeleteAny, c.NoDeleteForMe = false, true
 				for k, t := range demoTopics {
 					c.topics = append(c.topics, model.Topic{ID: "t" + strconv.Itoa(k+1), Title: t, Color: []int{0x6fb9f0, 0xffd67e, 0x8eee98, 0xff93b2}[k], Pinned: k == 0})
 				}
@@ -115,6 +119,7 @@ func (s *Server) Seed(login string, n, m int) {
 			c.Avatar = "avatar:" + id
 		}
 		c.online = c.Kind == model.ChatDirect && i%3 == 0
+		c.seen = time.Now().Add(-42 * time.Minute)
 		for j := range m {
 			s.seq++
 			at := base.Add(time.Duration(i*m+j) * time.Minute)
@@ -174,13 +179,41 @@ func (s *Server) SetOnline(login, chatID string, on bool) {
 		return
 	}
 	c.online = on
+	if !on {
+		c.seen = time.Now()
+	}
+	ev := model.Event{Kind: model.EvPresence, Chat: &model.Chat{ID: chatID}, Online: on, LastSeen: model.LastSeen{At: c.seen}}
 	var sinks []provider.Sink
 	for _, k := range u.sinks {
 		sinks = append(sinks, k)
 	}
 	s.mu.Unlock()
 	for _, k := range sinks {
-		k.Emit(model.Event{Kind: model.EvPresence, Chat: &model.Chat{ID: chatID}, Online: on})
+		k.Emit(ev)
+	}
+}
+
+// PeerRead makes the other side of a chat read everything sent so far.
+func (s *Server) PeerRead(login, chatID string) {
+	s.mu.Lock()
+	u := s.user(login)
+	c := u.chats[chatID]
+	if c == nil {
+		s.mu.Unlock()
+		return
+	}
+	c.Chat.PeerRead = s.seq
+	ev := model.Event{Kind: model.EvPeerRead, Chat: &model.Chat{ID: chatID, PeerRead: s.seq}}
+	for i := range c.topics {
+		c.topics[i].PeerRead = s.seq
+	}
+	sinks := make([]provider.Sink, 0, len(u.sinks))
+	for _, k := range u.sinks {
+		sinks = append(sinks, k)
+	}
+	s.mu.Unlock()
+	for _, k := range sinks {
+		k.Emit(ev)
 	}
 }
 
@@ -306,10 +339,10 @@ func (c *session) Run(ctx context.Context, sink provider.Sink) error {
 	}
 	u := c.s.user(c.login)
 	u.sinks[c] = sink
-	var online []string
+	var known []model.Event
 	for id, ch := range u.chats {
-		if ch.online {
-			online = append(online, id)
+		if ch.Kind == model.ChatDirect && !ch.seen.IsZero() {
+			known = append(known, model.Event{Kind: model.EvPresence, Chat: &model.Chat{ID: id}, Online: ch.online, LastSeen: model.LastSeen{At: ch.seen}})
 		}
 	}
 	c.s.mu.Unlock()
@@ -319,8 +352,8 @@ func (c *session) Run(ctx context.Context, sink provider.Sink) error {
 		c.s.mu.Unlock()
 	}()
 	sink.Connected(model.User{ID: "me", Name: c.login})
-	for _, id := range online {
-		sink.Emit(model.Event{Kind: model.EvPresence, Chat: &model.Chat{ID: id}, Online: true})
+	for _, ev := range known {
+		sink.Emit(ev)
 	}
 	<-ctx.Done()
 	return ctx.Err()
@@ -381,6 +414,9 @@ func (c *session) Send(_ context.Context, chatID string, o model.Outgoing) (mode
 	ch := c.s.user(c.login).chats[chatID]
 	if ch == nil {
 		return model.Message{}, fmt.Errorf("fake: no chat %s", chatID)
+	}
+	if c.s.Special { // the demo: the other side reads it a little later
+		time.AfterFunc(PingDelay, func() { c.s.PeerRead(c.login, chatID) })
 	}
 	c.s.seq++
 	m := model.Message{
@@ -590,18 +626,21 @@ func (c *session) Topics(_ context.Context, chatID string) ([]model.Topic, error
 	return out, nil
 }
 
-// Delete marks the user's own messages deleted (for everyone or not, the
-// demo has one reader).
-func (c *session) Delete(_ context.Context, chatID string, msgIDs []string, _ bool) error {
+// Delete marks messages deleted (the demo has one reader); others' ones for
+// everyone only where DeleteAny.
+func (c *session) Delete(_ context.Context, chatID string, msgIDs []string, forAll bool) error {
 	c.s.mu.Lock()
 	defer c.s.mu.Unlock()
 	ch := c.s.user(c.login).chats[chatID]
 	if ch == nil {
 		return fmt.Errorf("fake: no chat %s", chatID)
 	}
+	if !forAll && ch.NoDeleteForMe {
+		return errors.New("fake: here a message can be deleted only for everyone")
+	}
 	del := func(list []model.Message, id string) bool {
 		i := slices.IndexFunc(list, func(x model.Message) bool { return x.ID == id })
-		if i < 0 || !list[i].Outgoing {
+		if i < 0 || forAll && !list[i].Outgoing && !ch.DeleteAny {
 			return false
 		}
 		list[i].Deleted, list[i].Text, list[i].Attachments = true, "", nil
@@ -617,7 +656,7 @@ next:
 				continue next
 			}
 		}
-		return fmt.Errorf("fake: no message of yours %s", id)
+		return fmt.Errorf("fake: no message to delete %s", id)
 	}
 	return nil
 }
@@ -693,7 +732,7 @@ func (c *session) Profile(_ context.Context, chatID string) (model.Profile, erro
 		p.Position = "Demo contact"
 		p.About = "A contact of the demo messenger. Docs: https://example.org/demo"
 		if !ch.online {
-			p.LastSeen = time.Now().Add(-42 * time.Minute)
+			p.LastSeen = ch.seen
 		}
 	default:
 		p.Username, p.Link = slug, "https://example.org/"+slug
@@ -808,6 +847,9 @@ func picture(w, h, seed int) image.Image {
 	}
 	return img
 }
+
+// ReadReceipts: see provider.Receipts.
+func (c *session) ReadReceipts() {}
 
 func (c *session) MarkRead(context.Context, string, string) error { return nil }
 

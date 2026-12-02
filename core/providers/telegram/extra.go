@@ -91,12 +91,26 @@ func (s *session) Media(ctx context.Context, ref string, limit int64) ([]byte, s
 
 // messageMedia fetches a message again for a fresh file reference.
 func (s *session) messageMedia(ctx context.Context, api *tg.Client, chat string, id int) (tg.MessageMediaClass, error) {
-	ids := []tg.InputMessageClass{&tg.InputMessageID{ID: id}}
-	var res tg.MessagesMessagesClass
 	peer, err := s.inputPeer(chat)
 	if err != nil {
 		return nil, err
 	}
+	m, err := s.fetchMessage(ctx, api, peer, id)
+	if err != nil {
+		return nil, err
+	}
+	if m.Media == nil {
+		return nil, errors.New("telegram: the message has no media (deleted?)")
+	}
+	return m.Media, nil
+}
+
+// fetchMessage fetches one message: channels.getMessages in channels
+// and supergroups, messages.getMessages elsewhere.
+func (s *session) fetchMessage(ctx context.Context, api *tg.Client, peer tg.InputPeerClass, id int) (*tg.Message, error) {
+	ids := []tg.InputMessageClass{&tg.InputMessageID{ID: id}}
+	var res tg.MessagesMessagesClass
+	var err error
 	if ch, ok := peer.(*tg.InputPeerChannel); ok {
 		res, err = api.ChannelsGetMessages(ctx, &tg.ChannelsGetMessagesRequest{
 			Channel: &tg.InputChannel{ChannelID: ch.ChannelID, AccessHash: ch.AccessHash}, ID: ids,
@@ -111,12 +125,13 @@ func (s *session) messageMedia(ctx context.Context, api *tg.Client, chat string,
 	if !ok {
 		return nil, errors.New("telegram: message not found")
 	}
+	s.learn(page.GetUsers(), page.GetChats())
 	for _, mc := range page.GetMessages() {
-		if m, ok := mc.(*tg.Message); ok && m.ID == id && m.Media != nil {
-			return m.Media, nil
+		if m, ok := mc.(*tg.Message); ok && m.ID == id {
+			return m, nil
 		}
 	}
-	return nil, errors.New("telegram: the message has no media (deleted?)")
+	return nil, errors.New("telegram: message not found (deleted?)")
 }
 
 // fileLocation is where the file (or its preview) of a message's media is.
@@ -274,22 +289,71 @@ func (s *session) React(ctx context.Context, chatID, msgID, emoji string, on boo
 	if err != nil {
 		return nil, authErr(err)
 	}
-	var out []model.Reaction
-	found := false
-	if u, ok := res.(*tg.Updates); ok {
-		for _, x := range u.Updates {
-			if r, ok := x.(*tg.UpdateMessageReactions); ok && r.MsgID == id {
-				out, found = reactionsOf(r.Reactions), true
-			}
-		}
-	}
+	out, found := reactionsIn(res, id)
 	if err := gaps.Handle(ctx, res); err != nil {
 		s.env.Logf("warn", "updates after reaction: %v", err)
 	}
-	if !found {
-		return nil, errors.New("telegram: the reaction was sent, but the server did not return the result")
+	if found {
+		return out, nil
 	}
-	return out, nil
+	// The answer does not always carry the new reactions (an empty
+	// updates, or an edit of another shape): ask for them.
+	return s.currentReactions(ctx, api, peer, id)
+}
+
+// reactionsIn finds the reactions of message id in the answer to
+// messages.sendReaction: an updateMessageReactions, or the message
+// itself in an edit update, in any of the updates shapes.
+func reactionsIn(res tg.UpdatesClass, id int) ([]model.Reaction, bool) {
+	var list []tg.UpdateClass
+	switch u := res.(type) {
+	case *tg.Updates:
+		list = u.Updates
+	case *tg.UpdatesCombined:
+		list = u.Updates
+	case *tg.UpdateShort:
+		list = []tg.UpdateClass{u.Update}
+	}
+	var out []model.Reaction
+	found := false
+	for _, x := range list {
+		var m tg.MessageClass
+		switch r := x.(type) {
+		case *tg.UpdateMessageReactions:
+			if r.MsgID == id {
+				out, found = reactionsOf(r.Reactions), true
+			}
+			continue
+		case *tg.UpdateEditMessage:
+			m = r.Message
+		case *tg.UpdateEditChannelMessage:
+			m = r.Message
+		default:
+			continue
+		}
+		if msg, ok := m.(*tg.Message); ok && msg.ID == id {
+			rs, _ := msg.GetReactions()
+			out, found = reactionsOf(rs), true
+		}
+	}
+	return out, found
+}
+
+// currentReactions asks for the current reactions of one message
+// (messages.getMessagesReactions), falling back to the message itself.
+func (s *session) currentReactions(ctx context.Context, api *tg.Client, peer tg.InputPeerClass, id int) ([]model.Reaction, error) {
+	res, err := api.MessagesGetMessagesReactions(ctx, &tg.MessagesGetMessagesReactionsRequest{Peer: peer, ID: []int{id}})
+	if err == nil {
+		if out, ok := reactionsIn(res, id); ok {
+			return out, nil
+		}
+	}
+	m, err := s.fetchMessage(ctx, api, peer, id)
+	if err != nil {
+		return nil, err
+	}
+	rs, _ := m.GetReactions()
+	return reactionsOf(rs), nil
 }
 
 // Edit changes the text (or caption) of one of the account's messages

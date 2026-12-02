@@ -57,6 +57,22 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('a long line of code wraps', (t) async {
+    final code = '[{"module":"database","status":"ok"},' * 8;
+    await show(
+      t,
+      SizedBox(
+        width: 300,
+        child: HmRichText(code, spans: [span(pb.TextStyle.TEXT_STYLE_PRE, 0, code.length)]),
+      ),
+    );
+    expect(find.byType(SingleChildScrollView), findsNothing);
+    final box = t.getSize(find.text(code));
+    expect(box.width, lessThanOrEqualTo(300));
+    expect(box.height, greaterThan(100));
+    expect(t.takeException(), isNull);
+  });
+
   test('links: named ones and bare ones, none inside code', () {
     final links = formattedLinks('site https://a.io `https://b.io`', [
       span(pb.TextStyle.TEXT_STYLE_LINK, 0, 4, url: 'https://x.io'),

@@ -58,6 +58,8 @@ type dialog struct {
 	Updated time.Time      `json:"updated"`
 	Muted   bool           `json:"muted,omitempty"`
 	Hidden  bool           `json:"hidden,omitempty"` // archived
+	// TheirRead: the other side read up to this message id.
+	TheirRead int64 `json:"their_read,omitempty"`
 	// Parent: this dialog is a message's thread, not a chat of the list.
 	Parent *threadRef `json:"parent,omitempty"`
 }
@@ -147,6 +149,7 @@ func (s *session) Run(ctx context.Context, sink provider.Sink) error {
 		}
 	}
 	connected := false
+	renewed := false // a fresh session failed again: give up instead of looping
 	for {
 		s.mu.Lock()
 		u := s.fetchURL
@@ -160,13 +163,19 @@ func (s *session) Run(ctx context.Context, sink provider.Sink) error {
 		case ctx.Err() != nil:
 			return ctx.Err()
 		case errors.As(err, &se):
+			if renewed {
+				return err
+			}
+			s.env.Logf("info", "vk teams: %v; starting a new session", err)
 			if err := s.renew(ctx); err != nil {
 				return err
 			}
+			renewed = true
 			continue
 		case err != nil:
 			return err
 		}
+		renewed = false
 		if !connected {
 			connected = true
 			s.mu.Lock()
@@ -370,7 +379,7 @@ func (s *session) convert(sn string, m wMessage) model.Message {
 func (s *session) chatOf(d *dialog) model.Chat {
 	c := model.Chat{
 		ID: d.SN, Title: d.Title, Unread: d.Unread, Last: d.Last, Updated: d.Updated, Kind: model.ChatDirect, Avatar: avatarRef(d.SN),
-		Muted: d.Muted, Archived: d.Hidden, Saved: d.SN == s.self.ID,
+		Muted: d.Muted, Archived: d.Hidden, Saved: d.SN == s.self.ID, PeerRead: d.TheirRead,
 	}
 	if isGroup(d.SN) {
 		c.Kind = model.ChatGroup
@@ -424,6 +433,7 @@ func (s *session) handle(sink provider.Sink, ev rawEvent) {
 			s.dialogs[st.SN] = d
 		}
 		d.Unread = st.UnreadCnt
+		d.TheirRead = max(d.TheirRead, int64(st.Theirs.LastRead))
 		if st.LastMsgID != "" {
 			d.LastID = st.LastMsgID.String()
 		}
@@ -502,7 +512,7 @@ func (s *session) handle(sink provider.Sink, ev rawEvent) {
 					continue
 				}
 				if on, ok := b.online(); ok && !isGroup(sn) {
-					seen = append(seen, presenceEvent(sn, on))
+					seen = append(seen, presenceEvent(sn, on, b.lastSeen()))
 				}
 				if n := b.name(); n != sn && !isGroup(sn) {
 					s.people[sn] = n
@@ -547,7 +557,7 @@ func (s *session) handle(sink provider.Sink, ev rawEvent) {
 			return
 		}
 		if on, ok := p.online(); ok && p.id() != s.selfUser().ID {
-			sink.Emit(presenceEvent(p.id(), on))
+			sink.Emit(presenceEvent(p.id(), on, p.lastSeen()))
 		}
 	case "typing":
 		var t typingEvent
@@ -563,8 +573,8 @@ func (s *session) handle(sink provider.Sink, ev rawEvent) {
 }
 
 // presenceEvent: the person sn (whose direct chat is sn) is online or not.
-func presenceEvent(sn string, on bool) model.Event {
-	return model.Event{Kind: model.EvPresence, Chat: &model.Chat{ID: sn}, Online: on}
+func presenceEvent(sn string, on bool, seen model.LastSeen) model.Event {
+	return model.Event{Kind: model.EvPresence, Chat: &model.Chat{ID: sn}, Online: on, LastSeen: seen}
 }
 
 // --- Messenger -----------------------------------------------------------
@@ -846,6 +856,56 @@ func (s *session) React(ctx context.Context, chatID, msgID, emoji string, on boo
 	return []model.Reaction{}, nil
 }
 
+// Viewers tells who reacted to a message and when (reaction/list,
+// UNVERIFIED). VK Teams does not tell who read it.
+func (s *session) Viewers(ctx context.Context, chatID, msgID string) (model.Viewers, error) {
+	aimsid, err := s.live()
+	if err != nil {
+		return model.Viewers{}, err
+	}
+	id, err := strconv.ParseInt(msgID, 10, 64)
+	if err != nil {
+		return model.Viewers{}, fmt.Errorf("vk teams: bad message id")
+	}
+	chatID = s.homeOf(chatID, msgID)
+	var (
+		out   model.Viewers
+		at    = map[string]int{}
+		older int64
+	)
+	for range 5 {
+		rs, oldest, done, err := s.srv.listReactions(ctx, aimsid, chatID, id, older, 100)
+		if err != nil {
+			return model.Viewers{}, err
+		}
+		for _, r := range rs {
+			sn := r.id()
+			if sn == "" || r.Reaction == "" {
+				continue
+			}
+			s.learn([]person{r.User})
+			i, ok := at[sn]
+			if !ok {
+				i = len(out.List)
+				at[sn] = i
+				out.List = append(out.List, model.Viewer{User: model.User{ID: sn, Name: s.personName(sn), Avatar: avatarRef(sn)}})
+			}
+			v := &out.List[i]
+			v.Reactions = append(v.Reactions, r.Reaction)
+			if r.Time > 0 {
+				if t := time.Unix(int64(r.Time), 0); t.After(v.Reacted) {
+					v.Reacted = t
+				}
+			}
+		}
+		if done || len(rs) == 0 || oldest == 0 || oldest == older {
+			break
+		}
+		older = oldest
+	}
+	return out, nil
+}
+
 func (s *session) Send(ctx context.Context, chatID string, o model.Outgoing) (model.Message, error) {
 	aimsid, err := s.live()
 	if err != nil {
@@ -884,6 +944,9 @@ func (s *session) Send(ctx context.Context, chatID string, o model.Outgoing) (mo
 	m.Seq, _ = strconv.ParseInt(id, 10, 64)
 	return m, nil
 }
+
+// ReadReceipts: see provider.Receipts.
+func (s *session) ReadReceipts() {}
 
 func (s *session) MarkRead(ctx context.Context, chatID, msgID string) error {
 	aimsid, err := s.live()
@@ -978,7 +1041,7 @@ func (s *session) Profile(ctx context.Context, chatID string) (model.Profile, er
 		p.Members = int(c.MembersCount)
 		for _, m := range c.Members {
 			if id := m.id(); id != "" && len(p.MemberList) < 50 {
-				p.MemberList = append(p.MemberList, model.User{ID: id, Name: s.personName(id), Avatar: avatarRef(id)})
+				p.MemberList = append(p.MemberList, model.User{ID: id, Name: s.personName(id), Avatar: avatarRef(id), LastSeen: m.lastSeen()})
 			}
 		}
 		if p.Members == 0 {
@@ -997,6 +1060,8 @@ func (s *session) Profile(ctx context.Context, chatID string) (model.Profile, er
 	if p.Title == "" {
 		p.Title = chatID
 	}
+	p.Online, _ = u.online()
+	p.LastSeen = u.lastSeen().At
 	p.Username, p.About, p.Phone, p.Position = u.Nick, u.About, u.Phone, u.Title
 	p.Email = u.Email
 	if p.Email == "" && strings.Contains(chatID, "@") {
@@ -1012,3 +1077,6 @@ func (s *session) LogOut(ctx context.Context) error {
 	}
 	return s.srv.endSession(ctx, aimsid)
 }
+
+// TellsReads: VK Teams tells only who reacted.
+func (s *session) TellsReads() bool { return false }

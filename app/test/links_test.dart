@@ -21,6 +21,23 @@ void main() {
     expect(found('write to ann.lee+x@corp.example.com.'), ['ann.lee+x@corp.example.com -> mailto:ann.lee+x@corp.example.com']);
   });
 
+  test('telegram links', () {
+    expect(found('join tg://join?invite=c2upKlDxBKRhNDZi.'), ['tg://join?invite=c2upKlDxBKRhNDZi -> tg://join?invite=c2upKlDxBKRhNDZi']);
+    expect(found('https://t.me/+c2upKlDxBKRhNDZi'), ['https://t.me/+c2upKlDxBKRhNDZi -> https://t.me/+c2upKlDxBKRhNDZi']);
+  });
+
+  test('a messenger link opens in the app when an account owns it', () async {
+    final asked = <Uri>[];
+    messengerLinks = (uri) async {
+      asked.add(uri);
+      return true;
+    };
+    addTearDown(() => messengerLinks = null);
+    await openLink(Uri.parse('tg://resolve?domain=durov'));
+    await openLink(Uri.parse('mailto:a@b.io'));
+    expect(asked, [Uri.parse('tg://resolve?domain=durov')]);
+  });
+
   test('plain text has no links', () {
     expect(findLinks('message 3 of Contact 1, v1.2 and a.b'), isEmpty);
     expect(findLinks('https://'), isEmpty);

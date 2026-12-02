@@ -193,6 +193,10 @@ func (f *fakeVK) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"groups": []any{},
 		})
 	case "/method/messages.getConversationsById":
+		if r.FormValue("peer_ids") == "100" {
+			f.ok(w, map[string]any{"items": []any{map[string]any{"peer": map[string]any{"id": 100, "type": "user"}, "out_read": 60}}})
+			return
+		}
 		if !f.authed(r) {
 			f.fail(w, 5, "auth")
 			return
@@ -285,6 +289,23 @@ func (f *fakeVK) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.ok(w, map[string]any{"items": []any{map[string]any{
 			"conversation_message_id": 70, "reaction_id": my, "counts": counts,
 		}}})
+	case "/method/messages.getReactedPeers":
+		if !f.authed(r) {
+			f.fail(w, 5, "auth")
+			return
+		}
+		if r.PostForm.Get("cmid") != "70" || r.PostForm.Get("peer_id") != "100" {
+			f.t.Errorf("getReactedPeers form = %v", r.PostForm)
+		}
+		f.ok(w, map[string]any{
+			"count": 3,
+			"reactions": []any{
+				map[string]any{"user_id": 7, "reaction_id": 2},
+				map[string]any{"user_id": 8, "reaction_id": 2},
+				map[string]any{"user_id": 7, "reaction_id": 5},
+			},
+			"profiles": []any{map[string]any{"id": 7, "first_name": "Ivan", "last_name": "Petrov"}},
+		})
 	default:
 		f.t.Errorf("unexpected path %s", r.URL.Path)
 		f.fail(w, 1, "no route")
@@ -690,5 +711,57 @@ func TestReact(t *testing.T) {
 		if r.Mine {
 			t.Errorf("still mine after removal: %+v", rs)
 		}
+	}
+}
+
+// The other side reading our messages moves the chat's read point and
+// leaves our own unread count alone.
+func TestPeerReadAndLastSeen(t *testing.T) {
+	_, p := newFake(t)
+	s, sk := openSession(t, p)
+	next := func() model.Event {
+		t.Helper()
+		select {
+		case ev := <-sk.events:
+			return ev
+		case <-time.After(2 * time.Second):
+			t.Fatal("no event")
+			return model.Event{}
+		}
+	}
+	for _, up := range []string{`[7,100,12]`, `[10007,100,3]`} {
+		s.handleUpdate(context.Background(), sk, json.RawMessage(up))
+		if ev := next(); ev.Kind != model.EvPeerRead || ev.Chat.ID != "100" || ev.Chat.PeerRead != 60 {
+			t.Fatalf("%s: %+v", up, ev)
+		}
+	}
+	s.handleUpdate(context.Background(), sk, json.RawMessage(`[9,-100,1,1700000000]`))
+	if ev := next(); ev.Kind != model.EvPresence || ev.Online || ev.LastSeen.At.Unix() != 1700000000 {
+		t.Fatalf("offline: %+v", ev)
+	}
+	// People that come along with a chat list tell when they were seen.
+	var u vkUser
+	if err := json.Unmarshal([]byte(`{"id":100,"last_seen":{"time":1700000005}}`), &u); err != nil {
+		t.Fatal(err)
+	}
+	s.learn([]vkUser{u}, nil)
+	if ev := next(); ev.Kind != model.EvPresence || ev.Chat.ID != "100" || ev.LastSeen.At.Unix() != 1700000005 {
+		t.Fatalf("learned: %+v", ev)
+	}
+}
+
+func TestViewers(t *testing.T) {
+	_, p := newFake(t)
+	s, _ := openSession(t, p)
+	v, err := s.Viewers(context.Background(), "100", "55")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// One entry per person with all their reactions; names from the profiles.
+	if v.Reads || len(v.List) != 2 || v.List[0].User.Name != "Ivan Petrov" || len(v.List[0].Reactions) != 2 || v.List[1].User.ID != "8" {
+		t.Fatalf("viewers = %+v", v)
+	}
+	if v.List[0].Reactions[1] != ":vk-5:" {
+		t.Errorf("reaction names = %v", v.List[0].Reactions)
 	}
 }

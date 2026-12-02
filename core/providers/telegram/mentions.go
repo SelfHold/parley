@@ -25,6 +25,13 @@ func (s *session) Members(ctx context.Context, chatID, query string, limit int) 
 	var all []model.User
 	switch pr := peer.(type) {
 	case *tg.InputPeerUser:
+		if query == "" { // a fresh status: an open chat shows it
+			us, err := api.UsersGetUsers(ctx, []tg.InputUserClass{&tg.InputUser{UserID: pr.UserID, AccessHash: pr.AccessHash}})
+			if err != nil {
+				return nil, authErr(err)
+			}
+			s.learn(us, nil)
+		}
 		if u, ok := s.user(chatID); ok {
 			all = append(all, u)
 		}
