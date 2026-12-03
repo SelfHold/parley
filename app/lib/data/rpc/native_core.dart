@@ -5,7 +5,8 @@ import 'dart:io';
 import 'package:ffi/ffi.dart';
 
 /// The desktop core inside this process (Go, `desktopbind`): linked into
-/// the executable on Linux, parley_core.dll next to it on Windows.
+/// the executable on Linux, parley_core.dll next to it on Windows,
+/// libparley.dylib in the app bundle on macOS.
 class NativeCore {
   NativeCore._(DynamicLibrary lib)
     : _start = lib.lookupFunction<Pointer<Uint8> Function(), Pointer<Uint8> Function()>('ParleyStart'),
@@ -19,7 +20,18 @@ class NativeCore {
 
   static NativeCore? _instance;
 
-  static NativeCore get instance => _instance ??= NativeCore._(Platform.isWindows ? DynamicLibrary.open('parley_core.dll') : DynamicLibrary.process());
+  static NativeCore get instance => _instance ??= NativeCore._(_open());
+
+  /// macOS: libparley.dylib in the bundle's Contents/Frameworks (`make build-mac`),
+  /// or the file named by $PARLEY_CORE (for `flutter run`).
+  static DynamicLibrary _open() {
+    if (Platform.isWindows) return DynamicLibrary.open('parley_core.dll');
+    if (Platform.isMacOS) {
+      final dylib = Platform.environment['PARLEY_CORE'] ?? '${File(Platform.resolvedExecutable).parent.parent.path}/Frameworks/libparley.dylib';
+      return DynamicLibrary.open(dylib);
+    }
+    return DynamicLibrary.process();
+  }
 
   final Pointer<Uint8> Function() _start;
   final void Function() _stop;

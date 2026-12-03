@@ -78,8 +78,8 @@ class _RememberBox extends StatelessWidget {
 
 /// What remembering the password means, for the checkbox and the setting.
 String rememberHint() => tr(
-  'The vault will open by itself when the app starts. A key made from the password is kept in the system keychain of your user account (${Platform.isWindows ? 'Windows Credential Manager' : 'Secret Service / GNOME Keyring / KWallet'}), not the password itself.',
-  'Хранилище будет открываться само при запуске приложения. В системной связке ключей вашей учётной записи (${Platform.isWindows ? 'диспетчер учётных данных Windows' : 'Secret Service / GNOME Keyring / KWallet'}) хранится ключ, выведенный из пароля, а не сам пароль.',
+  'The vault will open by itself when the app starts. A key made from the password is kept in the system keychain of your user account (${Platform.isWindows ? 'Windows Credential Manager' : Platform.isMacOS ? 'macOS Keychain' : 'Secret Service / GNOME Keyring / KWallet'}), not the password itself.',
+  'Хранилище будет открываться само при запуске приложения. В системной связке ключей вашей учётной записи (${Platform.isWindows ? 'диспетчер учётных данных Windows' : Platform.isMacOS ? 'связка ключей macOS' : 'Secret Service / GNOME Keyring / KWallet'}) хранится ключ, выведенный из пароля, а не сам пароль.',
 );
 
 /// Shown while the vault is locked, missing, or the core is unreachable.

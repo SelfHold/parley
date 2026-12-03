@@ -20,7 +20,10 @@ rough edges, missing features and protocol details that are not verified against
 ## Platforms
 
 - **Linux** desktop and **Android** (arm64, x86_64; Android 8.0+).
-- **macOS and iOS** are planned, not built yet.
+- **macOS** (Apple silicon and Intel): `make build-mac` on a Mac with Xcode builds
+  `builds/macos/Parley.app`, `make package-mac` a disk image. The app is signed ad hoc, not
+  notarized: open it the first time with right click > Open.
+- **iOS**: planned.
 - Windows is not a target. Leftover Windows build files are in the tree but are not maintained.
 
 ## Features
@@ -172,6 +175,8 @@ make build-linux TG_APP_ID=123 TG_APP_HASH=abc               # with built-in Tel
 make build-linux GOOGLE_CLIENT_ID=… GOOGLE_CLIENT_SECRET=…   # with a built-in Google OAuth client
 make package-linux                                           # deb, rpm and Arch packages in builds/packages
 make package-linux PKG=archlinux                             # one format: deb, rpm or archlinux
+make build-mac                                               # macOS app in builds/macos/Parley.app (universal), on a Mac with Xcode
+make package-mac                                             # the same as a disk image in builds/packages
 make icons                                                   # re-render the PNG icons from branding/*.svg
 make build-apk                                               # builds/android/*.apk (arm64, x86_64)
 make build                                                   # builds/parley: the debug CLI

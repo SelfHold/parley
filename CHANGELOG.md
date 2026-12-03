@@ -8,6 +8,11 @@ Before 1.0.0 the vault and cache formats and the gRPC API may change between min
 
 ## [Unreleased]
 
+### Added
+
+- **macOS app.** `make build-mac` builds `Parley.app` (Apple silicon and Intel) with the core
+  inside; `make package-mac` makes a disk image.
+
 ## [0.3.1] - 2026-12-02
 
 ### Added
