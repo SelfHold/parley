@@ -40,7 +40,7 @@ Generated code (`core/rpc/pb`, `core/shard/pb`, `app/lib/data/rpc/gen`) comes fr
   account id.
 - Providers are plugins behind `core/provider`. The hub knows only `Provider` / `Session` /
   `Login` and capability interfaces checked by type assertion (messages, threads, reactions,
-  media, forwarding, files, edit, delete, mentions, profiles, chat folders, chat management,
+  polls, media, forwarding, files, edit, delete, mentions, profiles, chat folders, chat management,
   viewers, links, calls, mail, calendars). A new feature is a new capability interface; provider-specific code
   never goes into the hub, the rpc layer or the app. The hub lists an account's capabilities in
   `Account.capabilities`, and the app shows a feature only when it is there.

@@ -25,6 +25,14 @@ func TestText(t *testing.T) {
 	if got != "hi @ann, see #general and docs (https://x.io) & @here" {
 		t.Fatal(got)
 	}
+	name = func(id string) string { return map[string]string{"C3": "random", "S1": "devs"}[id] }
+	got = plainText("<#C3|> <#C4> <!subteam^S1> <!subteam^S2|@ops> <!date^1700000000^{date}|Nov 14>", name)
+	if got != "#random #C4 @devs @ops Nov 14" {
+		t.Fatal(got)
+	}
+	if got := richInline([]wElem{{Type: "channel", ChannelID: "C3"}, {Type: "text", Text: []byte(`" "`)}, {Type: "usergroup", UsergroupID: "S1"}}, name); got != "#random @devs" {
+		t.Fatal(got)
+	}
 	if escapeText("a<b>&c") != "a&lt;b&gt;&amp;c" {
 		t.Fatal("escape")
 	}
@@ -108,6 +116,8 @@ func fakeSlack(t *testing.T) *httptest.Server {
 				"C1": {"id": "C1", "name": "general", "purpose": map[string]any{"value": "Talk <https://acme.test|here>"}, "topic": map[string]any{"value": "Q4"}, "num_members": 2},
 			}
 			reply(w, map[string]any{"ok": true, "channel": chans[r.Form.Get("channel")]})
+		case "usergroups.list":
+			reply(w, map[string]any{"ok": true, "usergroups": []map[string]any{{"id": "S1", "handle": "devs"}}})
 		case "conversations.members":
 			reply(w, map[string]any{"ok": true, "members": []string{"U0", "U1"}})
 		case "users.conversations":
@@ -217,6 +227,10 @@ func TestSessionMode(t *testing.T) {
 	}
 	if chats[1].Title != "#general" {
 		t.Fatalf("channel: %+v", chats[1])
+	}
+	ss := sess.(*session)
+	if got := plainText("<@U1> <#C1|> <#C7> <!subteam^S1> <!subteam^S9>", ss.nameOf); got != "@Ann #general #C7 @devs @S9" {
+		t.Fatalf("names: %q", got)
 	}
 	msgs, more, err := m.History(ctx, "D1", "", 50)
 	if err != nil || !more || len(msgs) != 2 {

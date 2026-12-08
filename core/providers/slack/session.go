@@ -45,6 +45,9 @@ type session struct {
 	presence map[string]seenPresence
 	// foldersDue: a reload of the sidebar sections is on its way.
 	foldersDue bool
+	// names: channels and user groups named in messages (see nameOf).
+	names        map[string]string
+	groupsListed bool // usergroups.list was asked in this run
 }
 
 func (p *Provider) Open(acct provider.Account, env provider.Env) (provider.Session, error) {
@@ -115,8 +118,6 @@ func (s *session) refreshToken(ctx context.Context) error {
 }
 
 // --- users ---------------------------------------------------------------
-
-func (s *session) userName(id string) string { return s.userOf(context.Background(), id).Name }
 
 // userOf returns a user, asking Slack (and remembering) when unknown.
 func (s *session) userOf(ctx context.Context, id string) model.User {
@@ -200,7 +201,7 @@ var serviceSubtypes = map[string]bool{
 func (s *session) convert(ctx context.Context, chat string, m wMessage) model.Message {
 	out := model.Message{
 		ChatID: chat, ID: m.TS, Time: tsTime(m.TS),
-		Text:    plainText(m.Text, s.userName),
+		Text:    plainText(m.Text, s.nameOf),
 		Service: serviceSubtypes[m.Subtype],
 	}
 	switch {
@@ -225,7 +226,7 @@ func (s *session) convert(ctx context.Context, chat string, m wMessage) model.Me
 	// An app's blocks carry the body; its text is only the fallback. A
 	// user's rich text says what the text does.
 	if bs := parseBlocks(m.Blocks); blocksCarryBody(bs) || (strings.TrimSpace(m.Text) == "" && len(bs) > 0) {
-		if t := blocksText(bs, s.userName); t != "" {
+		if t := blocksText(bs, s.nameOf); t != "" {
 			out.Text = t
 		}
 	}
@@ -238,7 +239,7 @@ func (s *session) convert(ctx context.Context, chat string, m wMessage) model.Me
 			if a.IsShare || a.IsMsgUnfurl || a.FromURL != "" || a.OriginalURL != "" {
 				continue
 			}
-			if t := attachmentText(a, s.userName); t != "" && t != out.Text {
+			if t := attachmentText(a, s.nameOf); t != "" && t != out.Text {
 				out.Text = strings.TrimSpace(out.Text + "\n" + t)
 			}
 		}
@@ -259,7 +260,7 @@ func (s *session) convert(ctx context.Context, chat string, m wMessage) model.Me
 				out.Text = ""
 			}
 		}
-		if t := plainText(a.Text, s.userName); t != "" {
+		if t := plainText(a.Text, s.nameOf); t != "" {
 			out.Text = strings.TrimSpace(out.Text + "\n" + t)
 		}
 		for _, f := range a.Files {

@@ -66,6 +66,12 @@ func (a *actionServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		rapi(map[string]any{})
 	case "/api/v1/rapi/getHistory":
 		rapi(map[string]any{"messages": a.history})
+	case "/api/v1/rapi/getUserInfo":
+		if params()["sn"] == "carl@x" {
+			rapi(map[string]any{"firstName": "Carl", "lastName": "Cole"})
+		} else {
+			rapi(map[string]any{})
+		}
 	default:
 		http.NotFound(w, r)
 	}
@@ -81,7 +87,7 @@ func actionSession(t *testing.T, a *actionServer) *session {
 		acct:   provider.Account{Params: map[string]string{"dev_id": "dev"}},
 		srv:    &server{scheme: "http", host: u.Host, version: "v1", http: ts.Client()},
 		aimsid: "sid", online: true, self: model.User{ID: "me@x"},
-		people: map[string]string{}, dialogs: map[string]*dialog{}, threadOf: map[string]string{},
+		people: map[string]string{}, dialogs: map[string]*dialog{}, threadOf: map[string]string{}, unnamed: map[string]bool{},
 		replyHome: map[string]string{}, replies: map[string]int{}, notThread: map[string]bool{},
 	}
 }
@@ -186,5 +192,24 @@ func TestForwardSendsForwardParts(t *testing.T) {
 	if f.Get("t") != "ann@x" || len(parts) != 1 || parts[0]["mediaType"] != "forward" ||
 		parts[0]["sn"] != "bob@x" || parts[0]["text"] != "hello" {
 		t.Fatalf("forward: %v", f)
+	}
+}
+
+func TestMentionsShowNames(t *testing.T) {
+	s := actionSession(t, &actionServer{})
+	s.people["ann@x"] = "Ann"
+	s.dialogs["5@chat.agent"] = &dialog{SN: "5@chat.agent", Title: "Team"}
+	m := s.convert("5@chat.agent", wMessage{MsgID: "1", Text: "ask @[ann@x] or @[carl@x] in @[5@chat.agent], not @[nobody@x] **now**",
+		Chat: struct {
+			Sender       string          `json:"sender"`
+			Name         string          `json:"name"`
+			MemberEvent  json.RawMessage `json:"memberEvent"`
+			ModifiedInfo json.RawMessage `json:"modifiedInfo"`
+		}{Sender: "bob@x"}})
+	if want := "ask @Ann or @Carl Cole in @Team, not @nobody@x now"; m.Text != want {
+		t.Fatalf("text %q, want %q", m.Text, want)
+	}
+	if len(m.Format) != 1 || m.Format[0].Kind != model.SpanBold || m.Text[m.Format[0].Offset:m.Format[0].Offset+m.Format[0].Length] != "now" {
+		t.Fatalf("format: %+v", m.Format)
 	}
 }

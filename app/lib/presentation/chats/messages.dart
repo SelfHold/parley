@@ -36,6 +36,7 @@ String attachmentKind(pb.AttachmentKind k) => switch (k) {
 String messagePreview(pb.Message m) {
   if (m.deleted) return tr('Message deleted', 'Сообщение удалено');
   if (m.text.isNotEmpty) return m.text.replaceAll(RegExp(r'\s+'), ' ');
+  if (m.hasPoll()) return '📊 ${m.poll.question}';
   if (m.attachments.isNotEmpty) return attachmentText(m.attachments.first).$1;
   return '';
 }

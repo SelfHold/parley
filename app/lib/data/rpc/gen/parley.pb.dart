@@ -2951,6 +2951,246 @@ class Reaction extends $pb.GeneratedMessage {
   void clearMine() => $_clearField(3);
 }
 
+/// A poll or a quiz (Message.poll).
+class Poll extends $pb.GeneratedMessage {
+  factory Poll({
+    $core.String? question,
+    $core.Iterable<PollOption>? options,
+    $core.int? voters,
+    $core.bool? multiple,
+    $core.bool? quiz,
+    $core.bool? public,
+    $core.bool? closed,
+    $core.String? solution,
+  }) {
+    final result = Poll._();
+    if (question != null) result.question = question;
+    if (options != null) result.options.addAll(options);
+    if (voters != null) result.voters = voters;
+    if (multiple != null) result.multiple = multiple;
+    if (quiz != null) result.quiz = quiz;
+    if (public != null) result.public = public;
+    if (closed != null) result.closed = closed;
+    if (solution != null) result.solution = solution;
+    return result;
+  }
+
+  Poll._();
+
+  factory Poll.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Poll()..mergeFromBuffer(data, registry);
+  factory Poll.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Poll()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Poll',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.parley.v1'),
+      createEmptyInstance: Poll.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'question')
+    ..pPM<PollOption>(2, _omitFieldNames ? '' : 'options',
+        subBuilder: PollOption.$_createMessage)
+    ..aI(3, _omitFieldNames ? '' : 'voters')
+    ..aOB(4, _omitFieldNames ? '' : 'multiple')
+    ..aOB(5, _omitFieldNames ? '' : 'quiz')
+    ..aOB(6, _omitFieldNames ? '' : 'public')
+    ..aOB(7, _omitFieldNames ? '' : 'closed')
+    ..aOS(8, _omitFieldNames ? '' : 'solution')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Poll clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Poll copyWith(void Function(Poll) updates) =>
+      super.copyWith((message) => updates(message as Poll)) as Poll;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Poll() / Poll.new instead')
+  static Poll create() => Poll._();
+  static $pb.GeneratedMessage $_createMessage() => Poll._();
+  @$core.override
+  Poll createEmptyInstance() => Poll._();
+  @$core.pragma('dart2js:noInline')
+  static Poll getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<Poll>(Poll.$_createMessage);
+  static Poll? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get question => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set question($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasQuestion() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearQuestion() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<PollOption> get options => $_getList(1);
+
+  @$pb.TagNumber(3)
+  $core.int get voters => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set voters($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasVoters() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearVoters() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get multiple => $_getBF(3);
+  @$pb.TagNumber(4)
+  set multiple($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasMultiple() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearMultiple() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get quiz => $_getBF(4);
+  @$pb.TagNumber(5)
+  set quiz($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasQuiz() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearQuiz() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.bool get public => $_getBF(5);
+  @$pb.TagNumber(6)
+  set public($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasPublic() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearPublic() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.bool get closed => $_getBF(6);
+  @$pb.TagNumber(7)
+  set closed($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasClosed() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearClosed() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get solution => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set solution($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasSolution() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearSolution() => $_clearField(8);
+}
+
+class PollOption extends $pb.GeneratedMessage {
+  factory PollOption({
+    $core.String? id,
+    $core.String? text,
+    $core.int? votes,
+    $core.bool? chosen,
+    $core.bool? correct,
+  }) {
+    final result = PollOption._();
+    if (id != null) result.id = id;
+    if (text != null) result.text = text;
+    if (votes != null) result.votes = votes;
+    if (chosen != null) result.chosen = chosen;
+    if (correct != null) result.correct = correct;
+    return result;
+  }
+
+  PollOption._();
+
+  factory PollOption.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PollOption()..mergeFromBuffer(data, registry);
+  factory PollOption.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PollOption()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PollOption',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.parley.v1'),
+      createEmptyInstance: PollOption.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aOS(2, _omitFieldNames ? '' : 'text')
+    ..aI(3, _omitFieldNames ? '' : 'votes')
+    ..aOB(4, _omitFieldNames ? '' : 'chosen')
+    ..aOB(5, _omitFieldNames ? '' : 'correct')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PollOption clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PollOption copyWith(void Function(PollOption) updates) =>
+      super.copyWith((message) => updates(message as PollOption)) as PollOption;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PollOption() / PollOption.new instead')
+  static PollOption create() => PollOption._();
+  static $pb.GeneratedMessage $_createMessage() => PollOption._();
+  @$core.override
+  PollOption createEmptyInstance() => PollOption._();
+  @$core.pragma('dart2js:noInline')
+  static PollOption getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PollOption>(PollOption.$_createMessage);
+  static PollOption? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get text => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set text($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasText() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearText() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get votes => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set votes($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasVotes() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearVotes() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get chosen => $_getBF(3);
+  @$pb.TagNumber(4)
+  set chosen($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasChosen() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearChosen() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get correct => $_getBF(4);
+  @$pb.TagNumber(5)
+  set correct($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasCorrect() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearCorrect() => $_clearField(5);
+}
+
 class Thread extends $pb.GeneratedMessage {
   factory Thread({
     $core.String? id,
@@ -3063,6 +3303,7 @@ class Message extends $pb.GeneratedMessage {
     $core.Iterable<TextSpan>? format,
     $core.String? markdown,
     $fixnum.Int64? seq,
+    Poll? poll,
   }) {
     final result = Message._();
     if (accountId != null) result.accountId = accountId;
@@ -3088,6 +3329,7 @@ class Message extends $pb.GeneratedMessage {
     if (format != null) result.format.addAll(format);
     if (markdown != null) result.markdown = markdown;
     if (seq != null) result.seq = seq;
+    if (poll != null) result.poll = poll;
     return result;
   }
 
@@ -3133,6 +3375,8 @@ class Message extends $pb.GeneratedMessage {
         subBuilder: TextSpan.$_createMessage)
     ..aOS(22, _omitFieldNames ? '' : 'markdown')
     ..aInt64(23, _omitFieldNames ? '' : 'seq')
+    ..aOM<Poll>(24, _omitFieldNames ? '' : 'poll',
+        subBuilder: Poll.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3359,6 +3603,18 @@ class Message extends $pb.GeneratedMessage {
   $core.bool hasSeq() => $_has(22);
   @$pb.TagNumber(23)
   void clearSeq() => $_clearField(23);
+
+  /// The message is a poll; text is its caption (mostly empty).
+  @$pb.TagNumber(24)
+  Poll get poll => $_getN(23);
+  @$pb.TagNumber(24)
+  set poll(Poll value) => $_setField(24, value);
+  @$pb.TagNumber(24)
+  $core.bool hasPoll() => $_has(23);
+  @$pb.TagNumber(24)
+  void clearPoll() => $_clearField(24);
+  @$pb.TagNumber(24)
+  Poll ensurePoll() => $_ensure(23);
 }
 
 /// A styled part of a text, in UTF-16 units. Spans may nest and overlap.
@@ -3967,6 +4223,94 @@ class ReactRequest extends $pb.GeneratedMessage {
   $core.bool hasOn() => $_has(4);
   @$pb.TagNumber(5)
   void clearOn() => $_clearField(5);
+}
+
+class VoteRequest extends $pb.GeneratedMessage {
+  factory VoteRequest({
+    $core.String? accountId,
+    $core.String? chatId,
+    $core.String? messageId,
+    $core.Iterable<$core.String>? options,
+  }) {
+    final result = VoteRequest._();
+    if (accountId != null) result.accountId = accountId;
+    if (chatId != null) result.chatId = chatId;
+    if (messageId != null) result.messageId = messageId;
+    if (options != null) result.options.addAll(options);
+    return result;
+  }
+
+  VoteRequest._();
+
+  factory VoteRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      VoteRequest()..mergeFromBuffer(data, registry);
+  factory VoteRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      VoteRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'VoteRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.parley.v1'),
+      createEmptyInstance: VoteRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'accountId')
+    ..aOS(2, _omitFieldNames ? '' : 'chatId')
+    ..aOS(3, _omitFieldNames ? '' : 'messageId')
+    ..pPS(4, _omitFieldNames ? '' : 'options')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  VoteRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  VoteRequest copyWith(void Function(VoteRequest) updates) =>
+      super.copyWith((message) => updates(message as VoteRequest))
+          as VoteRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use VoteRequest() / VoteRequest.new instead')
+  static VoteRequest create() => VoteRequest._();
+  static $pb.GeneratedMessage $_createMessage() => VoteRequest._();
+  @$core.override
+  VoteRequest createEmptyInstance() => VoteRequest._();
+  @$core.pragma('dart2js:noInline')
+  static VoteRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<VoteRequest>(
+          VoteRequest.$_createMessage);
+  static VoteRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get accountId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set accountId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAccountId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAccountId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get chatId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set chatId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasChatId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearChatId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get messageId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set messageId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMessageId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMessageId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $pb.PbList<$core.String> get options => $_getList(3);
 }
 
 class ViewersRequest extends $pb.GeneratedMessage {

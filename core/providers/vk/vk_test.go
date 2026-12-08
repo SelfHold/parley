@@ -157,7 +157,7 @@ func (f *fakeVK) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		f.lastSend = cloneForm(r.PostForm)
 		f.mu.Unlock()
-		json.NewEncoder(w).Encode(map[string]any{"response": 60})
+		json.NewEncoder(w).Encode(map[string]any{"response": map[string]any{"message_id": 60, "cmid": 9}})
 	case "/method/messages.edit":
 		if !f.authed(r) {
 			f.fail(w, 5, "auth")
@@ -638,6 +638,9 @@ func TestParseVKText(t *testing.T) {
 	if spans[1].URL != "https://vk.com/club5" || spans[1].Offset != 12 {
 		t.Errorf("span1 = %+v", spans[1])
 	}
+	if text, spans := parseVKText("[public7|News], [event8|Party]"); text != "News, Party" || len(spans) != 2 || spans[0].URL != "https://vk.com/public7" || spans[1].URL != "https://vk.com/event8" {
+		t.Errorf("communities: %q %+v", text, spans)
+	}
 	// Non-mention brackets are left untouched.
 	if got, _ := parseVKText("array[0] = x"); got != "array[0] = x" {
 		t.Errorf("plain text changed: %q", got)
@@ -763,5 +766,23 @@ func TestViewers(t *testing.T) {
 	}
 	if v.List[0].Reactions[1] != ":vk-5:" {
 		t.Errorf("reaction names = %v", v.List[0].Reactions)
+	}
+}
+
+func TestSentID(t *testing.T) {
+	for in, want := range map[string]int64{
+		`60`:                         60,
+		`{"message_id":61,"cmid":7}`: 61,
+		`[{"peer_id":100,"message_id":62,"cmid":8}]`: 62,
+	} {
+		got, err := sentID(json.RawMessage(in))
+		if err != nil || got != want {
+			t.Errorf("sentID(%s) = %d, %v; want %d", in, got, err, want)
+		}
+	}
+	for _, in := range []string{`{}`, `[]`, `"x"`, `[{"peer_id":1,"error":{"code":7,"description":"denied"}}]`} {
+		if _, err := sentID(json.RawMessage(in)); err == nil {
+			t.Errorf("sentID(%s): no error", in)
+		}
 	}
 }

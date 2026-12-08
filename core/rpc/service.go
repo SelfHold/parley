@@ -896,6 +896,18 @@ func (s *Service) React(ctx context.Context, r *pb.ReactRequest) (*pb.Message, e
 	return messageToPB(&m), nil
 }
 
+func (s *Service) Vote(ctx context.Context, r *pb.VoteRequest) (*pb.Message, error) {
+	h, err := s.hub()
+	if err != nil {
+		return nil, err
+	}
+	m, err := h.Vote(ctx, r.AccountId, r.ChatId, r.MessageId, r.Options)
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	return messageToPB(&m), nil
+}
+
 func (s *Service) Viewers(ctx context.Context, r *pb.ViewersRequest) (*pb.ViewersReply, error) {
 	h, err := s.hub()
 	if err != nil {

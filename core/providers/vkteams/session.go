@@ -351,6 +351,9 @@ func (s *session) convert(sn string, m wMessage) model.Message {
 			out.Text, out.Format = d.Text, d.Spans
 		}
 	}
+	// Mentions by name; Parse kept their "@[id]" as it was.
+	out.Text, out.Format = s.mentionNames(out.Text, out.Format)
+	out.Quote, _ = s.mentionNames(out.Quote, nil)
 	switch {
 	case m.Outgoing:
 		out.Sender = s.selfUser()

@@ -4,6 +4,7 @@ import '../../core/i18n.dart';
 import '../../core/theme/colors.dart';
 import '../../core/theme/layout.dart';
 import '../../core/theme/typography.dart';
+import 'buttons.dart';
 
 /// A message bubble: own messages on the right in an accent tint, others
 /// on the left on the surface. The corner next to the sender is sharp.
@@ -474,6 +475,244 @@ class HmAudio extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// One answer of a poll for [HmPoll].
+class HmPollOption {
+  const HmPollOption(this.text, {this.votes = 0, this.chosen = false, this.correct = false});
+
+  final String text;
+  final int votes;
+
+  /// The account chose it.
+  final bool chosen;
+
+  /// A quiz's right answer.
+  final bool correct;
+}
+
+/// A poll or a quiz in a message. Before the account votes, the options
+/// are choices: one tap votes, or with [multiple] taps mark options and
+/// "Vote" sends them. After the vote (or once [closed], or when voting is
+/// not possible here: [onVote] null) each option shows its share.
+class HmPoll extends StatefulWidget {
+  const HmPoll({
+    super.key,
+    required this.question,
+    required this.options,
+    this.voters = 0,
+    this.multiple = false,
+    this.quiz = false,
+    this.public = false,
+    this.closed = false,
+    this.solution = '',
+    this.onVote,
+  });
+
+  final String question;
+  final List<HmPollOption> options;
+  final int voters;
+  final bool multiple;
+  final bool quiz;
+  final bool public;
+  final bool closed;
+  final String solution;
+
+  /// Votes for the options at these indexes (null: no voting here).
+  final Future<void> Function(List<int>)? onVote;
+
+  @override
+  State<HmPoll> createState() => _HmPollState();
+}
+
+class _HmPollState extends State<HmPoll> {
+  final _picked = <int>{};
+  bool _busy = false;
+
+  bool get _voted => widget.options.any((o) => o.chosen);
+  bool get _results => _voted || widget.closed || widget.onVote == null;
+
+  @override
+  void didUpdateWidget(HmPoll old) {
+    super.didUpdateWidget(old);
+    if (_voted) _picked.clear();
+  }
+
+  Future<void> _vote(List<int> picked) async {
+    if (_busy || picked.isEmpty) return;
+    setState(() => _busy = true);
+    try {
+      await widget.onVote!(picked);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _tap(int i) {
+    if (widget.multiple) {
+      setState(() => _picked.contains(i) ? _picked.remove(i) : _picked.add(i));
+    } else {
+      _vote([i]);
+    }
+  }
+
+  String get _kind {
+    final parts = [
+      if (widget.quiz) tr('Quiz', 'Викторина') else tr('Poll', 'Опрос'),
+      if (!widget.public) tr('anonymous', 'анонимный'),
+      if (widget.multiple) tr('multiple answers', 'несколько ответов'),
+      if (widget.closed) tr('closed', 'завершён'),
+    ];
+    return parts.join(' · ');
+  }
+
+  static String _votes(int n) {
+    if (lang.value != Lang.ru) return n == 1 ? '1 vote' : '$n votes';
+    final d = n % 10, h = n % 100;
+    return '$n ${d == 1 && h != 11 ? 'голос' : (d >= 2 && d <= 4 && (h < 12 || h > 14) ? 'голоса' : 'голосов')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final results = _results;
+    final total = widget.voters > 0 ? widget.voters : widget.options.fold<int>(0, (s, o) => s + o.votes);
+    return Padding(
+      padding: const EdgeInsets.only(top: 2, bottom: 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(widget.quiz ? Icons.quiz_outlined : Icons.poll_outlined, size: 13, color: HmColors.muted),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(_kind, style: HmText.jb(11, color: HmColors.muted)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(widget.question, style: HmText.bodyStrong),
+          const SizedBox(height: 6),
+          for (final (i, o) in widget.options.indexed)
+            _PollRow(
+              option: o,
+              share: total > 0 ? o.votes / total : 0,
+              results: results,
+              quiz: widget.quiz && _voted,
+              multiple: widget.multiple,
+              picked: _picked.contains(i),
+              onTap: results || _busy ? null : () => _tap(i),
+            ),
+          const SizedBox(height: 2),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(total > 0 || results ? _votes(total) : tr('No votes yet', 'Пока нет голосов'), style: HmText.footer),
+              if (!results && widget.multiple) ...[
+                const SizedBox(width: 10),
+                HmButton(tr('Vote', 'Голосовать'), small: true, loading: _busy, onPressed: _picked.isEmpty ? null : () => _vote(_picked.toList()..sort())),
+              ],
+            ],
+          ),
+          if (widget.quiz && _voted && widget.solution.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.lightbulb_outline, size: 14, color: HmColors.warning),
+                  const SizedBox(width: 4),
+                  Flexible(child: Text(widget.solution, style: HmText.small)),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One option of [HmPoll]: a choice before the vote, a share after it.
+class _PollRow extends StatelessWidget {
+  const _PollRow({
+    required this.option,
+    required this.share,
+    required this.results,
+    required this.quiz,
+    required this.multiple,
+    required this.picked,
+    this.onTap,
+  });
+
+  final HmPollOption option;
+  final double share;
+  final bool results;
+
+  /// Show a quiz's right and wrong answers.
+  final bool quiz;
+  final bool multiple;
+  final bool picked;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color color = quiz && option.correct ? HmColors.ok : (quiz && option.chosen ? HmColors.error : (option.chosen ? HmColors.accent : HmColors.muted));
+    final Widget mark;
+    if (results) {
+      final icon = quiz && option.correct ? Icons.check_circle : (quiz && option.chosen ? Icons.cancel : (option.chosen ? Icons.check_circle : null));
+      mark = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[Icon(icon, size: 12, color: color), const SizedBox(width: 3)],
+          Text('${(share * 100).round()}%', style: HmText.badge.copyWith(color: option.chosen || (quiz && option.correct) ? color : HmColors.muted)),
+        ],
+      );
+    } else {
+      mark = Icon(
+        multiple ? (picked ? Icons.check_box : Icons.check_box_outline_blank) : Icons.radio_button_unchecked,
+        size: 16,
+        color: picked ? HmColors.accent : HmColors.muted,
+      );
+    }
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (!results) ...[mark, const SizedBox(width: 6)],
+              Expanded(child: Text(option.text, style: HmText.body)),
+              if (results) ...[const SizedBox(width: 6), mark],
+            ],
+          ),
+          if (results)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(2),
+                child: LinearProgressIndicator(
+                  value: share.clamp(0, 1),
+                  minHeight: 3,
+                  backgroundColor: HmColors.tint(HmColors.text, HmColors.resting),
+                  valueColor: AlwaysStoppedAnimation(option.chosen || (quiz && option.correct) ? color : HmColors.tint(HmColors.muted, 0.6)),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (onTap == null) return row;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: row),
     );
   }
 }

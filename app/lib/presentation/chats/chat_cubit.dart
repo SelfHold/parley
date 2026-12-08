@@ -285,6 +285,16 @@ class ChatCubit extends Cubit<ChatState> {
     );
   }
 
+  /// Votes in the poll of [m] with [options] (PollOption ids; none takes
+  /// the vote back).
+  Future<void> vote(pb.Message m, List<String> options) async {
+    final r = await _api.vote(pb.VoteRequest(accountId: key.account, chatId: key.chat, messageId: m.id, options: options));
+    if (isClosed || !r.hasPoll()) return;
+    final cur = state.byId(m.id);
+    if (cur == null) return;
+    _put(cur.deepCopy()..poll = r.poll);
+  }
+
   void setVisible(bool v) {
     _visible = v;
     if (v) _readSoon();

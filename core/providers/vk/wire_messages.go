@@ -208,11 +208,47 @@ func (s *server) send(ctx context.Context, accessToken string, peerID int64, tex
 	if err != nil {
 		return 0, err
 	}
-	var id int64
-	if err := json.Unmarshal(raw, &id); err != nil {
+	id, err := sentID(raw)
+	if err != nil {
 		return 0, fmt.Errorf("vk: send: %w", err)
 	}
 	return id, nil
+}
+
+// sentID reads messages.send's answer. Depending on the API version and
+// parameters VK answers with a bare message id, an object
+// {"message_id":…,"cmid":…}, or an array of such objects (one per peer).
+func sentID(raw json.RawMessage) (int64, error) {
+	var id int64
+	if err := json.Unmarshal(raw, &id); err == nil {
+		return id, nil
+	}
+	type sent struct {
+		MessageID int64 `json:"message_id"`
+		Error     *struct {
+			Code int    `json:"code"`
+			Msg  string `json:"description"`
+		} `json:"error"`
+	}
+	var one sent
+	if err := json.Unmarshal(raw, &one); err == nil && one.MessageID != 0 {
+		return one.MessageID, nil
+	}
+	var many []sent
+	if err := json.Unmarshal(raw, &many); err == nil {
+		for _, m := range many {
+			if m.MessageID != 0 {
+				return m.MessageID, nil
+			}
+		}
+		if len(many) > 0 && many[0].Error != nil {
+			return 0, fmt.Errorf("error %d: %s", many[0].Error.Code, many[0].Error.Msg)
+		}
+	}
+	if len(raw) > 200 {
+		raw = raw[:200]
+	}
+	return 0, fmt.Errorf("unexpected response %s", raw)
 }
 
 // edit replaces the text of a message (global id) in a peer.

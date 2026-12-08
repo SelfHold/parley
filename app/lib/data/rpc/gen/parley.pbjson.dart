@@ -42,6 +42,7 @@ const Capability$json = {
     {'1': 'CAPABILITY_VIEWERS', '2': 20},
     {'1': 'CAPABILITY_READERS', '2': 21},
     {'1': 'CAPABILITY_LINKS', '2': 22},
+    {'1': 'CAPABILITY_POLLS', '2': 23},
   ],
 };
 
@@ -57,7 +58,7 @@ final $typed_data.Uint8List capabilityDescriptor = $convert.base64Decode(
     'xFVEVfRk9SX01FEA8SFwoTQ0FQQUJJTElUWV9NRU5USU9OUxAQEhsKF0NBUEFCSUxJVFlfQ0hB'
     'VF9GT0xERVJTEBESGwoXQ0FQQUJJTElUWV9NQU5BR0VfQ0hBVFMQEhIcChhDQVBBQklMSVRZX1'
     'JFQURfUkVDRUlQVFMQExIWChJDQVBBQklMSVRZX1ZJRVdFUlMQFBIWChJDQVBBQklMSVRZX1JF'
-    'QURFUlMQFRIUChBDQVBBQklMSVRZX0xJTktTEBY=');
+    'QURFUlMQFRIUChBDQVBBQklMSVRZX0xJTktTEBYSFAoQQ0FQQUJJTElUWV9QT0xMUxAX');
 
 @$core.Deprecated('Use chatActionDescriptor instead')
 const ChatAction$json = {
@@ -1060,6 +1061,54 @@ final $typed_data.Uint8List reactionDescriptor = $convert.base64Decode(
     'CghSZWFjdGlvbhIUCgVlbW9qaRgBIAEoCVIFZW1vamkSFAoFY291bnQYAiABKAVSBWNvdW50Eh'
     'IKBG1pbmUYAyABKAhSBG1pbmU=');
 
+@$core.Deprecated('Use pollDescriptor instead')
+const Poll$json = {
+  '1': 'Poll',
+  '2': [
+    {'1': 'question', '3': 1, '4': 1, '5': 9, '10': 'question'},
+    {
+      '1': 'options',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.selfhold.parley.v1.PollOption',
+      '10': 'options'
+    },
+    {'1': 'voters', '3': 3, '4': 1, '5': 5, '10': 'voters'},
+    {'1': 'multiple', '3': 4, '4': 1, '5': 8, '10': 'multiple'},
+    {'1': 'quiz', '3': 5, '4': 1, '5': 8, '10': 'quiz'},
+    {'1': 'public', '3': 6, '4': 1, '5': 8, '10': 'public'},
+    {'1': 'closed', '3': 7, '4': 1, '5': 8, '10': 'closed'},
+    {'1': 'solution', '3': 8, '4': 1, '5': 9, '10': 'solution'},
+  ],
+};
+
+/// Descriptor for `Poll`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List pollDescriptor = $convert.base64Decode(
+    'CgRQb2xsEhoKCHF1ZXN0aW9uGAEgASgJUghxdWVzdGlvbhI4CgdvcHRpb25zGAIgAygLMh4uc2'
+    'VsZmhvbGQucGFybGV5LnYxLlBvbGxPcHRpb25SB29wdGlvbnMSFgoGdm90ZXJzGAMgASgFUgZ2'
+    'b3RlcnMSGgoIbXVsdGlwbGUYBCABKAhSCG11bHRpcGxlEhIKBHF1aXoYBSABKAhSBHF1aXoSFg'
+    'oGcHVibGljGAYgASgIUgZwdWJsaWMSFgoGY2xvc2VkGAcgASgIUgZjbG9zZWQSGgoIc29sdXRp'
+    'b24YCCABKAlSCHNvbHV0aW9u');
+
+@$core.Deprecated('Use pollOptionDescriptor instead')
+const PollOption$json = {
+  '1': 'PollOption',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 9, '10': 'id'},
+    {'1': 'text', '3': 2, '4': 1, '5': 9, '10': 'text'},
+    {'1': 'votes', '3': 3, '4': 1, '5': 5, '10': 'votes'},
+    {'1': 'chosen', '3': 4, '4': 1, '5': 8, '10': 'chosen'},
+    {'1': 'correct', '3': 5, '4': 1, '5': 8, '10': 'correct'},
+  ],
+};
+
+/// Descriptor for `PollOption`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List pollOptionDescriptor = $convert.base64Decode(
+    'CgpQb2xsT3B0aW9uEg4KAmlkGAEgASgJUgJpZBISCgR0ZXh0GAIgASgJUgR0ZXh0EhQKBXZvdG'
+    'VzGAMgASgFUgV2b3RlcxIWCgZjaG9zZW4YBCABKAhSBmNob3NlbhIYCgdjb3JyZWN0GAUgASgI'
+    'Ugdjb3JyZWN0');
+
 @$core.Deprecated('Use threadDescriptor instead')
 const Thread$json = {
   '1': 'Thread',
@@ -1146,6 +1195,14 @@ const Message$json = {
     },
     {'1': 'markdown', '3': 22, '4': 1, '5': 9, '10': 'markdown'},
     {'1': 'seq', '3': 23, '4': 1, '5': 3, '10': 'seq'},
+    {
+      '1': 'poll',
+      '3': 24,
+      '4': 1,
+      '5': 11,
+      '6': '.selfhold.parley.v1.Poll',
+      '10': 'poll'
+    },
   ],
 };
 
@@ -1164,7 +1221,8 @@ final $typed_data.Uint8List messageDescriptor = $convert.base64Decode(
     'b25lZBgRIAEoCFIJbWVudGlvbmVkEhwKCWZvcndhcmRlZBgSIAEoCFIJZm9yd2FyZGVkEiUKDm'
     'ZvcndhcmRlZF9mcm9tGBMgASgJUg1mb3J3YXJkZWRGcm9tEhQKBXF1b3RlGBQgASgJUgVxdW90'
     'ZRI0CgZmb3JtYXQYFSADKAsyHC5zZWxmaG9sZC5wYXJsZXkudjEuVGV4dFNwYW5SBmZvcm1hdB'
-    'IaCghtYXJrZG93bhgWIAEoCVIIbWFya2Rvd24SEAoDc2VxGBcgASgDUgNzZXE=');
+    'IaCghtYXJrZG93bhgWIAEoCVIIbWFya2Rvd24SEAoDc2VxGBcgASgDUgNzZXESLAoEcG9sbBgY'
+    'IAEoCzIYLnNlbGZob2xkLnBhcmxleS52MS5Qb2xsUgRwb2xs');
 
 @$core.Deprecated('Use textSpanDescriptor instead')
 const TextSpan$json = {
@@ -1293,6 +1351,23 @@ final $typed_data.Uint8List reactRequestDescriptor = $convert.base64Decode(
     'CgxSZWFjdFJlcXVlc3QSHQoKYWNjb3VudF9pZBgBIAEoCVIJYWNjb3VudElkEhcKB2NoYXRfaW'
     'QYAiABKAlSBmNoYXRJZBIdCgptZXNzYWdlX2lkGAMgASgJUgltZXNzYWdlSWQSFAoFZW1vamkY'
     'BCABKAlSBWVtb2ppEg4KAm9uGAUgASgIUgJvbg==');
+
+@$core.Deprecated('Use voteRequestDescriptor instead')
+const VoteRequest$json = {
+  '1': 'VoteRequest',
+  '2': [
+    {'1': 'account_id', '3': 1, '4': 1, '5': 9, '10': 'accountId'},
+    {'1': 'chat_id', '3': 2, '4': 1, '5': 9, '10': 'chatId'},
+    {'1': 'message_id', '3': 3, '4': 1, '5': 9, '10': 'messageId'},
+    {'1': 'options', '3': 4, '4': 3, '5': 9, '10': 'options'},
+  ],
+};
+
+/// Descriptor for `VoteRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List voteRequestDescriptor = $convert.base64Decode(
+    'CgtWb3RlUmVxdWVzdBIdCgphY2NvdW50X2lkGAEgASgJUglhY2NvdW50SWQSFwoHY2hhdF9pZB'
+    'gCIAEoCVIGY2hhdElkEh0KCm1lc3NhZ2VfaWQYAyABKAlSCW1lc3NhZ2VJZBIYCgdvcHRpb25z'
+    'GAQgAygJUgdvcHRpb25z');
 
 @$core.Deprecated('Use viewersRequestDescriptor instead')
 const ViewersRequest$json = {

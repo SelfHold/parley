@@ -89,7 +89,7 @@ func vkMention(id, text string) string {
 }
 
 // parseVKText turns VK's inline markup into visible text plus spans: mention
-// tokens "[id123|Name]" / "[club12|Name]" become the name linked to the
+// tokens "[id123|Name]" / "[club12|Name]" (also public, event) become the name linked to the
 // profile. Offsets are UTF-16 units, as model.TextSpan wants.
 func parseVKText(raw string) (string, []model.TextSpan) {
 	if !strings.Contains(raw, "[") {
@@ -123,7 +123,8 @@ func parseVKText(raw string) (string, []model.TextSpan) {
 // utf16Len is the number of UTF-16 code units in s.
 func utf16Len(s string) int { return len(utf16.Encode([]rune(s))) }
 
-// parseMentionToken parses a leading "[id123|Name]" or "[club12|Name]".
+// parseMentionToken parses a leading "[id123|Name]", or a community's
+// "[club12|Name]", "[public12|Name]" or "[event12|Name]".
 func parseMentionToken(s string) (id, name, rest string, ok bool) {
 	if !strings.HasPrefix(s, "[") {
 		return "", "", "", false
@@ -138,7 +139,9 @@ func parseMentionToken(s string) (id, name, rest string, ok bool) {
 	switch {
 	case strings.HasPrefix(tag, "id") && allDigits(tag[2:]):
 		id = tag
-	case strings.HasPrefix(tag, "club") && allDigits(tag[4:]):
+	case strings.HasPrefix(tag, "club") && allDigits(tag[4:]),
+		strings.HasPrefix(tag, "public") && allDigits(tag[6:]),
+		strings.HasPrefix(tag, "event") && allDigits(tag[5:]):
 		id = tag
 	default:
 		return "", "", "", false

@@ -49,6 +49,7 @@ type session struct {
 	forums  map[string]bool             // chat id → split into topics
 	outside map[string]bool             // channel the account is not in → its chat was removed
 	msgChat map[int]string
+	polls   map[int64]pollRef         // poll id → its message (polls.go)
 	sink    provider.Sink             // while Run runs
 	online  map[string]bool           // "u<id>" → reported online since Run connected
 	seen    map[string]model.LastSeen // "u<id>" → reported since Run connected
@@ -332,6 +333,7 @@ func (s *session) chatInfo(key string) *model.Chat {
 
 func (s *session) convert(mc tg.MessageClass) (model.Message, bool) {
 	m, ok := convertMessage(s, mc)
+	s.notePoll(mc)
 	if ok && m.ChatID != "" && m.ChatID[0] != 'c' {
 		id, _ := strconv.Atoi(m.ID)
 		s.mu.Lock()
@@ -534,6 +536,10 @@ func (s *session) handle(d tg.UpdateDispatcher, sink provider.Sink) {
 		sink.Emit(model.Event{Kind: model.EvReactions, Message: &model.Message{
 			ChatID: peerKey(u.Peer), ID: strconv.Itoa(u.MsgID), Reactions: reactionsOf(u.Reactions),
 		}})
+		return nil
+	})
+	d.OnMessagePoll(func(_ context.Context, _ tg.Entities, u *tg.UpdateMessagePoll) error {
+		s.emitPoll(sink, u)
 		return nil
 	})
 	s.handleChatSettings(d, sink)

@@ -247,8 +247,20 @@ Future<T?> pickOption<T>(
   );
 }
 
-/// One entry of a context menu ([showContextMenu]).
-typedef HmMenuItem<T> = ({T value, String label});
+/// One entry of a context menu ([showContextMenu]): [value] is what the
+/// menu returns when it is picked.
+class HmMenuItem<T> {
+  const HmMenuItem({required this.value, required this.label, this.hint, this.enabled = true});
+
+  final T value;
+  final String label;
+
+  /// The keyboard shortcut of the action, shown on the right (desktops).
+  final String? hint;
+
+  /// false: shown muted and cannot be picked.
+  final bool enabled;
+}
 
 /// A context menu: on desktops a panel at [position] (the pointer, global
 /// coordinates: a right click or a long press), or — opened without a
@@ -264,7 +276,13 @@ Future<T?> showContextMenu<T>(
   BuildContext? anchor,
 }) {
   if (items.isEmpty) return Future.value();
-  final list = _OptionList<T>(options: {for (final i in items) i.value: i.label}, value: null, searchable: false);
+  final list = _OptionList<T>(
+    options: {for (final i in items) i.value: i.label},
+    value: null,
+    searchable: false,
+    hints: {for (final i in items) if (i.hint != null) i.value: i.hint!},
+    disabled: {for (final i in items) if (!i.enabled) i.value},
+  );
   if (Hm.of(context).mobile) return _showOptionSheet<T>(context, title, list);
   final overlay = _overlayBox(context);
   final Rect at;
@@ -373,7 +391,14 @@ class _PanelLayout extends SingleChildLayoutDelegate {
 }
 
 class _OptionList<T> extends StatefulWidget {
-  const _OptionList({required this.options, required this.value, this.describe, this.searchable = true});
+  const _OptionList({
+    required this.options,
+    required this.value,
+    this.describe,
+    this.searchable = true,
+    this.hints = const {},
+    this.disabled = const {},
+  });
 
   final Map<T, String> options;
 
@@ -381,6 +406,10 @@ class _OptionList<T> extends StatefulWidget {
   final bool searchable;
   final T? value;
   final String Function(T)? describe;
+
+  /// Context menus: shortcuts shown on the right, and items that cannot be picked.
+  final Map<T, String> hints;
+  final Set<T> disabled;
 
   @override
   State<_OptionList<T>> createState() => _OptionListState<T>();
@@ -456,8 +485,9 @@ class _OptionListState<T> extends State<_OptionList<T>> {
                   _OptionItem(
                     label: e.value,
                     detail: widget.describe?.call(e.key),
+                    hint: widget.hints[e.key],
                     active: e.key == widget.value,
-                    onTap: () => Navigator.pop(context, e.key),
+                    onTap: widget.disabled.contains(e.key) ? null : () => Navigator.pop(context, e.key),
                   ),
               ],
             ),
@@ -468,12 +498,13 @@ class _OptionListState<T> extends State<_OptionList<T>> {
 }
 
 class _OptionItem extends StatefulWidget {
-  const _OptionItem({required this.label, required this.active, required this.onTap, this.detail});
+  const _OptionItem({required this.label, required this.active, required this.onTap, this.detail, this.hint});
 
   final String label;
   final String? detail;
+  final String? hint;
   final bool active;
-  final VoidCallback onTap;
+  final VoidCallback? onTap; // null: disabled
 
   @override
   State<_OptionItem> createState() => _OptionItemState();
@@ -485,13 +516,29 @@ class _OptionItemState extends State<_OptionItem> {
   @override
   Widget build(BuildContext context) {
     final hm = Hm.of(context);
+    final enabled = widget.onTap != null;
     final bg = widget.active
         ? HmColors.tint(HmColors.accent, HmColors.resting)
-        : _hot
+        : _hot && enabled
         ? HmColors.tint(HmColors.accent, 0.08)
         : Colors.transparent;
+    final color = !enabled ? HmColors.paused : (widget.active ? HmColors.accent : HmColors.text);
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(widget.label, style: HmText.jb(hm.mobile ? 13 : 12, color: color)),
+        if (widget.detail != null && widget.detail!.isNotEmpty)
+          Text(
+            widget.detail!,
+            style: HmText.jb(11, color: HmColors.muted),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+      ],
+    );
     return MouseRegion(
-      cursor: SystemMouseCursors.click,
+      cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.forbidden,
       onEnter: (_) => setState(() => _hot = true),
       onExit: (_) => setState(() => _hot = false),
       child: GestureDetector(
@@ -500,20 +547,15 @@ class _OptionItemState extends State<_OptionItem> {
           constraints: BoxConstraints(minHeight: hm.mobile ? 48 : 0),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(widget.label, style: HmText.jb(hm.mobile ? 13 : 12, color: widget.active ? HmColors.accent : HmColors.text)),
-              if (widget.detail != null && widget.detail!.isNotEmpty)
-                Text(
-                  widget.detail!,
-                  style: HmText.jb(11, color: HmColors.muted),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+          child: widget.hint == null || hm.mobile
+              ? text
+              : Row(
+                  children: [
+                    Expanded(child: text),
+                    const SizedBox(width: 24),
+                    Text(widget.hint!, style: HmText.jb(11, color: HmColors.muted)),
+                  ],
                 ),
-            ],
-          ),
         ),
       ),
     );

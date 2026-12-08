@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/gestures.dart';
@@ -143,6 +144,8 @@ class _ChatBodyState extends State<_ChatBody> {
               direct: chat?.kind == pb.ChatKind.CHAT_KIND_DIRECT,
               group: chat?.kind == pb.ChatKind.CHAT_KIND_GROUP,
               canReact: (account?.capabilities ?? const []).contains(pb.Capability.CAPABILITY_REACTIONS) && !(chat?.readOnly ?? false),
+              // Polls take votes in channels, too.
+              canVote: (account?.capabilities ?? const []).contains(pb.Capability.CAPABILITY_POLLS),
               account: chat?.readOnly ?? false ? null : account,
               // Deleting works in a chat one can only read, too.
               chat: chat,
@@ -422,6 +425,7 @@ class _Messages extends StatelessWidget {
     required this.direct,
     required this.group,
     required this.canReact,
+    required this.canVote,
     required this.canThread,
     required this.peerRead,
     this.receipts,
@@ -438,6 +442,7 @@ class _Messages extends StatelessWidget {
   /// A group: people's avatars beside their messages, with presence.
   final bool group;
   final bool canReact;
+  final bool canVote;
 
   /// For editing: the account's capabilities (null: never; a read-only chat).
   final pb.Account? account;
@@ -555,6 +560,7 @@ class _Messages extends StatelessWidget {
               selecting: s.selected.isNotEmpty,
               selected: s.selected.contains(m.id),
               onReact: canReact ? (e) => _react(context, cubit, m, e) : null,
+              onVote: canVote && m.hasPoll() ? (ids) => _vote(cubit, m, ids) : null,
               onThread: canThread && m.hasThread() && m.thread.id.isNotEmpty
                   ? () => showThread(context, (account: m.accountId, chat: m.chatId, thread: m.thread.id), m)
                   : null,
@@ -588,6 +594,14 @@ Future<void> _react(BuildContext context, ChatCubit cubit, pb.Message m, String 
   }
 }
 
+Future<void> _vote(ChatCubit cubit, pb.Message m, List<String> options) async {
+  try {
+    await cubit.vote(m, options);
+  } catch (e) {
+    Toasts.error(tr('Vote not sent', 'Голос не отправлен'), errorText(e));
+  }
+}
+
 /// Text in a message is selected with the mouse right in the bubble on
 /// desktops; on phones a long press opens the menu, and "Select text"
 /// shows the text in a sheet to select from.
@@ -610,6 +624,7 @@ class MessageTile extends StatefulWidget {
     this.onDelete,
     this.onQuote,
     this.onReact,
+    this.onVote,
     this.onThread,
     this.onForward,
     this.forwardNative = true,
@@ -640,6 +655,10 @@ class MessageTile extends StatefulWidget {
 
   /// Toggles a reaction (null: reactions are shown only).
   final ValueChanged<String>? onReact;
+
+  /// Votes in the poll of this message with the options' ids; none takes
+  /// the vote back (null: no voting here).
+  final Future<void> Function(List<String>)? onVote;
 
   /// Opens the thread of this message (null: no threads here).
   final VoidCallback? onThread;
@@ -696,30 +715,35 @@ class _MessageTileState extends State<MessageTile> {
   Future<void> _menu(BuildContext context, {String selection = '', Offset? at}) async {
     final replies = m.hasThread() ? m.thread.replies : 0;
     final sel = m.deleted ? '' : selection.trim();
-    final links = m.deleted ? const <TextLink>[] : formattedLinks(m.text, m.format).take(3).toList();
+    // A mention of a person by id (tg://user) is no address to copy.
+    final links = m.deleted
+        ? const <TextLink>[]
+        : formattedLinks(m.text, m.format).where((l) => !(l.uri.scheme == 'tg' && l.uri.host == 'user')).take(3).toList();
     final live = !m.deleted;
     final items = <HmMenuItem<String>>[
       if (sel.isNotEmpty) ...[
-        (value: 'copySel', label: tr('Copy selection', 'Копировать выделенное')),
-        if (widget.onQuote != null) (value: 'quote', label: tr('Quote', 'Цитировать')),
-        (value: 'forwardSel', label: tr('Forward selection', 'Переслать выделенное')),
+        HmMenuItem(value: 'copySel', label: tr('Copy selection', 'Копировать выделенное')),
+        if (widget.onQuote != null) HmMenuItem(value: 'quote', label: tr('Quote', 'Цитировать')),
+        HmMenuItem(value: 'forwardSel', label: tr('Forward selection', 'Переслать выделенное')),
       ],
-      if (live && widget.onReply != null) (value: 'reply', label: tr('Reply', 'Ответить')),
-      if (live && widget.onEdit != null) (value: 'edit', label: tr('Edit', 'Редактировать')),
+      if (live && widget.onReply != null) HmMenuItem(value: 'reply', label: tr('Reply', 'Ответить')),
+      if (live && widget.onEdit != null) HmMenuItem(value: 'edit', label: tr('Edit', 'Редактировать')),
       if (live && widget.onThread != null)
-        (value: 'thread', label: replies > 0 ? tr('Open thread', 'Открыть тред') : tr('Reply in thread', 'Ответить в треде')),
-      if (live && widget.onReact != null) (value: 'react', label: tr('React', 'Реакция')),
-      if (live && widget.viewers != null) (value: 'viewers', label: widget.viewers!),
-      if (live && m.text.isNotEmpty) (value: 'copy', label: tr('Copy text', 'Копировать текст')),
-      for (final (i, l) in links.indexed) (value: 'copyLink$i', label: '${tr('Copy link', 'Копировать ссылку')} · ${_linkLabel(l)}'),
-      if (live && m.text.isNotEmpty && !_inlineSelect) (value: 'selectText', label: tr('Select text', 'Выделить текст')),
-      if (live && widget.onForward != null) (value: 'forward', label: tr('Forward', 'Переслать')),
-      if (widget.onSelect != null) (value: 'select', label: tr('Select', 'Выбрать')),
-      if (live && widget.onDelete != null) (value: 'delete', label: tr('Delete', 'Удалить')),
+        HmMenuItem(value: 'thread', label: replies > 0 ? tr('Open thread', 'Открыть тред') : tr('Reply in thread', 'Ответить в треде')),
+      if (live && widget.onReact != null) HmMenuItem(value: 'react', label: tr('React', 'Реакция')),
+      if (live && widget.onVote != null && !m.poll.closed && !m.poll.quiz && m.poll.options.any((o) => o.chosen))
+        HmMenuItem(value: 'retract', label: tr('Retract vote', 'Отменить голос')),
+      if (live && widget.viewers != null) HmMenuItem(value: 'viewers', label: widget.viewers!),
+      if (live && m.text.isNotEmpty) HmMenuItem(value: 'copy', label: tr('Copy text', 'Копировать текст')),
+      for (final (i, l) in links.indexed) HmMenuItem(value: 'copyLink$i', label: '${tr('Copy link', 'Копировать ссылку')} · ${_linkLabel(l)}'),
+      if (live && m.text.isNotEmpty && !_inlineSelect) HmMenuItem(value: 'selectText', label: tr('Select text', 'Выделить текст')),
+      if (live && widget.onForward != null) HmMenuItem(value: 'forward', label: tr('Forward', 'Переслать')),
+      if (widget.onSelect != null) HmMenuItem(value: 'select', label: tr('Select', 'Выбрать')),
+      if (live && widget.onDelete != null) HmMenuItem(value: 'delete', label: tr('Delete', 'Удалить')),
       for (final (i, a) in m.attachments.indexed)
         if (a.ref.isNotEmpty) ...[
-          (value: 'save$i', label: '${tr('Save to Downloads', 'Сохранить в «Загрузки»')} · ${attachmentText(a).$1}'),
-          if (canAskSavePath) (value: 'saveAs$i', label: '${tr('Save as…', 'Сохранить как…')} · ${attachmentText(a).$1}'),
+          HmMenuItem(value: 'save$i', label: '${tr('Save to Downloads', 'Сохранить в «Загрузки»')} · ${attachmentText(a).$1}'),
+          if (canAskSavePath) HmMenuItem(value: 'saveAs$i', label: '${tr('Save as…', 'Сохранить как…')} · ${attachmentText(a).$1}'),
         ],
     ];
     final v = await showContextMenu<String>(context, title: tr('Message', 'Сообщение'), items: items, position: at, anchor: _bubbleKey.currentContext);
@@ -740,6 +764,8 @@ class _MessageTileState extends State<MessageTile> {
       case 'react':
         final e = await pickReaction(context);
         if (e != null) widget.onReact!(e);
+      case 'retract':
+        await widget.onVote!(const []);
       case 'viewers':
         await showViewers(context, m, read: widget.read);
       case 'copy':
@@ -853,9 +879,24 @@ class _MessageTileState extends State<MessageTile> {
             Text(tr('Message deleted', 'Сообщение удалено'), style: HmText.small.copyWith(fontStyle: FontStyle.italic))
           else ...[
             if (m.attachments.isNotEmpty) MessageAttachments(message: m, maxWidth: mediaWidth),
+            if (m.hasPoll())
+              ConstrainedBox(
+                constraints: BoxConstraints(minWidth: math.min(240, mediaWidth), maxWidth: mediaWidth),
+                child: HmPoll(
+                  question: m.poll.question,
+                  options: [for (final o in m.poll.options) HmPollOption(o.text, votes: o.votes, chosen: o.chosen, correct: o.correct)],
+                  voters: m.poll.voters,
+                  multiple: m.poll.multiple,
+                  quiz: m.poll.quiz,
+                  public: m.poll.public,
+                  closed: m.poll.closed,
+                  solution: m.poll.solution,
+                  onVote: widget.onVote == null || widget.selecting ? null : (picked) => widget.onVote!([for (final i in picked) m.poll.options[i].id]),
+                ),
+              ),
             if (m.text.isNotEmpty)
               Padding(
-                padding: EdgeInsets.only(top: m.attachments.isEmpty ? 0 : 4),
+                padding: EdgeInsets.only(top: m.attachments.isEmpty && !m.hasPoll() ? 0 : 4),
                 child: text,
               ),
             if (preview != null) LinkPreviewCard(uri: preview, maxWidth: mediaWidth),

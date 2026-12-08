@@ -150,6 +150,9 @@ func (s *Server) Seed(login string, n, m int) {
 				c.topic[msg.ID] = t
 				msg.Text = fmt.Sprintf("message %d in %s", j+1, demoTopics[j%len(c.topics)])
 			}
+			if c.Kind != model.ChatDirect && !c.Forum && j%11 == 6 {
+				msg.Text, msg.Attachments, msg.Poll = "", nil, demoPoll(j%2 == 0)
+			}
 			if c.Kind != model.ChatDirect && !c.Forum && j%9 == 4 {
 				var replies []model.Message
 				for k := range 3 {
@@ -777,6 +780,60 @@ func (c *session) React(_ context.Context, chatID, msgID, emoji string, on bool)
 	}
 	ch.msgs[i].Reactions = rs
 	return rs, nil
+}
+
+// demoPoll is a poll, or a quiz, nobody of the account voted in yet.
+func demoPoll(quiz bool) *model.Poll {
+	if quiz {
+		return &model.Poll{Question: "Which planet is the largest?", Quiz: true, Voters: 9, Options: []model.PollOption{
+			{ID: "0", Text: "Saturn", Votes: 3}, {ID: "1", Text: "Jupiter", Votes: 5}, {ID: "2", Text: "Neptune", Votes: 1},
+		}, Solution: "Jupiter is more than twice as massive as all the other planets together."}
+	}
+	return &model.Poll{Question: "Where do we meet on Friday?", Multiple: true, Public: true, Voters: 7, Options: []model.PollOption{
+		{ID: "0", Text: "Office", Votes: 4}, {ID: "1", Text: "Café", Votes: 3}, {ID: "2", Text: "Online", Votes: 1},
+	}}
+}
+
+// Vote chooses options of a poll; a quiz takes one vote and tells the
+// right answer (Jupiter) once voted.
+func (c *session) Vote(_ context.Context, chatID, msgID string, options []string) (model.Poll, error) {
+	c.s.mu.Lock()
+	defer c.s.mu.Unlock()
+	ch := c.s.user(c.login).chats[chatID]
+	if ch == nil {
+		return model.Poll{}, fmt.Errorf("fake: no chat %s", chatID)
+	}
+	i := slices.IndexFunc(ch.msgs, func(m model.Message) bool { return m.ID == msgID })
+	if i < 0 || ch.msgs[i].Poll == nil {
+		return model.Poll{}, fmt.Errorf("fake: no poll in message %s", msgID)
+	}
+	p := *ch.msgs[i].Poll
+	if p.Closed || (p.Quiz && p.Voted()) {
+		return model.Poll{}, errors.New("fake: the vote cannot be changed")
+	}
+	if len(options) > 1 && !p.Multiple {
+		return model.Poll{}, errors.New("fake: only one option may be chosen")
+	}
+	p.Options = slices.Clone(p.Options)
+	was := p.Voted()
+	for k := range p.Options {
+		if p.Options[k].Chosen {
+			p.Options[k].Votes--
+		}
+		p.Options[k].Chosen = slices.Contains(options, p.Options[k].ID)
+		if p.Options[k].Chosen {
+			p.Options[k].Votes++
+		}
+		p.Options[k].Correct = p.Quiz && p.Options[k].ID == "1"
+	}
+	switch now := p.Voted(); {
+	case now && !was:
+		p.Voters++
+	case !now && was:
+		p.Voters--
+	}
+	ch.msgs[i].Poll = &p
+	return p, nil
 }
 
 // Media draws avatars ("avatar:<chat>") and pictures ("img:<n>:<w>:<h>"),

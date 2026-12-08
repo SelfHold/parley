@@ -75,6 +75,7 @@ class DesktopNotifier {
     final chat = ev.hasChat() ? ev.chat : s.chats[key];
     final title = chat?.title.isNotEmpty == true ? chatTitle(chat!) : m.sender.name;
     var text = m.text;
+    if (text.isEmpty && m.hasPoll()) text = '📊 ${m.poll.question}';
     if (text.isEmpty && m.attachments.isNotEmpty) text = '📎 ${m.attachments.first.name}'.trim();
     final from = m.sender.name;
     _show(

@@ -4,6 +4,7 @@
 package model
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -273,6 +274,83 @@ type Reaction struct {
 	Mine  bool   `json:"me,omitempty"` // the account reacted with it
 }
 
+// Poll is a poll or a quiz carried by a message.
+type Poll struct {
+	Question string       `json:"q"`
+	Options  []PollOption `json:"opts"`
+	// Voters is how many people voted (0 also when not told).
+	Voters int `json:"n,omitempty"`
+	// Multiple: several options may be chosen; Quiz: one option is
+	// correct; Public: who voted for what is visible; Closed: voting is over.
+	Multiple bool `json:"multi,omitempty"`
+	Quiz     bool `json:"quiz,omitempty"`
+	Public   bool `json:"pub,omitempty"`
+	Closed   bool `json:"closed,omitempty"`
+	// Solution explains a quiz's answer (shown once voted).
+	Solution string `json:"sol,omitempty"`
+	// Min (only in EvPoll): the results do not tell the account's own
+	// choice; the stored Chosen flags stay.
+	Min bool `json:"-"`
+}
+
+// PollOption is one answer of a poll.
+type PollOption struct {
+	// ID names the option for Voter.Vote.
+	ID   string `json:"id"`
+	Text string `json:"t"`
+	// Votes is how many chose it; Chosen: the account did; Correct: the
+	// right answer of a quiz (told once the account voted).
+	Votes   int  `json:"n,omitempty"`
+	Chosen  bool `json:"me,omitempty"`
+	Correct bool `json:"ok,omitempty"`
+}
+
+// Voted tells whether the account voted in the poll.
+func (p *Poll) Voted() bool {
+	for _, o := range p.Options {
+		if o.Chosen {
+			return true
+		}
+	}
+	return false
+}
+
+// Merge applies new results r (an EvPoll's Poll) to p: an empty r.Question
+// carries results only and keeps p's question and options' texts; r.Min
+// keeps p's Chosen flags.
+func (p Poll) Merge(r Poll) Poll {
+	out := r
+	if r.Question == "" {
+		out.Question, out.Multiple, out.Quiz, out.Public, out.Closed = p.Question, p.Multiple, p.Quiz, p.Public, p.Closed || r.Closed
+		if len(r.Options) == 0 {
+			out.Options = p.Options
+		}
+	}
+	old := map[string]PollOption{}
+	for _, o := range p.Options {
+		old[o.ID] = o
+	}
+	out.Options = slices.Clone(out.Options)
+	for i, o := range out.Options {
+		prev, ok := old[o.ID]
+		if !ok {
+			continue
+		}
+		if o.Text == "" {
+			out.Options[i].Text = prev.Text
+		}
+		if r.Min {
+			out.Options[i].Chosen = prev.Chosen
+			out.Options[i].Correct = out.Options[i].Correct || prev.Correct
+		}
+	}
+	if out.Solution == "" {
+		out.Solution = p.Solution
+	}
+	out.Min = false
+	return out
+}
+
 // Viewer is a person who saw a message or reacted to it.
 type Viewer struct {
 	User User
@@ -347,6 +425,8 @@ type Message struct {
 	Deleted     bool         `json:"deleted,omitempty"`
 	Service     bool         `json:"service,omitempty"`
 	Reactions   []Reaction   `json:"reactions,omitempty"`
+	// Poll: the message is a poll (Text is its caption, mostly empty).
+	Poll *Poll `json:"poll,omitempty"`
 	// Thread: a discussion hangs under this message.
 	Thread *Thread `json:"thread,omitempty"`
 	// InThread: this message is a reply inside the thread with that id
@@ -451,6 +531,9 @@ const (
 	// EvPeerRead: the other side read the account's messages of Chat.ID up
 	// to Chat.PeerRead (0: only a topic's point moved; reload the topics).
 	EvPeerRead
+	// EvPoll: the poll of Message.ID (in Message.ChatID) is now
+	// Message.Poll, merged as Poll.Merge does; the rest of Message is empty.
+	EvPoll
 )
 
 // Event is something a session reports. The account fields are filled by

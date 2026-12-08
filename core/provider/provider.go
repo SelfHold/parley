@@ -48,6 +48,7 @@ const (
 	// Viewers.TellsReads: who read a message (or how many saw a post).
 	CapReaders Capability = 21
 	CapLinks   Capability = 22 // Links
+	CapPolls   Capability = 23 // Voter
 )
 
 var (
@@ -245,6 +246,15 @@ type Reactor interface {
 	// (as model.Reaction.Emoji names it) and returns the message's
 	// reactions after the change.
 	React(ctx context.Context, chatID, msgID, emoji string, on bool) ([]model.Reaction, error)
+}
+
+// Voter is implemented by sessions that can vote in polls
+// (model.Message.Poll).
+type Voter interface {
+	// Vote chooses the options (model.PollOption.ID) of the poll in a
+	// message, replacing the account's earlier vote; none takes the vote
+	// back. It returns the poll after the vote.
+	Vote(ctx context.Context, chatID, msgID string, options []string) (model.Poll, error)
 }
 
 // Forwarder is implemented by sessions that can forward messages between

@@ -197,8 +197,6 @@ func mediaText(media tg.MessageMediaClass) string {
 		return "[location]"
 	case *tg.MessageMediaContact:
 		return "[contact] " + strings.TrimSpace(m.FirstName+" "+m.LastName+" "+m.PhoneNumber)
-	case *tg.MessageMediaPoll:
-		return "[poll] " + m.Poll.Question.Text
 	case *tg.MessageMediaDice:
 		return m.Emoticon
 	}
@@ -307,6 +305,10 @@ func convertMessage(d dirOf, mc tg.MessageClass) (model.Message, bool) {
 			out.Text = strings.TrimSpace(t + "\n" + out.Text)
 		}
 		out.Attachments = attachments(peerKey(m.PeerID), m.ID, m.Media)
+		if mp, ok := m.Media.(*tg.MessageMediaPoll); ok {
+			out.Poll = pollOf(mp.Poll, mp.Results)
+			out.Poll.Min = false
+		}
 		if m.EditDate > 0 && !m.EditHide {
 			out.Edited = time.Unix(int64(m.EditDate), 0)
 		}

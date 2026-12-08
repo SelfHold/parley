@@ -1,7 +1,7 @@
 name: parley
 description: Parley — one client for VK Teams, Slack and Telegram, several accounts each.
 publish_to: 'none'
-version: 0.3.1+4
+version: 0.4.0+5
 
 environment:
   sdk: ^3.11.3

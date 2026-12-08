@@ -74,7 +74,7 @@ func (s *session) Profile(ctx context.Context, chatID string) (model.Profile, er
 		p.Username = ch.Name
 	}
 	p.About = joinNonEmpty(ch.Purpose.Value, ch.Topic.Value)
-	p.About = plainText(p.About, s.userName)
+	p.About = plainText(p.About, s.nameOf)
 	p.Members = ch.NumMembers
 	if base := s.params["workspace_url"]; base != "" {
 		p.Link = strings.TrimSuffix(base, "/") + "/archives/" + url.PathEscape(ch.ID)

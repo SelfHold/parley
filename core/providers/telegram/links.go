@@ -18,12 +18,13 @@ import (
 // --- Links: tg:// and t.me ---------------------------------------------------
 
 // tgLink is what a Telegram link names: one of an invite hash, a public
-// name (person, bot, group or channel) or a channel by id (links to posts of
-// private channels: only for channels the account is in).
+// name (person, bot, group or channel), a channel by id (links to posts of
+// private channels: only for channels the account is in) or a person by id.
 type tgLink struct {
 	invite  string
 	name    string
 	channel int64
+	user    int64 // tg://user?id=: a person the account has seen (a mention)
 }
 
 // linkHosts are the web hosts of Telegram's links.
@@ -45,7 +46,7 @@ var reservedPaths = map[string]bool{
 }
 
 // parseLink reads a Telegram link: tg://join?invite=, tg://resolve?domain=,
-// tg://privatepost?channel=, and https://t.me/+hash, /joinchat/hash,
+// tg://privatepost?channel=, tg://user?id=, and https://t.me/+hash, /joinchat/hash,
 // /name[/post], /s/name, /c/id[/post].
 func parseLink(raw string) (tgLink, bool) {
 	u, err := url.Parse(strings.TrimSpace(raw))
@@ -70,6 +71,10 @@ func parseLink(raw string) (tgLink, bool) {
 		case "resolve":
 			if n := q.Get("domain"); usernameRe.MatchString(n) {
 				return tgLink{name: n}, true
+			}
+		case "user":
+			if id, err := strconv.ParseInt(q.Get("id"), 10, 64); err == nil && id > 0 {
+				return tgLink{user: id}, true
 			}
 		case "privatepost":
 			if id, err := strconv.ParseInt(q.Get("channel"), 10, 64); err == nil && id > 0 {
@@ -164,6 +169,12 @@ func (s *session) Link(ctx context.Context, raw string) (model.LinkTarget, error
 			return s.openTarget(ctx, api, key)
 		}
 		return s.joinTarget(ctx, api, key)
+	case l.user != 0:
+		key := "u" + strconv.FormatInt(l.user, 10)
+		if _, known := s.peers.get(key); !known {
+			return model.LinkTarget{}, fmt.Errorf("telegram: %w (a person the account has not seen)", provider.ErrBadLink)
+		}
+		return s.openTarget(ctx, api, key)
 	default:
 		key := "c" + strconv.FormatInt(l.channel, 10)
 		if _, known := s.peers.get(key); !known || !s.member(key) {

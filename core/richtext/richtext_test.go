@@ -1,6 +1,7 @@
 package richtext
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -155,4 +156,30 @@ func TestHostileInputIsBounded(t *testing.T) {
 		Parse(s, Slack)
 	}
 	FromHTML(strings.Repeat("<div>", 20000) + "x")
+}
+
+func TestReplaceMovesSpans(t *testing.T) {
+	// "hi @[a] and @[b]!" with bold over "and @[b]" and italic over "@[a]".
+	text := "hi @[a] and @[b]!"
+	spans := []model.TextSpan{
+		{Kind: model.SpanItalic, Offset: 3, Length: 4},
+		{Kind: model.SpanBold, Offset: 8, Length: 8},
+		{Kind: model.SpanCode, Offset: 5, Length: 1}, // inside an edit: takes it in whole
+	}
+	got, out := Replace(text, spans, []Edit{
+		{Start: 12, End: 16, Text: "@Борис", Link: "https://x/b"},
+		{Start: 3, End: 7, Text: "@Ann"},
+	})
+	if got != "hi @Ann and @Борис!" {
+		t.Fatalf("text %q", got)
+	}
+	want := []model.TextSpan{
+		{Kind: model.SpanItalic, Offset: 3, Length: 4},
+		{Kind: model.SpanCode, Offset: 3, Length: 4},
+		{Kind: model.SpanBold, Offset: 8, Length: 10},
+		{Kind: model.SpanLink, Offset: 12, Length: 6, URL: "https://x/b"},
+	}
+	if !reflect.DeepEqual(out, want) {
+		t.Fatalf("spans %+v, want %+v", out, want)
+	}
 }

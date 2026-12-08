@@ -65,6 +65,8 @@ class Capability extends $pb.ProtobufEnum {
       Capability._(21, _omitEnumNames ? '' : 'CAPABILITY_READERS');
   static const Capability CAPABILITY_LINKS =
       Capability._(22, _omitEnumNames ? '' : 'CAPABILITY_LINKS');
+  static const Capability CAPABILITY_POLLS =
+      Capability._(23, _omitEnumNames ? '' : 'CAPABILITY_POLLS');
 
   static const $core.List<Capability> values = <Capability>[
     CAPABILITY_UNSPECIFIED,
@@ -90,10 +92,11 @@ class Capability extends $pb.ProtobufEnum {
     CAPABILITY_VIEWERS,
     CAPABILITY_READERS,
     CAPABILITY_LINKS,
+    CAPABILITY_POLLS,
   ];
 
   static final $core.List<Capability?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 22);
+      $pb.ProtobufEnum.$_initByValueList(values, 23);
   static Capability? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

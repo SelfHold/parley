@@ -333,6 +333,16 @@ class ParleyClient extends $grpc.Client {
     return $createUnaryCall(_$react, request, options: options);
   }
 
+  /// Votes in the poll of a message (CAPABILITY_POLLS): chooses options,
+  /// replacing an earlier vote, or takes the vote back (no options);
+  /// returns the message with the poll after it (a KIND_MESSAGE_EDIT follows).
+  $grpc.ResponseFuture<$0.Message> vote(
+    $0.VoteRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$vote, request, options: options);
+  }
+
   /// Who read a message and who reacted to it, latest first, as far as the
   /// messenger tells. Not cached. CAPABILITY_VIEWERS.
   $grpc.ResponseFuture<$0.ViewersReply> viewers(
@@ -762,6 +772,10 @@ class ParleyClient extends $grpc.Client {
       '/selfhold.parley.v1.Parley/React',
       ($0.ReactRequest value) => value.writeToBuffer(),
       $0.Message.fromBuffer);
+  static final _$vote = $grpc.ClientMethod<$0.VoteRequest, $0.Message>(
+      '/selfhold.parley.v1.Parley/Vote',
+      ($0.VoteRequest value) => value.writeToBuffer(),
+      $0.Message.fromBuffer);
   static final _$viewers =
       $grpc.ClientMethod<$0.ViewersRequest, $0.ViewersReply>(
           '/selfhold.parley.v1.Parley/Viewers',
@@ -1160,6 +1174,13 @@ abstract class ParleyServiceBase extends $grpc.Service {
         false,
         false,
         ($core.List<$core.int> value) => $0.ReactRequest.fromBuffer(value),
+        ($0.Message value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.VoteRequest, $0.Message>(
+        'Vote',
+        vote_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.VoteRequest.fromBuffer(value),
         ($0.Message value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.ViewersRequest, $0.ViewersReply>(
         'Viewers',
@@ -1666,6 +1687,14 @@ abstract class ParleyServiceBase extends $grpc.Service {
 
   $async.Future<$0.Message> react(
       $grpc.ServiceCall call, $0.ReactRequest request);
+
+  $async.Future<$0.Message> vote_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.VoteRequest> $request) async {
+    return vote($call, await $request);
+  }
+
+  $async.Future<$0.Message> vote(
+      $grpc.ServiceCall call, $0.VoteRequest request);
 
   $async.Future<$0.ViewersReply> viewers_Pre($grpc.ServiceCall $call,
       $async.Future<$0.ViewersRequest> $request) async {

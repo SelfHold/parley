@@ -252,6 +252,8 @@ var (
 	reUser    = regexp.MustCompile(`<@([UW][A-Z0-9]+)(?:\|([^>]*))?>`)
 	reChannel = regexp.MustCompile(`<#([CG][A-Z0-9]+)(?:\|([^>]*))?>`)
 	reSpecial = regexp.MustCompile(`<!(here|channel|everyone)(?:\|[^>]*)?>`)
+	reGroup   = regexp.MustCompile(`<!subteam\^([A-Z0-9]+)(?:\|([^>]*))?>`)
+	reDate    = regexp.MustCompile(`<!date\^[^|>]*\|([^>]*)>`)
 	reLink    = regexp.MustCompile(`<((?:https?|mailto|tel):[^|>]+)(?:\|([^>]*))?>`)
 )
 
@@ -272,28 +274,45 @@ func mentions(text, self string) bool {
 	return false
 }
 
-// plainText turns Slack's markup into readable text; name resolves user ids.
+// plainText turns Slack's markup into readable text; name resolves the ids
+// of people, channels and user groups (see session.nameOf).
 func plainText(s string, name func(id string) string) string {
 	s = reUser.ReplaceAllStringFunc(s, func(m string) string {
 		sm := reUser.FindStringSubmatch(m)
 		if sm[2] != "" {
 			return "@" + sm[2]
 		}
-		return "@" + name(sm[1])
+		return "@" + idName(name, sm[1])
 	})
 	s = reChannel.ReplaceAllStringFunc(s, func(m string) string {
 		sm := reChannel.FindStringSubmatch(m)
 		if sm[2] != "" {
 			return "#" + sm[2]
 		}
-		return "#" + sm[1]
+		return "#" + idName(name, sm[1])
+	})
+	s = reGroup.ReplaceAllStringFunc(s, func(m string) string {
+		sm := reGroup.FindStringSubmatch(m)
+		if sm[2] != "" {
+			return "@" + strings.TrimPrefix(sm[2], "@")
+		}
+		return "@" + idName(name, sm[1])
 	})
 	s = reSpecial.ReplaceAllString(s, "@$1")
+	s = reDate.ReplaceAllString(s, "$1")
 	s = reLink.ReplaceAllStringFunc(s, func(m string) string {
 		sm := reLink.FindStringSubmatch(m)
 		return linkText(sm[2], sm[1])
 	})
 	return html.UnescapeString(s)
+}
+
+// idName is name(id), or the id when name knows none.
+func idName(name func(string) string, id string) string {
+	if n := name(id); n != "" {
+		return n
+	}
+	return id
 }
 
 // linkText shows a link: its label with the address behind it. Slack itself

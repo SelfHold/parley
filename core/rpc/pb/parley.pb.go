@@ -50,6 +50,7 @@ const (
 	Capability_CAPABILITY_VIEWERS       Capability = 20 // Viewers: who reacted
 	Capability_CAPABILITY_READERS       Capability = 21 // Viewers also tells who read (direct chats, groups) or a post's views
 	Capability_CAPABILITY_LINKS         Capability = 22 // LinkAccounts, OpenLink, JoinLink
+	Capability_CAPABILITY_POLLS         Capability = 23 // Vote
 )
 
 // Enum value maps for Capability.
@@ -78,6 +79,7 @@ var (
 		20: "CAPABILITY_VIEWERS",
 		21: "CAPABILITY_READERS",
 		22: "CAPABILITY_LINKS",
+		23: "CAPABILITY_POLLS",
 	}
 	Capability_value = map[string]int32{
 		"CAPABILITY_UNSPECIFIED":   0,
@@ -103,6 +105,7 @@ var (
 		"CAPABILITY_VIEWERS":       20,
 		"CAPABILITY_READERS":       21,
 		"CAPABILITY_LINKS":         22,
+		"CAPABILITY_POLLS":         23,
 	}
 )
 
@@ -1116,7 +1119,7 @@ func (x Event_Kind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Event_Kind.Descriptor instead.
 func (Event_Kind) EnumDescriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{62, 0}
+	return file_parley_proto_rawDescGZIP(), []int{65, 0}
 }
 
 type Empty struct {
@@ -3294,6 +3297,183 @@ func (x *Reaction) GetMine() bool {
 	return false
 }
 
+// A poll or a quiz (Message.poll).
+type Poll struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Question      string                 `protobuf:"bytes,1,opt,name=question,proto3" json:"question,omitempty"`
+	Options       []*PollOption          `protobuf:"bytes,2,rep,name=options,proto3" json:"options,omitempty"`
+	Voters        int32                  `protobuf:"varint,3,opt,name=voters,proto3" json:"voters,omitempty"`     // how many voted (0 also when not told)
+	Multiple      bool                   `protobuf:"varint,4,opt,name=multiple,proto3" json:"multiple,omitempty"` // several options may be chosen
+	Quiz          bool                   `protobuf:"varint,5,opt,name=quiz,proto3" json:"quiz,omitempty"`         // one option is correct
+	Public        bool                   `protobuf:"varint,6,opt,name=public,proto3" json:"public,omitempty"`     // who voted for what is visible
+	Closed        bool                   `protobuf:"varint,7,opt,name=closed,proto3" json:"closed,omitempty"`     // voting is over
+	Solution      string                 `protobuf:"bytes,8,opt,name=solution,proto3" json:"solution,omitempty"`  // a quiz's explanation, once voted
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Poll) Reset() {
+	*x = Poll{}
+	mi := &file_parley_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Poll) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Poll) ProtoMessage() {}
+
+func (x *Poll) ProtoReflect() protoreflect.Message {
+	mi := &file_parley_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Poll.ProtoReflect.Descriptor instead.
+func (*Poll) Descriptor() ([]byte, []int) {
+	return file_parley_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *Poll) GetQuestion() string {
+	if x != nil {
+		return x.Question
+	}
+	return ""
+}
+
+func (x *Poll) GetOptions() []*PollOption {
+	if x != nil {
+		return x.Options
+	}
+	return nil
+}
+
+func (x *Poll) GetVoters() int32 {
+	if x != nil {
+		return x.Voters
+	}
+	return 0
+}
+
+func (x *Poll) GetMultiple() bool {
+	if x != nil {
+		return x.Multiple
+	}
+	return false
+}
+
+func (x *Poll) GetQuiz() bool {
+	if x != nil {
+		return x.Quiz
+	}
+	return false
+}
+
+func (x *Poll) GetPublic() bool {
+	if x != nil {
+		return x.Public
+	}
+	return false
+}
+
+func (x *Poll) GetClosed() bool {
+	if x != nil {
+		return x.Closed
+	}
+	return false
+}
+
+func (x *Poll) GetSolution() string {
+	if x != nil {
+		return x.Solution
+	}
+	return ""
+}
+
+type PollOption struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"` // VoteRequest.options
+	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	Votes         int32                  `protobuf:"varint,3,opt,name=votes,proto3" json:"votes,omitempty"`
+	Chosen        bool                   `protobuf:"varint,4,opt,name=chosen,proto3" json:"chosen,omitempty"`   // the account chose it
+	Correct       bool                   `protobuf:"varint,5,opt,name=correct,proto3" json:"correct,omitempty"` // a quiz's right answer (told once voted)
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PollOption) Reset() {
+	*x = PollOption{}
+	mi := &file_parley_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PollOption) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PollOption) ProtoMessage() {}
+
+func (x *PollOption) ProtoReflect() protoreflect.Message {
+	mi := &file_parley_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PollOption.ProtoReflect.Descriptor instead.
+func (*PollOption) Descriptor() ([]byte, []int) {
+	return file_parley_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *PollOption) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *PollOption) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *PollOption) GetVotes() int32 {
+	if x != nil {
+		return x.Votes
+	}
+	return 0
+}
+
+func (x *PollOption) GetChosen() bool {
+	if x != nil {
+		return x.Chosen
+	}
+	return false
+}
+
+func (x *PollOption) GetCorrect() bool {
+	if x != nil {
+		return x.Correct
+	}
+	return false
+}
+
 type Thread struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"` // ThreadRequest.thread_id
@@ -3306,7 +3486,7 @@ type Thread struct {
 
 func (x *Thread) Reset() {
 	*x = Thread{}
-	mi := &file_parley_proto_msgTypes[30]
+	mi := &file_parley_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3318,7 +3498,7 @@ func (x *Thread) String() string {
 func (*Thread) ProtoMessage() {}
 
 func (x *Thread) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[30]
+	mi := &file_parley_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3331,7 +3511,7 @@ func (x *Thread) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Thread.ProtoReflect.Descriptor instead.
 func (*Thread) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{30}
+	return file_parley_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *Thread) GetId() string {
@@ -3398,14 +3578,16 @@ type Message struct {
 	// account's own messages only).
 	Markdown string `protobuf:"bytes,22,opt,name=markdown,proto3" json:"markdown,omitempty"`
 	// Order within the chat, for Chat.peer_read (0: unknown).
-	Seq           int64 `protobuf:"varint,23,opt,name=seq,proto3" json:"seq,omitempty"`
+	Seq int64 `protobuf:"varint,23,opt,name=seq,proto3" json:"seq,omitempty"`
+	// The message is a poll; text is its caption (mostly empty).
+	Poll          *Poll `protobuf:"bytes,24,opt,name=poll,proto3" json:"poll,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Message) Reset() {
 	*x = Message{}
-	mi := &file_parley_proto_msgTypes[31]
+	mi := &file_parley_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3417,7 +3599,7 @@ func (x *Message) String() string {
 func (*Message) ProtoMessage() {}
 
 func (x *Message) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[31]
+	mi := &file_parley_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3430,7 +3612,7 @@ func (x *Message) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Message.ProtoReflect.Descriptor instead.
 func (*Message) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{31}
+	return file_parley_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *Message) GetAccountId() string {
@@ -3594,6 +3776,13 @@ func (x *Message) GetSeq() int64 {
 	return 0
 }
 
+func (x *Message) GetPoll() *Poll {
+	if x != nil {
+		return x.Poll
+	}
+	return nil
+}
+
 // A styled part of a text, in UTF-16 units. Spans may nest and overlap.
 type TextSpan struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -3608,7 +3797,7 @@ type TextSpan struct {
 
 func (x *TextSpan) Reset() {
 	*x = TextSpan{}
-	mi := &file_parley_proto_msgTypes[32]
+	mi := &file_parley_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3620,7 +3809,7 @@ func (x *TextSpan) String() string {
 func (*TextSpan) ProtoMessage() {}
 
 func (x *TextSpan) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[32]
+	mi := &file_parley_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3633,7 +3822,7 @@ func (x *TextSpan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TextSpan.ProtoReflect.Descriptor instead.
 func (*TextSpan) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{32}
+	return file_parley_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *TextSpan) GetStyle() TextStyle {
@@ -3684,7 +3873,7 @@ type ThreadRequest struct {
 
 func (x *ThreadRequest) Reset() {
 	*x = ThreadRequest{}
-	mi := &file_parley_proto_msgTypes[33]
+	mi := &file_parley_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3696,7 +3885,7 @@ func (x *ThreadRequest) String() string {
 func (*ThreadRequest) ProtoMessage() {}
 
 func (x *ThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[33]
+	mi := &file_parley_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3709,7 +3898,7 @@ func (x *ThreadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadRequest.ProtoReflect.Descriptor instead.
 func (*ThreadRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{33}
+	return file_parley_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ThreadRequest) GetAccountId() string {
@@ -3757,7 +3946,7 @@ type TopicsRequest struct {
 
 func (x *TopicsRequest) Reset() {
 	*x = TopicsRequest{}
-	mi := &file_parley_proto_msgTypes[34]
+	mi := &file_parley_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3769,7 +3958,7 @@ func (x *TopicsRequest) String() string {
 func (*TopicsRequest) ProtoMessage() {}
 
 func (x *TopicsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[34]
+	mi := &file_parley_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3782,7 +3971,7 @@ func (x *TopicsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopicsRequest.ProtoReflect.Descriptor instead.
 func (*TopicsRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{34}
+	return file_parley_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *TopicsRequest) GetAccountId() string {
@@ -3817,7 +4006,7 @@ type Topic struct {
 
 func (x *Topic) Reset() {
 	*x = Topic{}
-	mi := &file_parley_proto_msgTypes[35]
+	mi := &file_parley_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3829,7 +4018,7 @@ func (x *Topic) String() string {
 func (*Topic) ProtoMessage() {}
 
 func (x *Topic) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[35]
+	mi := &file_parley_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3842,7 +4031,7 @@ func (x *Topic) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Topic.ProtoReflect.Descriptor instead.
 func (*Topic) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{35}
+	return file_parley_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *Topic) GetId() string {
@@ -3924,7 +4113,7 @@ type TopicsReply struct {
 
 func (x *TopicsReply) Reset() {
 	*x = TopicsReply{}
-	mi := &file_parley_proto_msgTypes[36]
+	mi := &file_parley_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3936,7 +4125,7 @@ func (x *TopicsReply) String() string {
 func (*TopicsReply) ProtoMessage() {}
 
 func (x *TopicsReply) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[36]
+	mi := &file_parley_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3949,7 +4138,7 @@ func (x *TopicsReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopicsReply.ProtoReflect.Descriptor instead.
 func (*TopicsReply) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{36}
+	return file_parley_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *TopicsReply) GetTopics() []*Topic {
@@ -3972,7 +4161,7 @@ type ReactRequest struct {
 
 func (x *ReactRequest) Reset() {
 	*x = ReactRequest{}
-	mi := &file_parley_proto_msgTypes[37]
+	mi := &file_parley_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3984,7 +4173,7 @@ func (x *ReactRequest) String() string {
 func (*ReactRequest) ProtoMessage() {}
 
 func (x *ReactRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[37]
+	mi := &file_parley_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3997,7 +4186,7 @@ func (x *ReactRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReactRequest.ProtoReflect.Descriptor instead.
 func (*ReactRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{37}
+	return file_parley_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ReactRequest) GetAccountId() string {
@@ -4035,6 +4224,74 @@ func (x *ReactRequest) GetOn() bool {
 	return false
 }
 
+type VoteRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	ChatId        string                 `protobuf:"bytes,2,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
+	MessageId     string                 `protobuf:"bytes,3,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	Options       []string               `protobuf:"bytes,4,rep,name=options,proto3" json:"options,omitempty"` // PollOption.id; empty: take the vote back
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoteRequest) Reset() {
+	*x = VoteRequest{}
+	mi := &file_parley_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoteRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoteRequest) ProtoMessage() {}
+
+func (x *VoteRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_parley_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoteRequest.ProtoReflect.Descriptor instead.
+func (*VoteRequest) Descriptor() ([]byte, []int) {
+	return file_parley_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *VoteRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *VoteRequest) GetChatId() string {
+	if x != nil {
+		return x.ChatId
+	}
+	return ""
+}
+
+func (x *VoteRequest) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *VoteRequest) GetOptions() []string {
+	if x != nil {
+		return x.Options
+	}
+	return nil
+}
+
 type ViewersRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
@@ -4046,7 +4303,7 @@ type ViewersRequest struct {
 
 func (x *ViewersRequest) Reset() {
 	*x = ViewersRequest{}
-	mi := &file_parley_proto_msgTypes[38]
+	mi := &file_parley_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4058,7 +4315,7 @@ func (x *ViewersRequest) String() string {
 func (*ViewersRequest) ProtoMessage() {}
 
 func (x *ViewersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[38]
+	mi := &file_parley_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4071,7 +4328,7 @@ func (x *ViewersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ViewersRequest.ProtoReflect.Descriptor instead.
 func (*ViewersRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{38}
+	return file_parley_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ViewersRequest) GetAccountId() string {
@@ -4108,7 +4365,7 @@ type Viewer struct {
 
 func (x *Viewer) Reset() {
 	*x = Viewer{}
-	mi := &file_parley_proto_msgTypes[39]
+	mi := &file_parley_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4120,7 +4377,7 @@ func (x *Viewer) String() string {
 func (*Viewer) ProtoMessage() {}
 
 func (x *Viewer) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[39]
+	mi := &file_parley_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4133,7 +4390,7 @@ func (x *Viewer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Viewer.ProtoReflect.Descriptor instead.
 func (*Viewer) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{39}
+	return file_parley_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *Viewer) GetUser() *User {
@@ -4175,7 +4432,7 @@ type ViewersReply struct {
 
 func (x *ViewersReply) Reset() {
 	*x = ViewersReply{}
-	mi := &file_parley_proto_msgTypes[40]
+	mi := &file_parley_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4187,7 +4444,7 @@ func (x *ViewersReply) String() string {
 func (*ViewersReply) ProtoMessage() {}
 
 func (x *ViewersReply) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[40]
+	mi := &file_parley_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4200,7 +4457,7 @@ func (x *ViewersReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ViewersReply.ProtoReflect.Descriptor instead.
 func (*ViewersReply) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{40}
+	return file_parley_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ViewersReply) GetViewers() []*Viewer {
@@ -4237,7 +4494,7 @@ type EditRequest struct {
 
 func (x *EditRequest) Reset() {
 	*x = EditRequest{}
-	mi := &file_parley_proto_msgTypes[41]
+	mi := &file_parley_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4249,7 +4506,7 @@ func (x *EditRequest) String() string {
 func (*EditRequest) ProtoMessage() {}
 
 func (x *EditRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[41]
+	mi := &file_parley_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4262,7 +4519,7 @@ func (x *EditRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditRequest.ProtoReflect.Descriptor instead.
 func (*EditRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{41}
+	return file_parley_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *EditRequest) GetAccountId() string {
@@ -4313,7 +4570,7 @@ type DeleteRequest struct {
 
 func (x *DeleteRequest) Reset() {
 	*x = DeleteRequest{}
-	mi := &file_parley_proto_msgTypes[42]
+	mi := &file_parley_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4325,7 +4582,7 @@ func (x *DeleteRequest) String() string {
 func (*DeleteRequest) ProtoMessage() {}
 
 func (x *DeleteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[42]
+	mi := &file_parley_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4338,7 +4595,7 @@ func (x *DeleteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRequest.ProtoReflect.Descriptor instead.
 func (*DeleteRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{42}
+	return file_parley_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *DeleteRequest) GetAccountId() string {
@@ -4388,7 +4645,7 @@ type Mention struct {
 
 func (x *Mention) Reset() {
 	*x = Mention{}
-	mi := &file_parley_proto_msgTypes[43]
+	mi := &file_parley_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4400,7 +4657,7 @@ func (x *Mention) String() string {
 func (*Mention) ProtoMessage() {}
 
 func (x *Mention) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[43]
+	mi := &file_parley_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4413,7 +4670,7 @@ func (x *Mention) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Mention.ProtoReflect.Descriptor instead.
 func (*Mention) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{43}
+	return file_parley_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *Mention) GetOffset() int32 {
@@ -4449,7 +4706,7 @@ type MembersRequest struct {
 
 func (x *MembersRequest) Reset() {
 	*x = MembersRequest{}
-	mi := &file_parley_proto_msgTypes[44]
+	mi := &file_parley_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4461,7 +4718,7 @@ func (x *MembersRequest) String() string {
 func (*MembersRequest) ProtoMessage() {}
 
 func (x *MembersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[44]
+	mi := &file_parley_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4474,7 +4731,7 @@ func (x *MembersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MembersRequest.ProtoReflect.Descriptor instead.
 func (*MembersRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{44}
+	return file_parley_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *MembersRequest) GetAccountId() string {
@@ -4514,7 +4771,7 @@ type MembersReply struct {
 
 func (x *MembersReply) Reset() {
 	*x = MembersReply{}
-	mi := &file_parley_proto_msgTypes[45]
+	mi := &file_parley_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4526,7 +4783,7 @@ func (x *MembersReply) String() string {
 func (*MembersReply) ProtoMessage() {}
 
 func (x *MembersReply) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[45]
+	mi := &file_parley_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4539,7 +4796,7 @@ func (x *MembersReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MembersReply.ProtoReflect.Descriptor instead.
 func (*MembersReply) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{45}
+	return file_parley_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *MembersReply) GetUsers() []*User {
@@ -4558,7 +4815,7 @@ type LinkPreviewRequest struct {
 
 func (x *LinkPreviewRequest) Reset() {
 	*x = LinkPreviewRequest{}
-	mi := &file_parley_proto_msgTypes[46]
+	mi := &file_parley_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4570,7 +4827,7 @@ func (x *LinkPreviewRequest) String() string {
 func (*LinkPreviewRequest) ProtoMessage() {}
 
 func (x *LinkPreviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[46]
+	mi := &file_parley_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4583,7 +4840,7 @@ func (x *LinkPreviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinkPreviewRequest.ProtoReflect.Descriptor instead.
 func (*LinkPreviewRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{46}
+	return file_parley_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *LinkPreviewRequest) GetUrl() string {
@@ -4607,7 +4864,7 @@ type LinkPreviewReply struct {
 
 func (x *LinkPreviewReply) Reset() {
 	*x = LinkPreviewReply{}
-	mi := &file_parley_proto_msgTypes[47]
+	mi := &file_parley_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4619,7 +4876,7 @@ func (x *LinkPreviewReply) String() string {
 func (*LinkPreviewReply) ProtoMessage() {}
 
 func (x *LinkPreviewReply) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[47]
+	mi := &file_parley_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4632,7 +4889,7 @@ func (x *LinkPreviewReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinkPreviewReply.ProtoReflect.Descriptor instead.
 func (*LinkPreviewReply) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{47}
+	return file_parley_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *LinkPreviewReply) GetUrl() string {
@@ -4687,7 +4944,7 @@ type LinkRequest struct {
 
 func (x *LinkRequest) Reset() {
 	*x = LinkRequest{}
-	mi := &file_parley_proto_msgTypes[48]
+	mi := &file_parley_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4699,7 +4956,7 @@ func (x *LinkRequest) String() string {
 func (*LinkRequest) ProtoMessage() {}
 
 func (x *LinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[48]
+	mi := &file_parley_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4712,7 +4969,7 @@ func (x *LinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinkRequest.ProtoReflect.Descriptor instead.
 func (*LinkRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{48}
+	return file_parley_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *LinkRequest) GetAccountId() string {
@@ -4738,7 +4995,7 @@ type LinkAccountsReply struct {
 
 func (x *LinkAccountsReply) Reset() {
 	*x = LinkAccountsReply{}
-	mi := &file_parley_proto_msgTypes[49]
+	mi := &file_parley_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4750,7 +5007,7 @@ func (x *LinkAccountsReply) String() string {
 func (*LinkAccountsReply) ProtoMessage() {}
 
 func (x *LinkAccountsReply) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[49]
+	mi := &file_parley_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4763,7 +5020,7 @@ func (x *LinkAccountsReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinkAccountsReply.ProtoReflect.Descriptor instead.
 func (*LinkAccountsReply) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{49}
+	return file_parley_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *LinkAccountsReply) GetAccountIds() []string {
@@ -4791,7 +5048,7 @@ type LinkTarget struct {
 
 func (x *LinkTarget) Reset() {
 	*x = LinkTarget{}
-	mi := &file_parley_proto_msgTypes[50]
+	mi := &file_parley_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4803,7 +5060,7 @@ func (x *LinkTarget) String() string {
 func (*LinkTarget) ProtoMessage() {}
 
 func (x *LinkTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[50]
+	mi := &file_parley_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4816,7 +5073,7 @@ func (x *LinkTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LinkTarget.ProtoReflect.Descriptor instead.
 func (*LinkTarget) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{50}
+	return file_parley_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *LinkTarget) GetChat() *Chat {
@@ -4878,7 +5135,7 @@ type ProfileRequest struct {
 
 func (x *ProfileRequest) Reset() {
 	*x = ProfileRequest{}
-	mi := &file_parley_proto_msgTypes[51]
+	mi := &file_parley_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4890,7 +5147,7 @@ func (x *ProfileRequest) String() string {
 func (*ProfileRequest) ProtoMessage() {}
 
 func (x *ProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[51]
+	mi := &file_parley_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4903,7 +5160,7 @@ func (x *ProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProfileRequest.ProtoReflect.Descriptor instead.
 func (*ProfileRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{51}
+	return file_parley_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *ProfileRequest) GetAccountId() string {
@@ -4941,7 +5198,7 @@ type ChatProfile struct {
 
 func (x *ChatProfile) Reset() {
 	*x = ChatProfile{}
-	mi := &file_parley_proto_msgTypes[52]
+	mi := &file_parley_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4953,7 +5210,7 @@ func (x *ChatProfile) String() string {
 func (*ChatProfile) ProtoMessage() {}
 
 func (x *ChatProfile) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[52]
+	mi := &file_parley_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4966,7 +5223,7 @@ func (x *ChatProfile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatProfile.ProtoReflect.Descriptor instead.
 func (*ChatProfile) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{52}
+	return file_parley_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ChatProfile) GetTitle() string {
@@ -5074,7 +5331,7 @@ type MediaRequest struct {
 
 func (x *MediaRequest) Reset() {
 	*x = MediaRequest{}
-	mi := &file_parley_proto_msgTypes[53]
+	mi := &file_parley_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5086,7 +5343,7 @@ func (x *MediaRequest) String() string {
 func (*MediaRequest) ProtoMessage() {}
 
 func (x *MediaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[53]
+	mi := &file_parley_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5099,7 +5356,7 @@ func (x *MediaRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MediaRequest.ProtoReflect.Descriptor instead.
 func (*MediaRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{53}
+	return file_parley_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *MediaRequest) GetAccountId() string {
@@ -5140,7 +5397,7 @@ type MediaReply struct {
 
 func (x *MediaReply) Reset() {
 	*x = MediaReply{}
-	mi := &file_parley_proto_msgTypes[54]
+	mi := &file_parley_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5152,7 +5409,7 @@ func (x *MediaReply) String() string {
 func (*MediaReply) ProtoMessage() {}
 
 func (x *MediaReply) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[54]
+	mi := &file_parley_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5165,7 +5422,7 @@ func (x *MediaReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MediaReply.ProtoReflect.Descriptor instead.
 func (*MediaReply) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{54}
+	return file_parley_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *MediaReply) GetData() []byte {
@@ -5197,7 +5454,7 @@ type HistoryRequest struct {
 
 func (x *HistoryRequest) Reset() {
 	*x = HistoryRequest{}
-	mi := &file_parley_proto_msgTypes[55]
+	mi := &file_parley_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5209,7 +5466,7 @@ func (x *HistoryRequest) String() string {
 func (*HistoryRequest) ProtoMessage() {}
 
 func (x *HistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[55]
+	mi := &file_parley_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5222,7 +5479,7 @@ func (x *HistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryRequest.ProtoReflect.Descriptor instead.
 func (*HistoryRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{55}
+	return file_parley_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *HistoryRequest) GetAccountId() string {
@@ -5270,7 +5527,7 @@ type HistoryReply struct {
 
 func (x *HistoryReply) Reset() {
 	*x = HistoryReply{}
-	mi := &file_parley_proto_msgTypes[56]
+	mi := &file_parley_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5282,7 +5539,7 @@ func (x *HistoryReply) String() string {
 func (*HistoryReply) ProtoMessage() {}
 
 func (x *HistoryReply) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[56]
+	mi := &file_parley_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5295,7 +5552,7 @@ func (x *HistoryReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryReply.ProtoReflect.Descriptor instead.
 func (*HistoryReply) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{56}
+	return file_parley_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *HistoryReply) GetMessages() []*Message {
@@ -5337,7 +5594,7 @@ type SendRequest struct {
 
 func (x *SendRequest) Reset() {
 	*x = SendRequest{}
-	mi := &file_parley_proto_msgTypes[57]
+	mi := &file_parley_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5349,7 +5606,7 @@ func (x *SendRequest) String() string {
 func (*SendRequest) ProtoMessage() {}
 
 func (x *SendRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[57]
+	mi := &file_parley_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5362,7 +5619,7 @@ func (x *SendRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendRequest.ProtoReflect.Descriptor instead.
 func (*SendRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{57}
+	return file_parley_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *SendRequest) GetAccountId() string {
@@ -5432,7 +5689,7 @@ type OutFile struct {
 
 func (x *OutFile) Reset() {
 	*x = OutFile{}
-	mi := &file_parley_proto_msgTypes[58]
+	mi := &file_parley_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5444,7 +5701,7 @@ func (x *OutFile) String() string {
 func (*OutFile) ProtoMessage() {}
 
 func (x *OutFile) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[58]
+	mi := &file_parley_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5457,7 +5714,7 @@ func (x *OutFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OutFile.ProtoReflect.Descriptor instead.
 func (*OutFile) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{58}
+	return file_parley_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *OutFile) GetName() string {
@@ -5495,7 +5752,7 @@ type ForwardRequest struct {
 
 func (x *ForwardRequest) Reset() {
 	*x = ForwardRequest{}
-	mi := &file_parley_proto_msgTypes[59]
+	mi := &file_parley_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5507,7 +5764,7 @@ func (x *ForwardRequest) String() string {
 func (*ForwardRequest) ProtoMessage() {}
 
 func (x *ForwardRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[59]
+	mi := &file_parley_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5520,7 +5777,7 @@ func (x *ForwardRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForwardRequest.ProtoReflect.Descriptor instead.
 func (*ForwardRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{59}
+	return file_parley_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *ForwardRequest) GetAccountId() string {
@@ -5560,7 +5817,7 @@ type ForwardReply struct {
 
 func (x *ForwardReply) Reset() {
 	*x = ForwardReply{}
-	mi := &file_parley_proto_msgTypes[60]
+	mi := &file_parley_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5572,7 +5829,7 @@ func (x *ForwardReply) String() string {
 func (*ForwardReply) ProtoMessage() {}
 
 func (x *ForwardReply) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[60]
+	mi := &file_parley_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5585,7 +5842,7 @@ func (x *ForwardReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForwardReply.ProtoReflect.Descriptor instead.
 func (*ForwardReply) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{60}
+	return file_parley_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *ForwardReply) GetMessages() []*Message {
@@ -5607,7 +5864,7 @@ type MarkReadRequest struct {
 
 func (x *MarkReadRequest) Reset() {
 	*x = MarkReadRequest{}
-	mi := &file_parley_proto_msgTypes[61]
+	mi := &file_parley_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5619,7 +5876,7 @@ func (x *MarkReadRequest) String() string {
 func (*MarkReadRequest) ProtoMessage() {}
 
 func (x *MarkReadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[61]
+	mi := &file_parley_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5632,7 +5889,7 @@ func (x *MarkReadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkReadRequest.ProtoReflect.Descriptor instead.
 func (*MarkReadRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{61}
+	return file_parley_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *MarkReadRequest) GetAccountId() string {
@@ -5683,7 +5940,7 @@ type Event struct {
 
 func (x *Event) Reset() {
 	*x = Event{}
-	mi := &file_parley_proto_msgTypes[62]
+	mi := &file_parley_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5695,7 +5952,7 @@ func (x *Event) String() string {
 func (*Event) ProtoMessage() {}
 
 func (x *Event) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[62]
+	mi := &file_parley_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5708,7 +5965,7 @@ func (x *Event) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Event.ProtoReflect.Descriptor instead.
 func (*Event) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{62}
+	return file_parley_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *Event) GetKind() Event_Kind {
@@ -5784,7 +6041,7 @@ type LogsRequest struct {
 
 func (x *LogsRequest) Reset() {
 	*x = LogsRequest{}
-	mi := &file_parley_proto_msgTypes[63]
+	mi := &file_parley_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5796,7 +6053,7 @@ func (x *LogsRequest) String() string {
 func (*LogsRequest) ProtoMessage() {}
 
 func (x *LogsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[63]
+	mi := &file_parley_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5809,7 +6066,7 @@ func (x *LogsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogsRequest.ProtoReflect.Descriptor instead.
 func (*LogsRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{63}
+	return file_parley_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *LogsRequest) GetAccountId() string {
@@ -5842,7 +6099,7 @@ type LogEntry struct {
 
 func (x *LogEntry) Reset() {
 	*x = LogEntry{}
-	mi := &file_parley_proto_msgTypes[64]
+	mi := &file_parley_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5854,7 +6111,7 @@ func (x *LogEntry) String() string {
 func (*LogEntry) ProtoMessage() {}
 
 func (x *LogEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[64]
+	mi := &file_parley_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5867,7 +6124,7 @@ func (x *LogEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogEntry.ProtoReflect.Descriptor instead.
 func (*LogEntry) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{64}
+	return file_parley_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *LogEntry) GetSeq() uint64 {
@@ -5935,7 +6192,7 @@ type LogsReply struct {
 
 func (x *LogsReply) Reset() {
 	*x = LogsReply{}
-	mi := &file_parley_proto_msgTypes[65]
+	mi := &file_parley_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5947,7 +6204,7 @@ func (x *LogsReply) String() string {
 func (*LogsReply) ProtoMessage() {}
 
 func (x *LogsReply) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[65]
+	mi := &file_parley_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5960,7 +6217,7 @@ func (x *LogsReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogsReply.ProtoReflect.Descriptor instead.
 func (*LogsReply) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{65}
+	return file_parley_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *LogsReply) GetEntries() []*LogEntry {
@@ -5981,7 +6238,7 @@ type IceServer struct {
 
 func (x *IceServer) Reset() {
 	*x = IceServer{}
-	mi := &file_parley_proto_msgTypes[66]
+	mi := &file_parley_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5993,7 +6250,7 @@ func (x *IceServer) String() string {
 func (*IceServer) ProtoMessage() {}
 
 func (x *IceServer) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[66]
+	mi := &file_parley_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6006,7 +6263,7 @@ func (x *IceServer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IceServer.ProtoReflect.Descriptor instead.
 func (*IceServer) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{66}
+	return file_parley_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *IceServer) GetUrls() []string {
@@ -6041,7 +6298,7 @@ type CallMedia struct {
 
 func (x *CallMedia) Reset() {
 	*x = CallMedia{}
-	mi := &file_parley_proto_msgTypes[67]
+	mi := &file_parley_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6053,7 +6310,7 @@ func (x *CallMedia) String() string {
 func (*CallMedia) ProtoMessage() {}
 
 func (x *CallMedia) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[67]
+	mi := &file_parley_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6066,7 +6323,7 @@ func (x *CallMedia) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallMedia.ProtoReflect.Descriptor instead.
 func (*CallMedia) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{67}
+	return file_parley_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *CallMedia) GetMuted() bool {
@@ -6117,7 +6374,7 @@ type Call struct {
 
 func (x *Call) Reset() {
 	*x = Call{}
-	mi := &file_parley_proto_msgTypes[68]
+	mi := &file_parley_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6129,7 +6386,7 @@ func (x *Call) String() string {
 func (*Call) ProtoMessage() {}
 
 func (x *Call) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[68]
+	mi := &file_parley_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6142,7 +6399,7 @@ func (x *Call) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Call.ProtoReflect.Descriptor instead.
 func (*Call) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{68}
+	return file_parley_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *Call) GetAccountId() string {
@@ -6285,7 +6542,7 @@ type CallSignal struct {
 
 func (x *CallSignal) Reset() {
 	*x = CallSignal{}
-	mi := &file_parley_proto_msgTypes[69]
+	mi := &file_parley_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6297,7 +6554,7 @@ func (x *CallSignal) String() string {
 func (*CallSignal) ProtoMessage() {}
 
 func (x *CallSignal) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[69]
+	mi := &file_parley_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6310,7 +6567,7 @@ func (x *CallSignal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallSignal.ProtoReflect.Descriptor instead.
 func (*CallSignal) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{69}
+	return file_parley_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *CallSignal) GetKind() SignalKind {
@@ -6366,7 +6623,7 @@ type StartCallRequest struct {
 
 func (x *StartCallRequest) Reset() {
 	*x = StartCallRequest{}
-	mi := &file_parley_proto_msgTypes[70]
+	mi := &file_parley_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6378,7 +6635,7 @@ func (x *StartCallRequest) String() string {
 func (*StartCallRequest) ProtoMessage() {}
 
 func (x *StartCallRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[70]
+	mi := &file_parley_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6391,7 +6648,7 @@ func (x *StartCallRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartCallRequest.ProtoReflect.Descriptor instead.
 func (*StartCallRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{70}
+	return file_parley_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *StartCallRequest) GetAccountId() string {
@@ -6426,7 +6683,7 @@ type CallRequest struct {
 
 func (x *CallRequest) Reset() {
 	*x = CallRequest{}
-	mi := &file_parley_proto_msgTypes[71]
+	mi := &file_parley_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6438,7 +6695,7 @@ func (x *CallRequest) String() string {
 func (*CallRequest) ProtoMessage() {}
 
 func (x *CallRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[71]
+	mi := &file_parley_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6451,7 +6708,7 @@ func (x *CallRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallRequest.ProtoReflect.Descriptor instead.
 func (*CallRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{71}
+	return file_parley_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *CallRequest) GetAccountId() string {
@@ -6486,7 +6743,7 @@ type EndCallRequest struct {
 
 func (x *EndCallRequest) Reset() {
 	*x = EndCallRequest{}
-	mi := &file_parley_proto_msgTypes[72]
+	mi := &file_parley_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6498,7 +6755,7 @@ func (x *EndCallRequest) String() string {
 func (*EndCallRequest) ProtoMessage() {}
 
 func (x *EndCallRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[72]
+	mi := &file_parley_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6511,7 +6768,7 @@ func (x *EndCallRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndCallRequest.ProtoReflect.Descriptor instead.
 func (*EndCallRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{72}
+	return file_parley_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *EndCallRequest) GetAccountId() string {
@@ -6546,7 +6803,7 @@ type CallSignalRequest struct {
 
 func (x *CallSignalRequest) Reset() {
 	*x = CallSignalRequest{}
-	mi := &file_parley_proto_msgTypes[73]
+	mi := &file_parley_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6558,7 +6815,7 @@ func (x *CallSignalRequest) String() string {
 func (*CallSignalRequest) ProtoMessage() {}
 
 func (x *CallSignalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[73]
+	mi := &file_parley_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6571,7 +6828,7 @@ func (x *CallSignalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallSignalRequest.ProtoReflect.Descriptor instead.
 func (*CallSignalRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{73}
+	return file_parley_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *CallSignalRequest) GetAccountId() string {
@@ -6606,7 +6863,7 @@ type CallMediaRequest struct {
 
 func (x *CallMediaRequest) Reset() {
 	*x = CallMediaRequest{}
-	mi := &file_parley_proto_msgTypes[74]
+	mi := &file_parley_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6618,7 +6875,7 @@ func (x *CallMediaRequest) String() string {
 func (*CallMediaRequest) ProtoMessage() {}
 
 func (x *CallMediaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[74]
+	mi := &file_parley_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6631,7 +6888,7 @@ func (x *CallMediaRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallMediaRequest.ProtoReflect.Descriptor instead.
 func (*CallMediaRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{74}
+	return file_parley_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *CallMediaRequest) GetAccountId() string {
@@ -6664,7 +6921,7 @@ type CallsReply struct {
 
 func (x *CallsReply) Reset() {
 	*x = CallsReply{}
-	mi := &file_parley_proto_msgTypes[75]
+	mi := &file_parley_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6676,7 +6933,7 @@ func (x *CallsReply) String() string {
 func (*CallsReply) ProtoMessage() {}
 
 func (x *CallsReply) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[75]
+	mi := &file_parley_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6689,7 +6946,7 @@ func (x *CallsReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallsReply.ProtoReflect.Descriptor instead.
 func (*CallsReply) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{75}
+	return file_parley_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *CallsReply) GetCalls() []*Call {
@@ -6710,7 +6967,7 @@ type CallSignalsRequest struct {
 
 func (x *CallSignalsRequest) Reset() {
 	*x = CallSignalsRequest{}
-	mi := &file_parley_proto_msgTypes[76]
+	mi := &file_parley_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6722,7 +6979,7 @@ func (x *CallSignalsRequest) String() string {
 func (*CallSignalsRequest) ProtoMessage() {}
 
 func (x *CallSignalsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[76]
+	mi := &file_parley_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6735,7 +6992,7 @@ func (x *CallSignalsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallSignalsRequest.ProtoReflect.Descriptor instead.
 func (*CallSignalsRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{76}
+	return file_parley_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *CallSignalsRequest) GetAccountId() string {
@@ -6768,7 +7025,7 @@ type CallSignalsReply struct {
 
 func (x *CallSignalsReply) Reset() {
 	*x = CallSignalsReply{}
-	mi := &file_parley_proto_msgTypes[77]
+	mi := &file_parley_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6780,7 +7037,7 @@ func (x *CallSignalsReply) String() string {
 func (*CallSignalsReply) ProtoMessage() {}
 
 func (x *CallSignalsReply) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[77]
+	mi := &file_parley_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6793,7 +7050,7 @@ func (x *CallSignalsReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallSignalsReply.ProtoReflect.Descriptor instead.
 func (*CallSignalsReply) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{77}
+	return file_parley_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *CallSignalsReply) GetSignals() []*CallSignal {
@@ -6812,7 +7069,7 @@ type AccountsRequest struct {
 
 func (x *AccountsRequest) Reset() {
 	*x = AccountsRequest{}
-	mi := &file_parley_proto_msgTypes[78]
+	mi := &file_parley_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6824,7 +7081,7 @@ func (x *AccountsRequest) String() string {
 func (*AccountsRequest) ProtoMessage() {}
 
 func (x *AccountsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[78]
+	mi := &file_parley_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6837,7 +7094,7 @@ func (x *AccountsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccountsRequest.ProtoReflect.Descriptor instead.
 func (*AccountsRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{78}
+	return file_parley_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *AccountsRequest) GetAccountIds() []string {
@@ -6858,7 +7115,7 @@ type AccountError struct {
 
 func (x *AccountError) Reset() {
 	*x = AccountError{}
-	mi := &file_parley_proto_msgTypes[79]
+	mi := &file_parley_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6870,7 +7127,7 @@ func (x *AccountError) String() string {
 func (*AccountError) ProtoMessage() {}
 
 func (x *AccountError) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[79]
+	mi := &file_parley_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6883,7 +7140,7 @@ func (x *AccountError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AccountError.ProtoReflect.Descriptor instead.
 func (*AccountError) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{79}
+	return file_parley_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *AccountError) GetAccountId() string {
@@ -6914,7 +7171,7 @@ type Folder struct {
 
 func (x *Folder) Reset() {
 	*x = Folder{}
-	mi := &file_parley_proto_msgTypes[80]
+	mi := &file_parley_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6926,7 +7183,7 @@ func (x *Folder) String() string {
 func (*Folder) ProtoMessage() {}
 
 func (x *Folder) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[80]
+	mi := &file_parley_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6939,7 +7196,7 @@ func (x *Folder) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Folder.ProtoReflect.Descriptor instead.
 func (*Folder) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{80}
+	return file_parley_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *Folder) GetAccountId() string {
@@ -6994,7 +7251,7 @@ type FoldersReply struct {
 
 func (x *FoldersReply) Reset() {
 	*x = FoldersReply{}
-	mi := &file_parley_proto_msgTypes[81]
+	mi := &file_parley_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7006,7 +7263,7 @@ func (x *FoldersReply) String() string {
 func (*FoldersReply) ProtoMessage() {}
 
 func (x *FoldersReply) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[81]
+	mi := &file_parley_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7019,7 +7276,7 @@ func (x *FoldersReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FoldersReply.ProtoReflect.Descriptor instead.
 func (*FoldersReply) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{81}
+	return file_parley_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *FoldersReply) GetFolders() []*Folder {
@@ -7046,7 +7303,7 @@ type Address struct {
 
 func (x *Address) Reset() {
 	*x = Address{}
-	mi := &file_parley_proto_msgTypes[82]
+	mi := &file_parley_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7058,7 +7315,7 @@ func (x *Address) String() string {
 func (*Address) ProtoMessage() {}
 
 func (x *Address) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[82]
+	mi := &file_parley_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7071,7 +7328,7 @@ func (x *Address) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Address.ProtoReflect.Descriptor instead.
 func (*Address) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{82}
+	return file_parley_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *Address) GetName() string {
@@ -7118,7 +7375,7 @@ type Mail struct {
 
 func (x *Mail) Reset() {
 	*x = Mail{}
-	mi := &file_parley_proto_msgTypes[83]
+	mi := &file_parley_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7130,7 +7387,7 @@ func (x *Mail) String() string {
 func (*Mail) ProtoMessage() {}
 
 func (x *Mail) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[83]
+	mi := &file_parley_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7143,7 +7400,7 @@ func (x *Mail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Mail.ProtoReflect.Descriptor instead.
 func (*Mail) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{83}
+	return file_parley_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *Mail) GetAccountId() string {
@@ -7287,7 +7544,7 @@ type MailListRequest struct {
 
 func (x *MailListRequest) Reset() {
 	*x = MailListRequest{}
-	mi := &file_parley_proto_msgTypes[84]
+	mi := &file_parley_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7299,7 +7556,7 @@ func (x *MailListRequest) String() string {
 func (*MailListRequest) ProtoMessage() {}
 
 func (x *MailListRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[84]
+	mi := &file_parley_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7312,7 +7569,7 @@ func (x *MailListRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MailListRequest.ProtoReflect.Descriptor instead.
 func (*MailListRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{84}
+	return file_parley_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *MailListRequest) GetAccountIds() []string {
@@ -7362,7 +7619,7 @@ type MailListReply struct {
 
 func (x *MailListReply) Reset() {
 	*x = MailListReply{}
-	mi := &file_parley_proto_msgTypes[85]
+	mi := &file_parley_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7374,7 +7631,7 @@ func (x *MailListReply) String() string {
 func (*MailListReply) ProtoMessage() {}
 
 func (x *MailListReply) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[85]
+	mi := &file_parley_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7387,7 +7644,7 @@ func (x *MailListReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MailListReply.ProtoReflect.Descriptor instead.
 func (*MailListReply) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{85}
+	return file_parley_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *MailListReply) GetMails() []*Mail {
@@ -7428,7 +7685,7 @@ type GetMailRequest struct {
 
 func (x *GetMailRequest) Reset() {
 	*x = GetMailRequest{}
-	mi := &file_parley_proto_msgTypes[86]
+	mi := &file_parley_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7440,7 +7697,7 @@ func (x *GetMailRequest) String() string {
 func (*GetMailRequest) ProtoMessage() {}
 
 func (x *GetMailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[86]
+	mi := &file_parley_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7453,7 +7710,7 @@ func (x *GetMailRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMailRequest.ProtoReflect.Descriptor instead.
 func (*GetMailRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{86}
+	return file_parley_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *GetMailRequest) GetAccountId() string {
@@ -7485,7 +7742,7 @@ type SendMailRequest struct {
 
 func (x *SendMailRequest) Reset() {
 	*x = SendMailRequest{}
-	mi := &file_parley_proto_msgTypes[87]
+	mi := &file_parley_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7497,7 +7754,7 @@ func (x *SendMailRequest) String() string {
 func (*SendMailRequest) ProtoMessage() {}
 
 func (x *SendMailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[87]
+	mi := &file_parley_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7510,7 +7767,7 @@ func (x *SendMailRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendMailRequest.ProtoReflect.Descriptor instead.
 func (*SendMailRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{87}
+	return file_parley_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *SendMailRequest) GetAccountId() string {
@@ -7573,7 +7830,7 @@ type UpdateMailRequest struct {
 
 func (x *UpdateMailRequest) Reset() {
 	*x = UpdateMailRequest{}
-	mi := &file_parley_proto_msgTypes[88]
+	mi := &file_parley_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7585,7 +7842,7 @@ func (x *UpdateMailRequest) String() string {
 func (*UpdateMailRequest) ProtoMessage() {}
 
 func (x *UpdateMailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[88]
+	mi := &file_parley_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7598,7 +7855,7 @@ func (x *UpdateMailRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMailRequest.ProtoReflect.Descriptor instead.
 func (*UpdateMailRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{88}
+	return file_parley_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *UpdateMailRequest) GetAccountId() string {
@@ -7634,7 +7891,7 @@ type MoveMailRequest struct {
 
 func (x *MoveMailRequest) Reset() {
 	*x = MoveMailRequest{}
-	mi := &file_parley_proto_msgTypes[89]
+	mi := &file_parley_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7646,7 +7903,7 @@ func (x *MoveMailRequest) String() string {
 func (*MoveMailRequest) ProtoMessage() {}
 
 func (x *MoveMailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[89]
+	mi := &file_parley_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7659,7 +7916,7 @@ func (x *MoveMailRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveMailRequest.ProtoReflect.Descriptor instead.
 func (*MoveMailRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{89}
+	return file_parley_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *MoveMailRequest) GetAccountId() string {
@@ -7704,7 +7961,7 @@ type Calendar struct {
 
 func (x *Calendar) Reset() {
 	*x = Calendar{}
-	mi := &file_parley_proto_msgTypes[90]
+	mi := &file_parley_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7716,7 +7973,7 @@ func (x *Calendar) String() string {
 func (*Calendar) ProtoMessage() {}
 
 func (x *Calendar) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[90]
+	mi := &file_parley_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7729,7 +7986,7 @@ func (x *Calendar) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Calendar.ProtoReflect.Descriptor instead.
 func (*Calendar) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{90}
+	return file_parley_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *Calendar) GetAccountId() string {
@@ -7784,7 +8041,7 @@ type CalendarsReply struct {
 
 func (x *CalendarsReply) Reset() {
 	*x = CalendarsReply{}
-	mi := &file_parley_proto_msgTypes[91]
+	mi := &file_parley_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7796,7 +8053,7 @@ func (x *CalendarsReply) String() string {
 func (*CalendarsReply) ProtoMessage() {}
 
 func (x *CalendarsReply) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[91]
+	mi := &file_parley_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7809,7 +8066,7 @@ func (x *CalendarsReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CalendarsReply.ProtoReflect.Descriptor instead.
 func (*CalendarsReply) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{91}
+	return file_parley_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *CalendarsReply) GetCalendars() []*Calendar {
@@ -7837,7 +8094,7 @@ type Attendee struct {
 
 func (x *Attendee) Reset() {
 	*x = Attendee{}
-	mi := &file_parley_proto_msgTypes[92]
+	mi := &file_parley_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7849,7 +8106,7 @@ func (x *Attendee) String() string {
 func (*Attendee) ProtoMessage() {}
 
 func (x *Attendee) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[92]
+	mi := &file_parley_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7862,7 +8119,7 @@ func (x *Attendee) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Attendee.ProtoReflect.Descriptor instead.
 func (*Attendee) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{92}
+	return file_parley_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *Attendee) GetAddress() *Address {
@@ -7917,7 +8174,7 @@ type CalendarEvent struct {
 
 func (x *CalendarEvent) Reset() {
 	*x = CalendarEvent{}
-	mi := &file_parley_proto_msgTypes[93]
+	mi := &file_parley_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7929,7 +8186,7 @@ func (x *CalendarEvent) String() string {
 func (*CalendarEvent) ProtoMessage() {}
 
 func (x *CalendarEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[93]
+	mi := &file_parley_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7942,7 +8199,7 @@ func (x *CalendarEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CalendarEvent.ProtoReflect.Descriptor instead.
 func (*CalendarEvent) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{93}
+	return file_parley_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *CalendarEvent) GetAccountId() string {
@@ -8060,7 +8317,7 @@ type CalendarRef struct {
 
 func (x *CalendarRef) Reset() {
 	*x = CalendarRef{}
-	mi := &file_parley_proto_msgTypes[94]
+	mi := &file_parley_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8072,7 +8329,7 @@ func (x *CalendarRef) String() string {
 func (*CalendarRef) ProtoMessage() {}
 
 func (x *CalendarRef) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[94]
+	mi := &file_parley_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8085,7 +8342,7 @@ func (x *CalendarRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CalendarRef.ProtoReflect.Descriptor instead.
 func (*CalendarRef) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{94}
+	return file_parley_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *CalendarRef) GetAccountId() string {
@@ -8114,7 +8371,7 @@ type EventsRequest struct {
 
 func (x *EventsRequest) Reset() {
 	*x = EventsRequest{}
-	mi := &file_parley_proto_msgTypes[95]
+	mi := &file_parley_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8126,7 +8383,7 @@ func (x *EventsRequest) String() string {
 func (*EventsRequest) ProtoMessage() {}
 
 func (x *EventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[95]
+	mi := &file_parley_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8139,7 +8396,7 @@ func (x *EventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EventsRequest.ProtoReflect.Descriptor instead.
 func (*EventsRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{95}
+	return file_parley_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *EventsRequest) GetAccountIds() []string {
@@ -8180,7 +8437,7 @@ type EventsReply struct {
 
 func (x *EventsReply) Reset() {
 	*x = EventsReply{}
-	mi := &file_parley_proto_msgTypes[96]
+	mi := &file_parley_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8192,7 +8449,7 @@ func (x *EventsReply) String() string {
 func (*EventsReply) ProtoMessage() {}
 
 func (x *EventsReply) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[96]
+	mi := &file_parley_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8205,7 +8462,7 @@ func (x *EventsReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EventsReply.ProtoReflect.Descriptor instead.
 func (*EventsReply) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{96}
+	return file_parley_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *EventsReply) GetEvents() []*CalendarEvent {
@@ -8234,7 +8491,7 @@ type DeleteEventRequest struct {
 
 func (x *DeleteEventRequest) Reset() {
 	*x = DeleteEventRequest{}
-	mi := &file_parley_proto_msgTypes[97]
+	mi := &file_parley_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8246,7 +8503,7 @@ func (x *DeleteEventRequest) String() string {
 func (*DeleteEventRequest) ProtoMessage() {}
 
 func (x *DeleteEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_parley_proto_msgTypes[97]
+	mi := &file_parley_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8259,7 +8516,7 @@ func (x *DeleteEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteEventRequest.ProtoReflect.Descriptor instead.
 func (*DeleteEventRequest) Descriptor() ([]byte, []int) {
-	return file_parley_proto_rawDescGZIP(), []int{97}
+	return file_parley_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *DeleteEventRequest) GetAccountId() string {
@@ -8512,12 +8769,28 @@ const file_parley_proto_rawDesc = "" +
 	"\bReaction\x12\x14\n" +
 	"\x05emoji\x18\x01 \x01(\tR\x05emoji\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\x12\x12\n" +
-	"\x04mine\x18\x03 \x01(\bR\x04mine\"{\n" +
+	"\x04mine\x18\x03 \x01(\bR\x04mine\"\xf0\x01\n" +
+	"\x04Poll\x12\x1a\n" +
+	"\bquestion\x18\x01 \x01(\tR\bquestion\x128\n" +
+	"\aoptions\x18\x02 \x03(\v2\x1e.selfhold.parley.v1.PollOptionR\aoptions\x12\x16\n" +
+	"\x06voters\x18\x03 \x01(\x05R\x06voters\x12\x1a\n" +
+	"\bmultiple\x18\x04 \x01(\bR\bmultiple\x12\x12\n" +
+	"\x04quiz\x18\x05 \x01(\bR\x04quiz\x12\x16\n" +
+	"\x06public\x18\x06 \x01(\bR\x06public\x12\x16\n" +
+	"\x06closed\x18\a \x01(\bR\x06closed\x12\x1a\n" +
+	"\bsolution\x18\b \x01(\tR\bsolution\"x\n" +
+	"\n" +
+	"PollOption\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\x12\x14\n" +
+	"\x05votes\x18\x03 \x01(\x05R\x05votes\x12\x16\n" +
+	"\x06chosen\x18\x04 \x01(\bR\x06chosen\x12\x18\n" +
+	"\acorrect\x18\x05 \x01(\bR\acorrect\"{\n" +
 	"\x06Thread\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\areplies\x18\x02 \x01(\x05R\areplies\x12\x17\n" +
 	"\alast_ms\x18\x03 \x01(\x03R\x06lastMs\x12.\n" +
-	"\x05users\x18\x04 \x03(\v2\x18.selfhold.parley.v1.UserR\x05users\"\xff\x05\n" +
+	"\x05users\x18\x04 \x03(\v2\x18.selfhold.parley.v1.UserR\x05users\"\xad\x06\n" +
 	"\aMessage\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x17\n" +
@@ -8543,7 +8816,8 @@ const file_parley_proto_rawDesc = "" +
 	"\x05quote\x18\x14 \x01(\tR\x05quote\x124\n" +
 	"\x06format\x18\x15 \x03(\v2\x1c.selfhold.parley.v1.TextSpanR\x06format\x12\x1a\n" +
 	"\bmarkdown\x18\x16 \x01(\tR\bmarkdown\x12\x10\n" +
-	"\x03seq\x18\x17 \x01(\x03R\x03seq\"\x9d\x01\n" +
+	"\x03seq\x18\x17 \x01(\x03R\x03seq\x12,\n" +
+	"\x04poll\x18\x18 \x01(\v2\x18.selfhold.parley.v1.PollR\x04poll\"\x9d\x01\n" +
 	"\bTextSpan\x123\n" +
 	"\x05style\x18\x01 \x01(\x0e2\x1d.selfhold.parley.v1.TextStyleR\x05style\x12\x16\n" +
 	"\x06offset\x18\x02 \x01(\x05R\x06offset\x12\x16\n" +
@@ -8583,7 +8857,14 @@ const file_parley_proto_rawDesc = "" +
 	"\n" +
 	"message_id\x18\x03 \x01(\tR\tmessageId\x12\x14\n" +
 	"\x05emoji\x18\x04 \x01(\tR\x05emoji\x12\x0e\n" +
-	"\x02on\x18\x05 \x01(\bR\x02on\"g\n" +
+	"\x02on\x18\x05 \x01(\bR\x02on\"~\n" +
+	"\vVoteRequest\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x17\n" +
+	"\achat_id\x18\x02 \x01(\tR\x06chatId\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x03 \x01(\tR\tmessageId\x12\x18\n" +
+	"\aoptions\x18\x04 \x03(\tR\aoptions\"g\n" +
 	"\x0eViewersRequest\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x17\n" +
@@ -8988,7 +9269,7 @@ const file_parley_proto_rawDesc = "" +
 	"\vcalendar_id\x18\x02 \x01(\tR\n" +
 	"calendarId\x12\x0e\n" +
 	"\x02id\x18\x03 \x01(\tR\x02id\x129\n" +
-	"\x05scope\x18\x04 \x01(\x0e2#.selfhold.parley.v1.RecurrenceScopeR\x05scope*\xc8\x04\n" +
+	"\x05scope\x18\x04 \x01(\x0e2#.selfhold.parley.v1.RecurrenceScopeR\x05scope*\xde\x04\n" +
 	"\n" +
 	"Capability\x12\x1a\n" +
 	"\x16CAPABILITY_UNSPECIFIED\x10\x00\x12\x17\n" +
@@ -9014,7 +9295,8 @@ const file_parley_proto_rawDesc = "" +
 	"\x18CAPABILITY_READ_RECEIPTS\x10\x13\x12\x16\n" +
 	"\x12CAPABILITY_VIEWERS\x10\x14\x12\x16\n" +
 	"\x12CAPABILITY_READERS\x10\x15\x12\x14\n" +
-	"\x10CAPABILITY_LINKS\x10\x16*\xce\x01\n" +
+	"\x10CAPABILITY_LINKS\x10\x16\x12\x14\n" +
+	"\x10CAPABILITY_POLLS\x10\x17*\xce\x01\n" +
 	"\n" +
 	"ChatAction\x12\x1b\n" +
 	"\x17CHAT_ACTION_UNSPECIFIED\x10\x00\x12\x14\n" +
@@ -9112,7 +9394,7 @@ const file_parley_proto_rawDesc = "" +
 	"\x0fRecurrenceScope\x12\x19\n" +
 	"\x15RECURRENCE_SCOPE_THIS\x10\x00\x12\x1e\n" +
 	"\x1aRECURRENCE_SCOPE_FOLLOWING\x10\x01\x12\x18\n" +
-	"\x14RECURRENCE_SCOPE_ALL\x10\x022\xa4)\n" +
+	"\x14RECURRENCE_SCOPE_ALL\x10\x022\xea)\n" +
 	"\x06Parley\x12@\n" +
 	"\bGetState\x12\x19.selfhold.parley.v1.Empty\x1a\x19.selfhold.parley.v1.State\x12M\n" +
 	"\vCreateVault\x12#.selfhold.parley.v1.PasswordRequest\x1a\x19.selfhold.parley.v1.State\x12H\n" +
@@ -9149,7 +9431,8 @@ const file_parley_proto_rawDesc = "" +
 	"\bMarkRead\x12#.selfhold.parley.v1.MarkReadRequest\x1a\x19.selfhold.parley.v1.Empty\x12M\n" +
 	"\x06Thread\x12!.selfhold.parley.v1.ThreadRequest\x1a .selfhold.parley.v1.HistoryReply\x12L\n" +
 	"\x06Topics\x12!.selfhold.parley.v1.TopicsRequest\x1a\x1f.selfhold.parley.v1.TopicsReply\x12F\n" +
-	"\x05React\x12 .selfhold.parley.v1.ReactRequest\x1a\x1b.selfhold.parley.v1.Message\x12O\n" +
+	"\x05React\x12 .selfhold.parley.v1.ReactRequest\x1a\x1b.selfhold.parley.v1.Message\x12D\n" +
+	"\x04Vote\x12\x1f.selfhold.parley.v1.VoteRequest\x1a\x1b.selfhold.parley.v1.Message\x12O\n" +
 	"\aViewers\x12\".selfhold.parley.v1.ViewersRequest\x1a .selfhold.parley.v1.ViewersReply\x12D\n" +
 	"\x04Edit\x12\x1f.selfhold.parley.v1.EditRequest\x1a\x1b.selfhold.parley.v1.Message\x12F\n" +
 	"\x06Delete\x12!.selfhold.parley.v1.DeleteRequest\x1a\x19.selfhold.parley.v1.Empty\x12[\n" +
@@ -9200,7 +9483,7 @@ func file_parley_proto_rawDescGZIP() []byte {
 }
 
 var file_parley_proto_enumTypes = make([]protoimpl.EnumInfo, 17)
-var file_parley_proto_msgTypes = make([]protoimpl.MessageInfo, 99)
+var file_parley_proto_msgTypes = make([]protoimpl.MessageInfo, 102)
 var file_parley_proto_goTypes = []any{
 	(Capability)(0),                 // 0: selfhold.parley.v1.Capability
 	(ChatAction)(0),                 // 1: selfhold.parley.v1.ChatAction
@@ -9249,75 +9532,78 @@ var file_parley_proto_goTypes = []any{
 	(*ChatsReply)(nil),              // 44: selfhold.parley.v1.ChatsReply
 	(*Attachment)(nil),              // 45: selfhold.parley.v1.Attachment
 	(*Reaction)(nil),                // 46: selfhold.parley.v1.Reaction
-	(*Thread)(nil),                  // 47: selfhold.parley.v1.Thread
-	(*Message)(nil),                 // 48: selfhold.parley.v1.Message
-	(*TextSpan)(nil),                // 49: selfhold.parley.v1.TextSpan
-	(*ThreadRequest)(nil),           // 50: selfhold.parley.v1.ThreadRequest
-	(*TopicsRequest)(nil),           // 51: selfhold.parley.v1.TopicsRequest
-	(*Topic)(nil),                   // 52: selfhold.parley.v1.Topic
-	(*TopicsReply)(nil),             // 53: selfhold.parley.v1.TopicsReply
-	(*ReactRequest)(nil),            // 54: selfhold.parley.v1.ReactRequest
-	(*ViewersRequest)(nil),          // 55: selfhold.parley.v1.ViewersRequest
-	(*Viewer)(nil),                  // 56: selfhold.parley.v1.Viewer
-	(*ViewersReply)(nil),            // 57: selfhold.parley.v1.ViewersReply
-	(*EditRequest)(nil),             // 58: selfhold.parley.v1.EditRequest
-	(*DeleteRequest)(nil),           // 59: selfhold.parley.v1.DeleteRequest
-	(*Mention)(nil),                 // 60: selfhold.parley.v1.Mention
-	(*MembersRequest)(nil),          // 61: selfhold.parley.v1.MembersRequest
-	(*MembersReply)(nil),            // 62: selfhold.parley.v1.MembersReply
-	(*LinkPreviewRequest)(nil),      // 63: selfhold.parley.v1.LinkPreviewRequest
-	(*LinkPreviewReply)(nil),        // 64: selfhold.parley.v1.LinkPreviewReply
-	(*LinkRequest)(nil),             // 65: selfhold.parley.v1.LinkRequest
-	(*LinkAccountsReply)(nil),       // 66: selfhold.parley.v1.LinkAccountsReply
-	(*LinkTarget)(nil),              // 67: selfhold.parley.v1.LinkTarget
-	(*ProfileRequest)(nil),          // 68: selfhold.parley.v1.ProfileRequest
-	(*ChatProfile)(nil),             // 69: selfhold.parley.v1.ChatProfile
-	(*MediaRequest)(nil),            // 70: selfhold.parley.v1.MediaRequest
-	(*MediaReply)(nil),              // 71: selfhold.parley.v1.MediaReply
-	(*HistoryRequest)(nil),          // 72: selfhold.parley.v1.HistoryRequest
-	(*HistoryReply)(nil),            // 73: selfhold.parley.v1.HistoryReply
-	(*SendRequest)(nil),             // 74: selfhold.parley.v1.SendRequest
-	(*OutFile)(nil),                 // 75: selfhold.parley.v1.OutFile
-	(*ForwardRequest)(nil),          // 76: selfhold.parley.v1.ForwardRequest
-	(*ForwardReply)(nil),            // 77: selfhold.parley.v1.ForwardReply
-	(*MarkReadRequest)(nil),         // 78: selfhold.parley.v1.MarkReadRequest
-	(*Event)(nil),                   // 79: selfhold.parley.v1.Event
-	(*LogsRequest)(nil),             // 80: selfhold.parley.v1.LogsRequest
-	(*LogEntry)(nil),                // 81: selfhold.parley.v1.LogEntry
-	(*LogsReply)(nil),               // 82: selfhold.parley.v1.LogsReply
-	(*IceServer)(nil),               // 83: selfhold.parley.v1.IceServer
-	(*CallMedia)(nil),               // 84: selfhold.parley.v1.CallMedia
-	(*Call)(nil),                    // 85: selfhold.parley.v1.Call
-	(*CallSignal)(nil),              // 86: selfhold.parley.v1.CallSignal
-	(*StartCallRequest)(nil),        // 87: selfhold.parley.v1.StartCallRequest
-	(*CallRequest)(nil),             // 88: selfhold.parley.v1.CallRequest
-	(*EndCallRequest)(nil),          // 89: selfhold.parley.v1.EndCallRequest
-	(*CallSignalRequest)(nil),       // 90: selfhold.parley.v1.CallSignalRequest
-	(*CallMediaRequest)(nil),        // 91: selfhold.parley.v1.CallMediaRequest
-	(*CallsReply)(nil),              // 92: selfhold.parley.v1.CallsReply
-	(*CallSignalsRequest)(nil),      // 93: selfhold.parley.v1.CallSignalsRequest
-	(*CallSignalsReply)(nil),        // 94: selfhold.parley.v1.CallSignalsReply
-	(*AccountsRequest)(nil),         // 95: selfhold.parley.v1.AccountsRequest
-	(*AccountError)(nil),            // 96: selfhold.parley.v1.AccountError
-	(*Folder)(nil),                  // 97: selfhold.parley.v1.Folder
-	(*FoldersReply)(nil),            // 98: selfhold.parley.v1.FoldersReply
-	(*Address)(nil),                 // 99: selfhold.parley.v1.Address
-	(*Mail)(nil),                    // 100: selfhold.parley.v1.Mail
-	(*MailListRequest)(nil),         // 101: selfhold.parley.v1.MailListRequest
-	(*MailListReply)(nil),           // 102: selfhold.parley.v1.MailListReply
-	(*GetMailRequest)(nil),          // 103: selfhold.parley.v1.GetMailRequest
-	(*SendMailRequest)(nil),         // 104: selfhold.parley.v1.SendMailRequest
-	(*UpdateMailRequest)(nil),       // 105: selfhold.parley.v1.UpdateMailRequest
-	(*MoveMailRequest)(nil),         // 106: selfhold.parley.v1.MoveMailRequest
-	(*Calendar)(nil),                // 107: selfhold.parley.v1.Calendar
-	(*CalendarsReply)(nil),          // 108: selfhold.parley.v1.CalendarsReply
-	(*Attendee)(nil),                // 109: selfhold.parley.v1.Attendee
-	(*CalendarEvent)(nil),           // 110: selfhold.parley.v1.CalendarEvent
-	(*CalendarRef)(nil),             // 111: selfhold.parley.v1.CalendarRef
-	(*EventsRequest)(nil),           // 112: selfhold.parley.v1.EventsRequest
-	(*EventsReply)(nil),             // 113: selfhold.parley.v1.EventsReply
-	(*DeleteEventRequest)(nil),      // 114: selfhold.parley.v1.DeleteEventRequest
-	nil,                             // 115: selfhold.parley.v1.LoginStepRequest.ValuesEntry
+	(*Poll)(nil),                    // 47: selfhold.parley.v1.Poll
+	(*PollOption)(nil),              // 48: selfhold.parley.v1.PollOption
+	(*Thread)(nil),                  // 49: selfhold.parley.v1.Thread
+	(*Message)(nil),                 // 50: selfhold.parley.v1.Message
+	(*TextSpan)(nil),                // 51: selfhold.parley.v1.TextSpan
+	(*ThreadRequest)(nil),           // 52: selfhold.parley.v1.ThreadRequest
+	(*TopicsRequest)(nil),           // 53: selfhold.parley.v1.TopicsRequest
+	(*Topic)(nil),                   // 54: selfhold.parley.v1.Topic
+	(*TopicsReply)(nil),             // 55: selfhold.parley.v1.TopicsReply
+	(*ReactRequest)(nil),            // 56: selfhold.parley.v1.ReactRequest
+	(*VoteRequest)(nil),             // 57: selfhold.parley.v1.VoteRequest
+	(*ViewersRequest)(nil),          // 58: selfhold.parley.v1.ViewersRequest
+	(*Viewer)(nil),                  // 59: selfhold.parley.v1.Viewer
+	(*ViewersReply)(nil),            // 60: selfhold.parley.v1.ViewersReply
+	(*EditRequest)(nil),             // 61: selfhold.parley.v1.EditRequest
+	(*DeleteRequest)(nil),           // 62: selfhold.parley.v1.DeleteRequest
+	(*Mention)(nil),                 // 63: selfhold.parley.v1.Mention
+	(*MembersRequest)(nil),          // 64: selfhold.parley.v1.MembersRequest
+	(*MembersReply)(nil),            // 65: selfhold.parley.v1.MembersReply
+	(*LinkPreviewRequest)(nil),      // 66: selfhold.parley.v1.LinkPreviewRequest
+	(*LinkPreviewReply)(nil),        // 67: selfhold.parley.v1.LinkPreviewReply
+	(*LinkRequest)(nil),             // 68: selfhold.parley.v1.LinkRequest
+	(*LinkAccountsReply)(nil),       // 69: selfhold.parley.v1.LinkAccountsReply
+	(*LinkTarget)(nil),              // 70: selfhold.parley.v1.LinkTarget
+	(*ProfileRequest)(nil),          // 71: selfhold.parley.v1.ProfileRequest
+	(*ChatProfile)(nil),             // 72: selfhold.parley.v1.ChatProfile
+	(*MediaRequest)(nil),            // 73: selfhold.parley.v1.MediaRequest
+	(*MediaReply)(nil),              // 74: selfhold.parley.v1.MediaReply
+	(*HistoryRequest)(nil),          // 75: selfhold.parley.v1.HistoryRequest
+	(*HistoryReply)(nil),            // 76: selfhold.parley.v1.HistoryReply
+	(*SendRequest)(nil),             // 77: selfhold.parley.v1.SendRequest
+	(*OutFile)(nil),                 // 78: selfhold.parley.v1.OutFile
+	(*ForwardRequest)(nil),          // 79: selfhold.parley.v1.ForwardRequest
+	(*ForwardReply)(nil),            // 80: selfhold.parley.v1.ForwardReply
+	(*MarkReadRequest)(nil),         // 81: selfhold.parley.v1.MarkReadRequest
+	(*Event)(nil),                   // 82: selfhold.parley.v1.Event
+	(*LogsRequest)(nil),             // 83: selfhold.parley.v1.LogsRequest
+	(*LogEntry)(nil),                // 84: selfhold.parley.v1.LogEntry
+	(*LogsReply)(nil),               // 85: selfhold.parley.v1.LogsReply
+	(*IceServer)(nil),               // 86: selfhold.parley.v1.IceServer
+	(*CallMedia)(nil),               // 87: selfhold.parley.v1.CallMedia
+	(*Call)(nil),                    // 88: selfhold.parley.v1.Call
+	(*CallSignal)(nil),              // 89: selfhold.parley.v1.CallSignal
+	(*StartCallRequest)(nil),        // 90: selfhold.parley.v1.StartCallRequest
+	(*CallRequest)(nil),             // 91: selfhold.parley.v1.CallRequest
+	(*EndCallRequest)(nil),          // 92: selfhold.parley.v1.EndCallRequest
+	(*CallSignalRequest)(nil),       // 93: selfhold.parley.v1.CallSignalRequest
+	(*CallMediaRequest)(nil),        // 94: selfhold.parley.v1.CallMediaRequest
+	(*CallsReply)(nil),              // 95: selfhold.parley.v1.CallsReply
+	(*CallSignalsRequest)(nil),      // 96: selfhold.parley.v1.CallSignalsRequest
+	(*CallSignalsReply)(nil),        // 97: selfhold.parley.v1.CallSignalsReply
+	(*AccountsRequest)(nil),         // 98: selfhold.parley.v1.AccountsRequest
+	(*AccountError)(nil),            // 99: selfhold.parley.v1.AccountError
+	(*Folder)(nil),                  // 100: selfhold.parley.v1.Folder
+	(*FoldersReply)(nil),            // 101: selfhold.parley.v1.FoldersReply
+	(*Address)(nil),                 // 102: selfhold.parley.v1.Address
+	(*Mail)(nil),                    // 103: selfhold.parley.v1.Mail
+	(*MailListRequest)(nil),         // 104: selfhold.parley.v1.MailListRequest
+	(*MailListReply)(nil),           // 105: selfhold.parley.v1.MailListReply
+	(*GetMailRequest)(nil),          // 106: selfhold.parley.v1.GetMailRequest
+	(*SendMailRequest)(nil),         // 107: selfhold.parley.v1.SendMailRequest
+	(*UpdateMailRequest)(nil),       // 108: selfhold.parley.v1.UpdateMailRequest
+	(*MoveMailRequest)(nil),         // 109: selfhold.parley.v1.MoveMailRequest
+	(*Calendar)(nil),                // 110: selfhold.parley.v1.Calendar
+	(*CalendarsReply)(nil),          // 111: selfhold.parley.v1.CalendarsReply
+	(*Attendee)(nil),                // 112: selfhold.parley.v1.Attendee
+	(*CalendarEvent)(nil),           // 113: selfhold.parley.v1.CalendarEvent
+	(*CalendarRef)(nil),             // 114: selfhold.parley.v1.CalendarRef
+	(*EventsRequest)(nil),           // 115: selfhold.parley.v1.EventsRequest
+	(*EventsReply)(nil),             // 116: selfhold.parley.v1.EventsReply
+	(*DeleteEventRequest)(nil),      // 117: selfhold.parley.v1.DeleteEventRequest
+	nil,                             // 118: selfhold.parley.v1.LoginStepRequest.ValuesEntry
 }
 var file_parley_proto_depIdxs = []int32{
 	23,  // 0: selfhold.parley.v1.State.shard:type_name -> selfhold.parley.v1.ShardState
@@ -9326,7 +9612,7 @@ var file_parley_proto_depIdxs = []int32{
 	27,  // 3: selfhold.parley.v1.ProviderInfo.auth_methods:type_name -> selfhold.parley.v1.AuthMethod
 	0,   // 4: selfhold.parley.v1.ProviderInfo.capabilities:type_name -> selfhold.parley.v1.Capability
 	28,  // 5: selfhold.parley.v1.ProvidersReply.providers:type_name -> selfhold.parley.v1.ProviderInfo
-	115, // 6: selfhold.parley.v1.LoginStepRequest.values:type_name -> selfhold.parley.v1.LoginStepRequest.ValuesEntry
+	118, // 6: selfhold.parley.v1.LoginStepRequest.values:type_name -> selfhold.parley.v1.LoginStepRequest.ValuesEntry
 	26,  // 7: selfhold.parley.v1.LoginStepReply.fields:type_name -> selfhold.parley.v1.Field
 	33,  // 8: selfhold.parley.v1.LoginStepReply.account:type_name -> selfhold.parley.v1.Account
 	2,   // 9: selfhold.parley.v1.Account.status:type_name -> selfhold.parley.v1.AccountStatus
@@ -9336,218 +9622,222 @@ var file_parley_proto_depIdxs = []int32{
 	33,  // 13: selfhold.parley.v1.AccountsReply.accounts:type_name -> selfhold.parley.v1.Account
 	4,   // 14: selfhold.parley.v1.User.last_seen_rough:type_name -> selfhold.parley.v1.SeenRough
 	3,   // 15: selfhold.parley.v1.Chat.kind:type_name -> selfhold.parley.v1.ChatKind
-	48,  // 16: selfhold.parley.v1.Chat.last_message:type_name -> selfhold.parley.v1.Message
+	50,  // 16: selfhold.parley.v1.Chat.last_message:type_name -> selfhold.parley.v1.Message
 	4,   // 17: selfhold.parley.v1.Chat.last_seen_rough:type_name -> selfhold.parley.v1.SeenRough
 	1,   // 18: selfhold.parley.v1.ManageChatRequest.action:type_name -> selfhold.parley.v1.ChatAction
 	41,  // 19: selfhold.parley.v1.ChatFoldersReply.folders:type_name -> selfhold.parley.v1.ChatFolder
-	96,  // 20: selfhold.parley.v1.ChatFoldersReply.failed:type_name -> selfhold.parley.v1.AccountError
+	99,  // 20: selfhold.parley.v1.ChatFoldersReply.failed:type_name -> selfhold.parley.v1.AccountError
 	39,  // 21: selfhold.parley.v1.ChatsReply.chats:type_name -> selfhold.parley.v1.Chat
 	5,   // 22: selfhold.parley.v1.Attachment.kind:type_name -> selfhold.parley.v1.AttachmentKind
-	38,  // 23: selfhold.parley.v1.Thread.users:type_name -> selfhold.parley.v1.User
-	38,  // 24: selfhold.parley.v1.Message.sender:type_name -> selfhold.parley.v1.User
-	45,  // 25: selfhold.parley.v1.Message.attachments:type_name -> selfhold.parley.v1.Attachment
-	46,  // 26: selfhold.parley.v1.Message.reactions:type_name -> selfhold.parley.v1.Reaction
-	47,  // 27: selfhold.parley.v1.Message.thread:type_name -> selfhold.parley.v1.Thread
-	49,  // 28: selfhold.parley.v1.Message.format:type_name -> selfhold.parley.v1.TextSpan
-	6,   // 29: selfhold.parley.v1.TextSpan.style:type_name -> selfhold.parley.v1.TextStyle
-	48,  // 30: selfhold.parley.v1.Topic.last_message:type_name -> selfhold.parley.v1.Message
-	52,  // 31: selfhold.parley.v1.TopicsReply.topics:type_name -> selfhold.parley.v1.Topic
-	38,  // 32: selfhold.parley.v1.Viewer.user:type_name -> selfhold.parley.v1.User
-	56,  // 33: selfhold.parley.v1.ViewersReply.viewers:type_name -> selfhold.parley.v1.Viewer
-	38,  // 34: selfhold.parley.v1.Mention.user:type_name -> selfhold.parley.v1.User
-	38,  // 35: selfhold.parley.v1.MembersReply.users:type_name -> selfhold.parley.v1.User
-	39,  // 36: selfhold.parley.v1.LinkTarget.chat:type_name -> selfhold.parley.v1.Chat
-	3,   // 37: selfhold.parley.v1.LinkTarget.kind:type_name -> selfhold.parley.v1.ChatKind
-	38,  // 38: selfhold.parley.v1.ChatProfile.member_list:type_name -> selfhold.parley.v1.User
-	48,  // 39: selfhold.parley.v1.HistoryReply.messages:type_name -> selfhold.parley.v1.Message
-	75,  // 40: selfhold.parley.v1.SendRequest.files:type_name -> selfhold.parley.v1.OutFile
-	60,  // 41: selfhold.parley.v1.SendRequest.mentions:type_name -> selfhold.parley.v1.Mention
-	48,  // 42: selfhold.parley.v1.ForwardReply.messages:type_name -> selfhold.parley.v1.Message
-	16,  // 43: selfhold.parley.v1.Event.kind:type_name -> selfhold.parley.v1.Event.Kind
-	33,  // 44: selfhold.parley.v1.Event.account:type_name -> selfhold.parley.v1.Account
-	39,  // 45: selfhold.parley.v1.Event.chat:type_name -> selfhold.parley.v1.Chat
-	48,  // 46: selfhold.parley.v1.Event.message:type_name -> selfhold.parley.v1.Message
-	85,  // 47: selfhold.parley.v1.Event.call:type_name -> selfhold.parley.v1.Call
-	86,  // 48: selfhold.parley.v1.Event.signal:type_name -> selfhold.parley.v1.CallSignal
-	100, // 49: selfhold.parley.v1.Event.mail:type_name -> selfhold.parley.v1.Mail
-	81,  // 50: selfhold.parley.v1.LogsReply.entries:type_name -> selfhold.parley.v1.LogEntry
-	38,  // 51: selfhold.parley.v1.Call.peer:type_name -> selfhold.parley.v1.User
-	7,   // 52: selfhold.parley.v1.Call.state:type_name -> selfhold.parley.v1.CallState
-	8,   // 53: selfhold.parley.v1.Call.end:type_name -> selfhold.parley.v1.CallEnd
-	83,  // 54: selfhold.parley.v1.Call.ice:type_name -> selfhold.parley.v1.IceServer
-	84,  // 55: selfhold.parley.v1.Call.remote:type_name -> selfhold.parley.v1.CallMedia
-	9,   // 56: selfhold.parley.v1.CallSignal.kind:type_name -> selfhold.parley.v1.SignalKind
-	8,   // 57: selfhold.parley.v1.EndCallRequest.reason:type_name -> selfhold.parley.v1.CallEnd
-	86,  // 58: selfhold.parley.v1.CallSignalRequest.signal:type_name -> selfhold.parley.v1.CallSignal
-	84,  // 59: selfhold.parley.v1.CallMediaRequest.media:type_name -> selfhold.parley.v1.CallMedia
-	85,  // 60: selfhold.parley.v1.CallsReply.calls:type_name -> selfhold.parley.v1.Call
-	86,  // 61: selfhold.parley.v1.CallSignalsReply.signals:type_name -> selfhold.parley.v1.CallSignal
-	10,  // 62: selfhold.parley.v1.Folder.role:type_name -> selfhold.parley.v1.FolderRole
-	97,  // 63: selfhold.parley.v1.FoldersReply.folders:type_name -> selfhold.parley.v1.Folder
-	96,  // 64: selfhold.parley.v1.FoldersReply.failed:type_name -> selfhold.parley.v1.AccountError
-	99,  // 65: selfhold.parley.v1.Mail.from:type_name -> selfhold.parley.v1.Address
-	99,  // 66: selfhold.parley.v1.Mail.to:type_name -> selfhold.parley.v1.Address
-	99,  // 67: selfhold.parley.v1.Mail.cc:type_name -> selfhold.parley.v1.Address
-	99,  // 68: selfhold.parley.v1.Mail.reply_to:type_name -> selfhold.parley.v1.Address
-	45,  // 69: selfhold.parley.v1.Mail.attachments:type_name -> selfhold.parley.v1.Attachment
-	49,  // 70: selfhold.parley.v1.Mail.format:type_name -> selfhold.parley.v1.TextSpan
-	10,  // 71: selfhold.parley.v1.MailListRequest.role:type_name -> selfhold.parley.v1.FolderRole
-	100, // 72: selfhold.parley.v1.MailListReply.mails:type_name -> selfhold.parley.v1.Mail
-	96,  // 73: selfhold.parley.v1.MailListReply.failed:type_name -> selfhold.parley.v1.AccountError
-	99,  // 74: selfhold.parley.v1.SendMailRequest.to:type_name -> selfhold.parley.v1.Address
-	99,  // 75: selfhold.parley.v1.SendMailRequest.cc:type_name -> selfhold.parley.v1.Address
-	99,  // 76: selfhold.parley.v1.SendMailRequest.bcc:type_name -> selfhold.parley.v1.Address
-	11,  // 77: selfhold.parley.v1.UpdateMailRequest.action:type_name -> selfhold.parley.v1.MailAction
-	107, // 78: selfhold.parley.v1.CalendarsReply.calendars:type_name -> selfhold.parley.v1.Calendar
-	96,  // 79: selfhold.parley.v1.CalendarsReply.failed:type_name -> selfhold.parley.v1.AccountError
-	99,  // 80: selfhold.parley.v1.Attendee.address:type_name -> selfhold.parley.v1.Address
-	12,  // 81: selfhold.parley.v1.Attendee.status:type_name -> selfhold.parley.v1.Rsvp
-	99,  // 82: selfhold.parley.v1.CalendarEvent.organizer:type_name -> selfhold.parley.v1.Address
-	109, // 83: selfhold.parley.v1.CalendarEvent.attendees:type_name -> selfhold.parley.v1.Attendee
-	13,  // 84: selfhold.parley.v1.CalendarEvent.scope:type_name -> selfhold.parley.v1.RecurrenceScope
-	111, // 85: selfhold.parley.v1.EventsRequest.calendars:type_name -> selfhold.parley.v1.CalendarRef
-	110, // 86: selfhold.parley.v1.EventsReply.events:type_name -> selfhold.parley.v1.CalendarEvent
-	96,  // 87: selfhold.parley.v1.EventsReply.failed:type_name -> selfhold.parley.v1.AccountError
-	13,  // 88: selfhold.parley.v1.DeleteEventRequest.scope:type_name -> selfhold.parley.v1.RecurrenceScope
-	17,  // 89: selfhold.parley.v1.Parley.GetState:input_type -> selfhold.parley.v1.Empty
-	19,  // 90: selfhold.parley.v1.Parley.CreateVault:input_type -> selfhold.parley.v1.PasswordRequest
-	19,  // 91: selfhold.parley.v1.Parley.Unlock:input_type -> selfhold.parley.v1.PasswordRequest
-	17,  // 92: selfhold.parley.v1.Parley.LockVault:input_type -> selfhold.parley.v1.Empty
-	21,  // 93: selfhold.parley.v1.Parley.ChangePassword:input_type -> selfhold.parley.v1.ChangePasswordRequest
-	19,  // 94: selfhold.parley.v1.Parley.CheckPassword:input_type -> selfhold.parley.v1.PasswordRequest
-	19,  // 95: selfhold.parley.v1.Parley.RememberPassword:input_type -> selfhold.parley.v1.PasswordRequest
-	17,  // 96: selfhold.parley.v1.Parley.ForgetPassword:input_type -> selfhold.parley.v1.Empty
-	17,  // 97: selfhold.parley.v1.Parley.UnlockRemembered:input_type -> selfhold.parley.v1.Empty
-	20,  // 98: selfhold.parley.v1.Parley.SetVaultPath:input_type -> selfhold.parley.v1.VaultPathRequest
-	17,  // 99: selfhold.parley.v1.Parley.Shard:input_type -> selfhold.parley.v1.Empty
-	17,  // 100: selfhold.parley.v1.Parley.EnableShard:input_type -> selfhold.parley.v1.Empty
-	17,  // 101: selfhold.parley.v1.Parley.CancelShardPairing:input_type -> selfhold.parley.v1.Empty
-	24,  // 102: selfhold.parley.v1.Parley.ResolveShard:input_type -> selfhold.parley.v1.ResolveShardRequest
-	19,  // 103: selfhold.parley.v1.Parley.ShardPassword:input_type -> selfhold.parley.v1.PasswordRequest
-	25,  // 104: selfhold.parley.v1.Parley.DisableShard:input_type -> selfhold.parley.v1.DisableShardRequest
-	17,  // 105: selfhold.parley.v1.Parley.Providers:input_type -> selfhold.parley.v1.Empty
-	30,  // 106: selfhold.parley.v1.Parley.StartLogin:input_type -> selfhold.parley.v1.StartLoginRequest
-	31,  // 107: selfhold.parley.v1.Parley.LoginStep:input_type -> selfhold.parley.v1.LoginStepRequest
-	18,  // 108: selfhold.parley.v1.Parley.CancelLogin:input_type -> selfhold.parley.v1.IdRequest
-	18,  // 109: selfhold.parley.v1.Parley.Relogin:input_type -> selfhold.parley.v1.IdRequest
-	17,  // 110: selfhold.parley.v1.Parley.Accounts:input_type -> selfhold.parley.v1.Empty
-	36,  // 111: selfhold.parley.v1.Parley.RenameAccount:input_type -> selfhold.parley.v1.RenameRequest
-	37,  // 112: selfhold.parley.v1.Parley.SetAccountEnabled:input_type -> selfhold.parley.v1.SetEnabledRequest
-	18,  // 113: selfhold.parley.v1.Parley.RemoveAccount:input_type -> selfhold.parley.v1.IdRequest
-	35,  // 114: selfhold.parley.v1.Parley.ReorderAccounts:input_type -> selfhold.parley.v1.ReorderAccountsRequest
-	43,  // 115: selfhold.parley.v1.Parley.Chats:input_type -> selfhold.parley.v1.ChatsRequest
-	43,  // 116: selfhold.parley.v1.Parley.RefreshChats:input_type -> selfhold.parley.v1.ChatsRequest
-	72,  // 117: selfhold.parley.v1.Parley.History:input_type -> selfhold.parley.v1.HistoryRequest
-	74,  // 118: selfhold.parley.v1.Parley.Send:input_type -> selfhold.parley.v1.SendRequest
-	76,  // 119: selfhold.parley.v1.Parley.Forward:input_type -> selfhold.parley.v1.ForwardRequest
-	78,  // 120: selfhold.parley.v1.Parley.MarkRead:input_type -> selfhold.parley.v1.MarkReadRequest
-	50,  // 121: selfhold.parley.v1.Parley.Thread:input_type -> selfhold.parley.v1.ThreadRequest
-	51,  // 122: selfhold.parley.v1.Parley.Topics:input_type -> selfhold.parley.v1.TopicsRequest
-	54,  // 123: selfhold.parley.v1.Parley.React:input_type -> selfhold.parley.v1.ReactRequest
-	55,  // 124: selfhold.parley.v1.Parley.Viewers:input_type -> selfhold.parley.v1.ViewersRequest
-	58,  // 125: selfhold.parley.v1.Parley.Edit:input_type -> selfhold.parley.v1.EditRequest
-	59,  // 126: selfhold.parley.v1.Parley.Delete:input_type -> selfhold.parley.v1.DeleteRequest
-	63,  // 127: selfhold.parley.v1.Parley.LinkPreview:input_type -> selfhold.parley.v1.LinkPreviewRequest
-	61,  // 128: selfhold.parley.v1.Parley.Members:input_type -> selfhold.parley.v1.MembersRequest
-	70,  // 129: selfhold.parley.v1.Parley.Media:input_type -> selfhold.parley.v1.MediaRequest
-	68,  // 130: selfhold.parley.v1.Parley.Profile:input_type -> selfhold.parley.v1.ProfileRequest
-	40,  // 131: selfhold.parley.v1.Parley.ManageChat:input_type -> selfhold.parley.v1.ManageChatRequest
-	95,  // 132: selfhold.parley.v1.Parley.ChatFolders:input_type -> selfhold.parley.v1.AccountsRequest
-	65,  // 133: selfhold.parley.v1.Parley.LinkAccounts:input_type -> selfhold.parley.v1.LinkRequest
-	65,  // 134: selfhold.parley.v1.Parley.OpenLink:input_type -> selfhold.parley.v1.LinkRequest
-	65,  // 135: selfhold.parley.v1.Parley.JoinLink:input_type -> selfhold.parley.v1.LinkRequest
-	87,  // 136: selfhold.parley.v1.Parley.StartCall:input_type -> selfhold.parley.v1.StartCallRequest
-	88,  // 137: selfhold.parley.v1.Parley.AcceptCall:input_type -> selfhold.parley.v1.CallRequest
-	89,  // 138: selfhold.parley.v1.Parley.EndCall:input_type -> selfhold.parley.v1.EndCallRequest
-	90,  // 139: selfhold.parley.v1.Parley.CallSignal:input_type -> selfhold.parley.v1.CallSignalRequest
-	91,  // 140: selfhold.parley.v1.Parley.SetCallMedia:input_type -> selfhold.parley.v1.CallMediaRequest
-	17,  // 141: selfhold.parley.v1.Parley.Calls:input_type -> selfhold.parley.v1.Empty
-	93,  // 142: selfhold.parley.v1.Parley.CallSignals:input_type -> selfhold.parley.v1.CallSignalsRequest
-	95,  // 143: selfhold.parley.v1.Parley.Folders:input_type -> selfhold.parley.v1.AccountsRequest
-	101, // 144: selfhold.parley.v1.Parley.MailList:input_type -> selfhold.parley.v1.MailListRequest
-	103, // 145: selfhold.parley.v1.Parley.GetMail:input_type -> selfhold.parley.v1.GetMailRequest
-	104, // 146: selfhold.parley.v1.Parley.SendMail:input_type -> selfhold.parley.v1.SendMailRequest
-	105, // 147: selfhold.parley.v1.Parley.UpdateMail:input_type -> selfhold.parley.v1.UpdateMailRequest
-	106, // 148: selfhold.parley.v1.Parley.MoveMail:input_type -> selfhold.parley.v1.MoveMailRequest
-	95,  // 149: selfhold.parley.v1.Parley.Calendars:input_type -> selfhold.parley.v1.AccountsRequest
-	112, // 150: selfhold.parley.v1.Parley.Events:input_type -> selfhold.parley.v1.EventsRequest
-	110, // 151: selfhold.parley.v1.Parley.SaveEvent:input_type -> selfhold.parley.v1.CalendarEvent
-	114, // 152: selfhold.parley.v1.Parley.DeleteEvent:input_type -> selfhold.parley.v1.DeleteEventRequest
-	17,  // 153: selfhold.parley.v1.Parley.Watch:input_type -> selfhold.parley.v1.Empty
-	80,  // 154: selfhold.parley.v1.Parley.Logs:input_type -> selfhold.parley.v1.LogsRequest
-	17,  // 155: selfhold.parley.v1.Parley.ClearLogs:input_type -> selfhold.parley.v1.Empty
-	22,  // 156: selfhold.parley.v1.Parley.GetState:output_type -> selfhold.parley.v1.State
-	22,  // 157: selfhold.parley.v1.Parley.CreateVault:output_type -> selfhold.parley.v1.State
-	22,  // 158: selfhold.parley.v1.Parley.Unlock:output_type -> selfhold.parley.v1.State
-	22,  // 159: selfhold.parley.v1.Parley.LockVault:output_type -> selfhold.parley.v1.State
-	17,  // 160: selfhold.parley.v1.Parley.ChangePassword:output_type -> selfhold.parley.v1.Empty
-	17,  // 161: selfhold.parley.v1.Parley.CheckPassword:output_type -> selfhold.parley.v1.Empty
-	22,  // 162: selfhold.parley.v1.Parley.RememberPassword:output_type -> selfhold.parley.v1.State
-	22,  // 163: selfhold.parley.v1.Parley.ForgetPassword:output_type -> selfhold.parley.v1.State
-	22,  // 164: selfhold.parley.v1.Parley.UnlockRemembered:output_type -> selfhold.parley.v1.State
-	22,  // 165: selfhold.parley.v1.Parley.SetVaultPath:output_type -> selfhold.parley.v1.State
-	23,  // 166: selfhold.parley.v1.Parley.Shard:output_type -> selfhold.parley.v1.ShardState
-	23,  // 167: selfhold.parley.v1.Parley.EnableShard:output_type -> selfhold.parley.v1.ShardState
-	23,  // 168: selfhold.parley.v1.Parley.CancelShardPairing:output_type -> selfhold.parley.v1.ShardState
-	23,  // 169: selfhold.parley.v1.Parley.ResolveShard:output_type -> selfhold.parley.v1.ShardState
-	23,  // 170: selfhold.parley.v1.Parley.ShardPassword:output_type -> selfhold.parley.v1.ShardState
-	23,  // 171: selfhold.parley.v1.Parley.DisableShard:output_type -> selfhold.parley.v1.ShardState
-	29,  // 172: selfhold.parley.v1.Parley.Providers:output_type -> selfhold.parley.v1.ProvidersReply
-	32,  // 173: selfhold.parley.v1.Parley.StartLogin:output_type -> selfhold.parley.v1.LoginStepReply
-	32,  // 174: selfhold.parley.v1.Parley.LoginStep:output_type -> selfhold.parley.v1.LoginStepReply
-	17,  // 175: selfhold.parley.v1.Parley.CancelLogin:output_type -> selfhold.parley.v1.Empty
-	32,  // 176: selfhold.parley.v1.Parley.Relogin:output_type -> selfhold.parley.v1.LoginStepReply
-	34,  // 177: selfhold.parley.v1.Parley.Accounts:output_type -> selfhold.parley.v1.AccountsReply
-	33,  // 178: selfhold.parley.v1.Parley.RenameAccount:output_type -> selfhold.parley.v1.Account
-	33,  // 179: selfhold.parley.v1.Parley.SetAccountEnabled:output_type -> selfhold.parley.v1.Account
-	17,  // 180: selfhold.parley.v1.Parley.RemoveAccount:output_type -> selfhold.parley.v1.Empty
-	34,  // 181: selfhold.parley.v1.Parley.ReorderAccounts:output_type -> selfhold.parley.v1.AccountsReply
-	44,  // 182: selfhold.parley.v1.Parley.Chats:output_type -> selfhold.parley.v1.ChatsReply
-	17,  // 183: selfhold.parley.v1.Parley.RefreshChats:output_type -> selfhold.parley.v1.Empty
-	73,  // 184: selfhold.parley.v1.Parley.History:output_type -> selfhold.parley.v1.HistoryReply
-	48,  // 185: selfhold.parley.v1.Parley.Send:output_type -> selfhold.parley.v1.Message
-	77,  // 186: selfhold.parley.v1.Parley.Forward:output_type -> selfhold.parley.v1.ForwardReply
-	17,  // 187: selfhold.parley.v1.Parley.MarkRead:output_type -> selfhold.parley.v1.Empty
-	73,  // 188: selfhold.parley.v1.Parley.Thread:output_type -> selfhold.parley.v1.HistoryReply
-	53,  // 189: selfhold.parley.v1.Parley.Topics:output_type -> selfhold.parley.v1.TopicsReply
-	48,  // 190: selfhold.parley.v1.Parley.React:output_type -> selfhold.parley.v1.Message
-	57,  // 191: selfhold.parley.v1.Parley.Viewers:output_type -> selfhold.parley.v1.ViewersReply
-	48,  // 192: selfhold.parley.v1.Parley.Edit:output_type -> selfhold.parley.v1.Message
-	17,  // 193: selfhold.parley.v1.Parley.Delete:output_type -> selfhold.parley.v1.Empty
-	64,  // 194: selfhold.parley.v1.Parley.LinkPreview:output_type -> selfhold.parley.v1.LinkPreviewReply
-	62,  // 195: selfhold.parley.v1.Parley.Members:output_type -> selfhold.parley.v1.MembersReply
-	71,  // 196: selfhold.parley.v1.Parley.Media:output_type -> selfhold.parley.v1.MediaReply
-	69,  // 197: selfhold.parley.v1.Parley.Profile:output_type -> selfhold.parley.v1.ChatProfile
-	39,  // 198: selfhold.parley.v1.Parley.ManageChat:output_type -> selfhold.parley.v1.Chat
-	42,  // 199: selfhold.parley.v1.Parley.ChatFolders:output_type -> selfhold.parley.v1.ChatFoldersReply
-	66,  // 200: selfhold.parley.v1.Parley.LinkAccounts:output_type -> selfhold.parley.v1.LinkAccountsReply
-	67,  // 201: selfhold.parley.v1.Parley.OpenLink:output_type -> selfhold.parley.v1.LinkTarget
-	67,  // 202: selfhold.parley.v1.Parley.JoinLink:output_type -> selfhold.parley.v1.LinkTarget
-	85,  // 203: selfhold.parley.v1.Parley.StartCall:output_type -> selfhold.parley.v1.Call
-	17,  // 204: selfhold.parley.v1.Parley.AcceptCall:output_type -> selfhold.parley.v1.Empty
-	17,  // 205: selfhold.parley.v1.Parley.EndCall:output_type -> selfhold.parley.v1.Empty
-	17,  // 206: selfhold.parley.v1.Parley.CallSignal:output_type -> selfhold.parley.v1.Empty
-	17,  // 207: selfhold.parley.v1.Parley.SetCallMedia:output_type -> selfhold.parley.v1.Empty
-	92,  // 208: selfhold.parley.v1.Parley.Calls:output_type -> selfhold.parley.v1.CallsReply
-	94,  // 209: selfhold.parley.v1.Parley.CallSignals:output_type -> selfhold.parley.v1.CallSignalsReply
-	98,  // 210: selfhold.parley.v1.Parley.Folders:output_type -> selfhold.parley.v1.FoldersReply
-	102, // 211: selfhold.parley.v1.Parley.MailList:output_type -> selfhold.parley.v1.MailListReply
-	100, // 212: selfhold.parley.v1.Parley.GetMail:output_type -> selfhold.parley.v1.Mail
-	17,  // 213: selfhold.parley.v1.Parley.SendMail:output_type -> selfhold.parley.v1.Empty
-	17,  // 214: selfhold.parley.v1.Parley.UpdateMail:output_type -> selfhold.parley.v1.Empty
-	17,  // 215: selfhold.parley.v1.Parley.MoveMail:output_type -> selfhold.parley.v1.Empty
-	108, // 216: selfhold.parley.v1.Parley.Calendars:output_type -> selfhold.parley.v1.CalendarsReply
-	113, // 217: selfhold.parley.v1.Parley.Events:output_type -> selfhold.parley.v1.EventsReply
-	110, // 218: selfhold.parley.v1.Parley.SaveEvent:output_type -> selfhold.parley.v1.CalendarEvent
-	17,  // 219: selfhold.parley.v1.Parley.DeleteEvent:output_type -> selfhold.parley.v1.Empty
-	79,  // 220: selfhold.parley.v1.Parley.Watch:output_type -> selfhold.parley.v1.Event
-	82,  // 221: selfhold.parley.v1.Parley.Logs:output_type -> selfhold.parley.v1.LogsReply
-	17,  // 222: selfhold.parley.v1.Parley.ClearLogs:output_type -> selfhold.parley.v1.Empty
-	156, // [156:223] is the sub-list for method output_type
-	89,  // [89:156] is the sub-list for method input_type
-	89,  // [89:89] is the sub-list for extension type_name
-	89,  // [89:89] is the sub-list for extension extendee
-	0,   // [0:89] is the sub-list for field type_name
+	48,  // 23: selfhold.parley.v1.Poll.options:type_name -> selfhold.parley.v1.PollOption
+	38,  // 24: selfhold.parley.v1.Thread.users:type_name -> selfhold.parley.v1.User
+	38,  // 25: selfhold.parley.v1.Message.sender:type_name -> selfhold.parley.v1.User
+	45,  // 26: selfhold.parley.v1.Message.attachments:type_name -> selfhold.parley.v1.Attachment
+	46,  // 27: selfhold.parley.v1.Message.reactions:type_name -> selfhold.parley.v1.Reaction
+	49,  // 28: selfhold.parley.v1.Message.thread:type_name -> selfhold.parley.v1.Thread
+	51,  // 29: selfhold.parley.v1.Message.format:type_name -> selfhold.parley.v1.TextSpan
+	47,  // 30: selfhold.parley.v1.Message.poll:type_name -> selfhold.parley.v1.Poll
+	6,   // 31: selfhold.parley.v1.TextSpan.style:type_name -> selfhold.parley.v1.TextStyle
+	50,  // 32: selfhold.parley.v1.Topic.last_message:type_name -> selfhold.parley.v1.Message
+	54,  // 33: selfhold.parley.v1.TopicsReply.topics:type_name -> selfhold.parley.v1.Topic
+	38,  // 34: selfhold.parley.v1.Viewer.user:type_name -> selfhold.parley.v1.User
+	59,  // 35: selfhold.parley.v1.ViewersReply.viewers:type_name -> selfhold.parley.v1.Viewer
+	38,  // 36: selfhold.parley.v1.Mention.user:type_name -> selfhold.parley.v1.User
+	38,  // 37: selfhold.parley.v1.MembersReply.users:type_name -> selfhold.parley.v1.User
+	39,  // 38: selfhold.parley.v1.LinkTarget.chat:type_name -> selfhold.parley.v1.Chat
+	3,   // 39: selfhold.parley.v1.LinkTarget.kind:type_name -> selfhold.parley.v1.ChatKind
+	38,  // 40: selfhold.parley.v1.ChatProfile.member_list:type_name -> selfhold.parley.v1.User
+	50,  // 41: selfhold.parley.v1.HistoryReply.messages:type_name -> selfhold.parley.v1.Message
+	78,  // 42: selfhold.parley.v1.SendRequest.files:type_name -> selfhold.parley.v1.OutFile
+	63,  // 43: selfhold.parley.v1.SendRequest.mentions:type_name -> selfhold.parley.v1.Mention
+	50,  // 44: selfhold.parley.v1.ForwardReply.messages:type_name -> selfhold.parley.v1.Message
+	16,  // 45: selfhold.parley.v1.Event.kind:type_name -> selfhold.parley.v1.Event.Kind
+	33,  // 46: selfhold.parley.v1.Event.account:type_name -> selfhold.parley.v1.Account
+	39,  // 47: selfhold.parley.v1.Event.chat:type_name -> selfhold.parley.v1.Chat
+	50,  // 48: selfhold.parley.v1.Event.message:type_name -> selfhold.parley.v1.Message
+	88,  // 49: selfhold.parley.v1.Event.call:type_name -> selfhold.parley.v1.Call
+	89,  // 50: selfhold.parley.v1.Event.signal:type_name -> selfhold.parley.v1.CallSignal
+	103, // 51: selfhold.parley.v1.Event.mail:type_name -> selfhold.parley.v1.Mail
+	84,  // 52: selfhold.parley.v1.LogsReply.entries:type_name -> selfhold.parley.v1.LogEntry
+	38,  // 53: selfhold.parley.v1.Call.peer:type_name -> selfhold.parley.v1.User
+	7,   // 54: selfhold.parley.v1.Call.state:type_name -> selfhold.parley.v1.CallState
+	8,   // 55: selfhold.parley.v1.Call.end:type_name -> selfhold.parley.v1.CallEnd
+	86,  // 56: selfhold.parley.v1.Call.ice:type_name -> selfhold.parley.v1.IceServer
+	87,  // 57: selfhold.parley.v1.Call.remote:type_name -> selfhold.parley.v1.CallMedia
+	9,   // 58: selfhold.parley.v1.CallSignal.kind:type_name -> selfhold.parley.v1.SignalKind
+	8,   // 59: selfhold.parley.v1.EndCallRequest.reason:type_name -> selfhold.parley.v1.CallEnd
+	89,  // 60: selfhold.parley.v1.CallSignalRequest.signal:type_name -> selfhold.parley.v1.CallSignal
+	87,  // 61: selfhold.parley.v1.CallMediaRequest.media:type_name -> selfhold.parley.v1.CallMedia
+	88,  // 62: selfhold.parley.v1.CallsReply.calls:type_name -> selfhold.parley.v1.Call
+	89,  // 63: selfhold.parley.v1.CallSignalsReply.signals:type_name -> selfhold.parley.v1.CallSignal
+	10,  // 64: selfhold.parley.v1.Folder.role:type_name -> selfhold.parley.v1.FolderRole
+	100, // 65: selfhold.parley.v1.FoldersReply.folders:type_name -> selfhold.parley.v1.Folder
+	99,  // 66: selfhold.parley.v1.FoldersReply.failed:type_name -> selfhold.parley.v1.AccountError
+	102, // 67: selfhold.parley.v1.Mail.from:type_name -> selfhold.parley.v1.Address
+	102, // 68: selfhold.parley.v1.Mail.to:type_name -> selfhold.parley.v1.Address
+	102, // 69: selfhold.parley.v1.Mail.cc:type_name -> selfhold.parley.v1.Address
+	102, // 70: selfhold.parley.v1.Mail.reply_to:type_name -> selfhold.parley.v1.Address
+	45,  // 71: selfhold.parley.v1.Mail.attachments:type_name -> selfhold.parley.v1.Attachment
+	51,  // 72: selfhold.parley.v1.Mail.format:type_name -> selfhold.parley.v1.TextSpan
+	10,  // 73: selfhold.parley.v1.MailListRequest.role:type_name -> selfhold.parley.v1.FolderRole
+	103, // 74: selfhold.parley.v1.MailListReply.mails:type_name -> selfhold.parley.v1.Mail
+	99,  // 75: selfhold.parley.v1.MailListReply.failed:type_name -> selfhold.parley.v1.AccountError
+	102, // 76: selfhold.parley.v1.SendMailRequest.to:type_name -> selfhold.parley.v1.Address
+	102, // 77: selfhold.parley.v1.SendMailRequest.cc:type_name -> selfhold.parley.v1.Address
+	102, // 78: selfhold.parley.v1.SendMailRequest.bcc:type_name -> selfhold.parley.v1.Address
+	11,  // 79: selfhold.parley.v1.UpdateMailRequest.action:type_name -> selfhold.parley.v1.MailAction
+	110, // 80: selfhold.parley.v1.CalendarsReply.calendars:type_name -> selfhold.parley.v1.Calendar
+	99,  // 81: selfhold.parley.v1.CalendarsReply.failed:type_name -> selfhold.parley.v1.AccountError
+	102, // 82: selfhold.parley.v1.Attendee.address:type_name -> selfhold.parley.v1.Address
+	12,  // 83: selfhold.parley.v1.Attendee.status:type_name -> selfhold.parley.v1.Rsvp
+	102, // 84: selfhold.parley.v1.CalendarEvent.organizer:type_name -> selfhold.parley.v1.Address
+	112, // 85: selfhold.parley.v1.CalendarEvent.attendees:type_name -> selfhold.parley.v1.Attendee
+	13,  // 86: selfhold.parley.v1.CalendarEvent.scope:type_name -> selfhold.parley.v1.RecurrenceScope
+	114, // 87: selfhold.parley.v1.EventsRequest.calendars:type_name -> selfhold.parley.v1.CalendarRef
+	113, // 88: selfhold.parley.v1.EventsReply.events:type_name -> selfhold.parley.v1.CalendarEvent
+	99,  // 89: selfhold.parley.v1.EventsReply.failed:type_name -> selfhold.parley.v1.AccountError
+	13,  // 90: selfhold.parley.v1.DeleteEventRequest.scope:type_name -> selfhold.parley.v1.RecurrenceScope
+	17,  // 91: selfhold.parley.v1.Parley.GetState:input_type -> selfhold.parley.v1.Empty
+	19,  // 92: selfhold.parley.v1.Parley.CreateVault:input_type -> selfhold.parley.v1.PasswordRequest
+	19,  // 93: selfhold.parley.v1.Parley.Unlock:input_type -> selfhold.parley.v1.PasswordRequest
+	17,  // 94: selfhold.parley.v1.Parley.LockVault:input_type -> selfhold.parley.v1.Empty
+	21,  // 95: selfhold.parley.v1.Parley.ChangePassword:input_type -> selfhold.parley.v1.ChangePasswordRequest
+	19,  // 96: selfhold.parley.v1.Parley.CheckPassword:input_type -> selfhold.parley.v1.PasswordRequest
+	19,  // 97: selfhold.parley.v1.Parley.RememberPassword:input_type -> selfhold.parley.v1.PasswordRequest
+	17,  // 98: selfhold.parley.v1.Parley.ForgetPassword:input_type -> selfhold.parley.v1.Empty
+	17,  // 99: selfhold.parley.v1.Parley.UnlockRemembered:input_type -> selfhold.parley.v1.Empty
+	20,  // 100: selfhold.parley.v1.Parley.SetVaultPath:input_type -> selfhold.parley.v1.VaultPathRequest
+	17,  // 101: selfhold.parley.v1.Parley.Shard:input_type -> selfhold.parley.v1.Empty
+	17,  // 102: selfhold.parley.v1.Parley.EnableShard:input_type -> selfhold.parley.v1.Empty
+	17,  // 103: selfhold.parley.v1.Parley.CancelShardPairing:input_type -> selfhold.parley.v1.Empty
+	24,  // 104: selfhold.parley.v1.Parley.ResolveShard:input_type -> selfhold.parley.v1.ResolveShardRequest
+	19,  // 105: selfhold.parley.v1.Parley.ShardPassword:input_type -> selfhold.parley.v1.PasswordRequest
+	25,  // 106: selfhold.parley.v1.Parley.DisableShard:input_type -> selfhold.parley.v1.DisableShardRequest
+	17,  // 107: selfhold.parley.v1.Parley.Providers:input_type -> selfhold.parley.v1.Empty
+	30,  // 108: selfhold.parley.v1.Parley.StartLogin:input_type -> selfhold.parley.v1.StartLoginRequest
+	31,  // 109: selfhold.parley.v1.Parley.LoginStep:input_type -> selfhold.parley.v1.LoginStepRequest
+	18,  // 110: selfhold.parley.v1.Parley.CancelLogin:input_type -> selfhold.parley.v1.IdRequest
+	18,  // 111: selfhold.parley.v1.Parley.Relogin:input_type -> selfhold.parley.v1.IdRequest
+	17,  // 112: selfhold.parley.v1.Parley.Accounts:input_type -> selfhold.parley.v1.Empty
+	36,  // 113: selfhold.parley.v1.Parley.RenameAccount:input_type -> selfhold.parley.v1.RenameRequest
+	37,  // 114: selfhold.parley.v1.Parley.SetAccountEnabled:input_type -> selfhold.parley.v1.SetEnabledRequest
+	18,  // 115: selfhold.parley.v1.Parley.RemoveAccount:input_type -> selfhold.parley.v1.IdRequest
+	35,  // 116: selfhold.parley.v1.Parley.ReorderAccounts:input_type -> selfhold.parley.v1.ReorderAccountsRequest
+	43,  // 117: selfhold.parley.v1.Parley.Chats:input_type -> selfhold.parley.v1.ChatsRequest
+	43,  // 118: selfhold.parley.v1.Parley.RefreshChats:input_type -> selfhold.parley.v1.ChatsRequest
+	75,  // 119: selfhold.parley.v1.Parley.History:input_type -> selfhold.parley.v1.HistoryRequest
+	77,  // 120: selfhold.parley.v1.Parley.Send:input_type -> selfhold.parley.v1.SendRequest
+	79,  // 121: selfhold.parley.v1.Parley.Forward:input_type -> selfhold.parley.v1.ForwardRequest
+	81,  // 122: selfhold.parley.v1.Parley.MarkRead:input_type -> selfhold.parley.v1.MarkReadRequest
+	52,  // 123: selfhold.parley.v1.Parley.Thread:input_type -> selfhold.parley.v1.ThreadRequest
+	53,  // 124: selfhold.parley.v1.Parley.Topics:input_type -> selfhold.parley.v1.TopicsRequest
+	56,  // 125: selfhold.parley.v1.Parley.React:input_type -> selfhold.parley.v1.ReactRequest
+	57,  // 126: selfhold.parley.v1.Parley.Vote:input_type -> selfhold.parley.v1.VoteRequest
+	58,  // 127: selfhold.parley.v1.Parley.Viewers:input_type -> selfhold.parley.v1.ViewersRequest
+	61,  // 128: selfhold.parley.v1.Parley.Edit:input_type -> selfhold.parley.v1.EditRequest
+	62,  // 129: selfhold.parley.v1.Parley.Delete:input_type -> selfhold.parley.v1.DeleteRequest
+	66,  // 130: selfhold.parley.v1.Parley.LinkPreview:input_type -> selfhold.parley.v1.LinkPreviewRequest
+	64,  // 131: selfhold.parley.v1.Parley.Members:input_type -> selfhold.parley.v1.MembersRequest
+	73,  // 132: selfhold.parley.v1.Parley.Media:input_type -> selfhold.parley.v1.MediaRequest
+	71,  // 133: selfhold.parley.v1.Parley.Profile:input_type -> selfhold.parley.v1.ProfileRequest
+	40,  // 134: selfhold.parley.v1.Parley.ManageChat:input_type -> selfhold.parley.v1.ManageChatRequest
+	98,  // 135: selfhold.parley.v1.Parley.ChatFolders:input_type -> selfhold.parley.v1.AccountsRequest
+	68,  // 136: selfhold.parley.v1.Parley.LinkAccounts:input_type -> selfhold.parley.v1.LinkRequest
+	68,  // 137: selfhold.parley.v1.Parley.OpenLink:input_type -> selfhold.parley.v1.LinkRequest
+	68,  // 138: selfhold.parley.v1.Parley.JoinLink:input_type -> selfhold.parley.v1.LinkRequest
+	90,  // 139: selfhold.parley.v1.Parley.StartCall:input_type -> selfhold.parley.v1.StartCallRequest
+	91,  // 140: selfhold.parley.v1.Parley.AcceptCall:input_type -> selfhold.parley.v1.CallRequest
+	92,  // 141: selfhold.parley.v1.Parley.EndCall:input_type -> selfhold.parley.v1.EndCallRequest
+	93,  // 142: selfhold.parley.v1.Parley.CallSignal:input_type -> selfhold.parley.v1.CallSignalRequest
+	94,  // 143: selfhold.parley.v1.Parley.SetCallMedia:input_type -> selfhold.parley.v1.CallMediaRequest
+	17,  // 144: selfhold.parley.v1.Parley.Calls:input_type -> selfhold.parley.v1.Empty
+	96,  // 145: selfhold.parley.v1.Parley.CallSignals:input_type -> selfhold.parley.v1.CallSignalsRequest
+	98,  // 146: selfhold.parley.v1.Parley.Folders:input_type -> selfhold.parley.v1.AccountsRequest
+	104, // 147: selfhold.parley.v1.Parley.MailList:input_type -> selfhold.parley.v1.MailListRequest
+	106, // 148: selfhold.parley.v1.Parley.GetMail:input_type -> selfhold.parley.v1.GetMailRequest
+	107, // 149: selfhold.parley.v1.Parley.SendMail:input_type -> selfhold.parley.v1.SendMailRequest
+	108, // 150: selfhold.parley.v1.Parley.UpdateMail:input_type -> selfhold.parley.v1.UpdateMailRequest
+	109, // 151: selfhold.parley.v1.Parley.MoveMail:input_type -> selfhold.parley.v1.MoveMailRequest
+	98,  // 152: selfhold.parley.v1.Parley.Calendars:input_type -> selfhold.parley.v1.AccountsRequest
+	115, // 153: selfhold.parley.v1.Parley.Events:input_type -> selfhold.parley.v1.EventsRequest
+	113, // 154: selfhold.parley.v1.Parley.SaveEvent:input_type -> selfhold.parley.v1.CalendarEvent
+	117, // 155: selfhold.parley.v1.Parley.DeleteEvent:input_type -> selfhold.parley.v1.DeleteEventRequest
+	17,  // 156: selfhold.parley.v1.Parley.Watch:input_type -> selfhold.parley.v1.Empty
+	83,  // 157: selfhold.parley.v1.Parley.Logs:input_type -> selfhold.parley.v1.LogsRequest
+	17,  // 158: selfhold.parley.v1.Parley.ClearLogs:input_type -> selfhold.parley.v1.Empty
+	22,  // 159: selfhold.parley.v1.Parley.GetState:output_type -> selfhold.parley.v1.State
+	22,  // 160: selfhold.parley.v1.Parley.CreateVault:output_type -> selfhold.parley.v1.State
+	22,  // 161: selfhold.parley.v1.Parley.Unlock:output_type -> selfhold.parley.v1.State
+	22,  // 162: selfhold.parley.v1.Parley.LockVault:output_type -> selfhold.parley.v1.State
+	17,  // 163: selfhold.parley.v1.Parley.ChangePassword:output_type -> selfhold.parley.v1.Empty
+	17,  // 164: selfhold.parley.v1.Parley.CheckPassword:output_type -> selfhold.parley.v1.Empty
+	22,  // 165: selfhold.parley.v1.Parley.RememberPassword:output_type -> selfhold.parley.v1.State
+	22,  // 166: selfhold.parley.v1.Parley.ForgetPassword:output_type -> selfhold.parley.v1.State
+	22,  // 167: selfhold.parley.v1.Parley.UnlockRemembered:output_type -> selfhold.parley.v1.State
+	22,  // 168: selfhold.parley.v1.Parley.SetVaultPath:output_type -> selfhold.parley.v1.State
+	23,  // 169: selfhold.parley.v1.Parley.Shard:output_type -> selfhold.parley.v1.ShardState
+	23,  // 170: selfhold.parley.v1.Parley.EnableShard:output_type -> selfhold.parley.v1.ShardState
+	23,  // 171: selfhold.parley.v1.Parley.CancelShardPairing:output_type -> selfhold.parley.v1.ShardState
+	23,  // 172: selfhold.parley.v1.Parley.ResolveShard:output_type -> selfhold.parley.v1.ShardState
+	23,  // 173: selfhold.parley.v1.Parley.ShardPassword:output_type -> selfhold.parley.v1.ShardState
+	23,  // 174: selfhold.parley.v1.Parley.DisableShard:output_type -> selfhold.parley.v1.ShardState
+	29,  // 175: selfhold.parley.v1.Parley.Providers:output_type -> selfhold.parley.v1.ProvidersReply
+	32,  // 176: selfhold.parley.v1.Parley.StartLogin:output_type -> selfhold.parley.v1.LoginStepReply
+	32,  // 177: selfhold.parley.v1.Parley.LoginStep:output_type -> selfhold.parley.v1.LoginStepReply
+	17,  // 178: selfhold.parley.v1.Parley.CancelLogin:output_type -> selfhold.parley.v1.Empty
+	32,  // 179: selfhold.parley.v1.Parley.Relogin:output_type -> selfhold.parley.v1.LoginStepReply
+	34,  // 180: selfhold.parley.v1.Parley.Accounts:output_type -> selfhold.parley.v1.AccountsReply
+	33,  // 181: selfhold.parley.v1.Parley.RenameAccount:output_type -> selfhold.parley.v1.Account
+	33,  // 182: selfhold.parley.v1.Parley.SetAccountEnabled:output_type -> selfhold.parley.v1.Account
+	17,  // 183: selfhold.parley.v1.Parley.RemoveAccount:output_type -> selfhold.parley.v1.Empty
+	34,  // 184: selfhold.parley.v1.Parley.ReorderAccounts:output_type -> selfhold.parley.v1.AccountsReply
+	44,  // 185: selfhold.parley.v1.Parley.Chats:output_type -> selfhold.parley.v1.ChatsReply
+	17,  // 186: selfhold.parley.v1.Parley.RefreshChats:output_type -> selfhold.parley.v1.Empty
+	76,  // 187: selfhold.parley.v1.Parley.History:output_type -> selfhold.parley.v1.HistoryReply
+	50,  // 188: selfhold.parley.v1.Parley.Send:output_type -> selfhold.parley.v1.Message
+	80,  // 189: selfhold.parley.v1.Parley.Forward:output_type -> selfhold.parley.v1.ForwardReply
+	17,  // 190: selfhold.parley.v1.Parley.MarkRead:output_type -> selfhold.parley.v1.Empty
+	76,  // 191: selfhold.parley.v1.Parley.Thread:output_type -> selfhold.parley.v1.HistoryReply
+	55,  // 192: selfhold.parley.v1.Parley.Topics:output_type -> selfhold.parley.v1.TopicsReply
+	50,  // 193: selfhold.parley.v1.Parley.React:output_type -> selfhold.parley.v1.Message
+	50,  // 194: selfhold.parley.v1.Parley.Vote:output_type -> selfhold.parley.v1.Message
+	60,  // 195: selfhold.parley.v1.Parley.Viewers:output_type -> selfhold.parley.v1.ViewersReply
+	50,  // 196: selfhold.parley.v1.Parley.Edit:output_type -> selfhold.parley.v1.Message
+	17,  // 197: selfhold.parley.v1.Parley.Delete:output_type -> selfhold.parley.v1.Empty
+	67,  // 198: selfhold.parley.v1.Parley.LinkPreview:output_type -> selfhold.parley.v1.LinkPreviewReply
+	65,  // 199: selfhold.parley.v1.Parley.Members:output_type -> selfhold.parley.v1.MembersReply
+	74,  // 200: selfhold.parley.v1.Parley.Media:output_type -> selfhold.parley.v1.MediaReply
+	72,  // 201: selfhold.parley.v1.Parley.Profile:output_type -> selfhold.parley.v1.ChatProfile
+	39,  // 202: selfhold.parley.v1.Parley.ManageChat:output_type -> selfhold.parley.v1.Chat
+	42,  // 203: selfhold.parley.v1.Parley.ChatFolders:output_type -> selfhold.parley.v1.ChatFoldersReply
+	69,  // 204: selfhold.parley.v1.Parley.LinkAccounts:output_type -> selfhold.parley.v1.LinkAccountsReply
+	70,  // 205: selfhold.parley.v1.Parley.OpenLink:output_type -> selfhold.parley.v1.LinkTarget
+	70,  // 206: selfhold.parley.v1.Parley.JoinLink:output_type -> selfhold.parley.v1.LinkTarget
+	88,  // 207: selfhold.parley.v1.Parley.StartCall:output_type -> selfhold.parley.v1.Call
+	17,  // 208: selfhold.parley.v1.Parley.AcceptCall:output_type -> selfhold.parley.v1.Empty
+	17,  // 209: selfhold.parley.v1.Parley.EndCall:output_type -> selfhold.parley.v1.Empty
+	17,  // 210: selfhold.parley.v1.Parley.CallSignal:output_type -> selfhold.parley.v1.Empty
+	17,  // 211: selfhold.parley.v1.Parley.SetCallMedia:output_type -> selfhold.parley.v1.Empty
+	95,  // 212: selfhold.parley.v1.Parley.Calls:output_type -> selfhold.parley.v1.CallsReply
+	97,  // 213: selfhold.parley.v1.Parley.CallSignals:output_type -> selfhold.parley.v1.CallSignalsReply
+	101, // 214: selfhold.parley.v1.Parley.Folders:output_type -> selfhold.parley.v1.FoldersReply
+	105, // 215: selfhold.parley.v1.Parley.MailList:output_type -> selfhold.parley.v1.MailListReply
+	103, // 216: selfhold.parley.v1.Parley.GetMail:output_type -> selfhold.parley.v1.Mail
+	17,  // 217: selfhold.parley.v1.Parley.SendMail:output_type -> selfhold.parley.v1.Empty
+	17,  // 218: selfhold.parley.v1.Parley.UpdateMail:output_type -> selfhold.parley.v1.Empty
+	17,  // 219: selfhold.parley.v1.Parley.MoveMail:output_type -> selfhold.parley.v1.Empty
+	111, // 220: selfhold.parley.v1.Parley.Calendars:output_type -> selfhold.parley.v1.CalendarsReply
+	116, // 221: selfhold.parley.v1.Parley.Events:output_type -> selfhold.parley.v1.EventsReply
+	113, // 222: selfhold.parley.v1.Parley.SaveEvent:output_type -> selfhold.parley.v1.CalendarEvent
+	17,  // 223: selfhold.parley.v1.Parley.DeleteEvent:output_type -> selfhold.parley.v1.Empty
+	82,  // 224: selfhold.parley.v1.Parley.Watch:output_type -> selfhold.parley.v1.Event
+	85,  // 225: selfhold.parley.v1.Parley.Logs:output_type -> selfhold.parley.v1.LogsReply
+	17,  // 226: selfhold.parley.v1.Parley.ClearLogs:output_type -> selfhold.parley.v1.Empty
+	159, // [159:227] is the sub-list for method output_type
+	91,  // [91:159] is the sub-list for method input_type
+	91,  // [91:91] is the sub-list for extension type_name
+	91,  // [91:91] is the sub-list for extension extendee
+	0,   // [0:91] is the sub-list for field type_name
 }
 
 func init() { file_parley_proto_init() }
@@ -9561,7 +9851,7 @@ func file_parley_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_parley_proto_rawDesc), len(file_parley_proto_rawDesc)),
 			NumEnums:      17,
-			NumMessages:   99,
+			NumMessages:   102,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

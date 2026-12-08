@@ -2,6 +2,9 @@ package telegram
 
 import (
 	"sort"
+	"strconv"
+	"strings"
+	"unicode/utf16"
 
 	"github.com/gotd/td/tg"
 
@@ -9,9 +12,11 @@ import (
 	"github.com/SelfHold/parley/core/richtext"
 )
 
-// spansOf maps Telegram's own styles. Auto-detected entities (bare links,
-// @names, hashtags) carry no style: the app finds links itself.
-func spansOf(ents []tg.MessageEntityClass) []model.TextSpan {
+// spansOf maps Telegram's own styles. Mentions link to whom they name: an
+// @name to its t.me page, a person without one to tg://user?id= (both open
+// in the app, see links.go). Other auto-detected entities (bare links,
+// hashtags) carry no style: the app finds links itself.
+func spansOf(text string, ents []tg.MessageEntityClass) []model.TextSpan {
 	var out []model.TextSpan
 	add := func(k model.SpanKind, e tg.MessageEntityClass, url, lang string) {
 		out = append(out, model.TextSpan{Kind: k, Offset: e.GetOffset(), Length: e.GetLength(), URL: url, Lang: lang})
@@ -34,6 +39,12 @@ func spansOf(ents []tg.MessageEntityClass) []model.TextSpan {
 			add(model.SpanPre, e, "", x.Language)
 		case *tg.MessageEntityBlockquote:
 			add(model.SpanQuote, e, "", "")
+		case *tg.MessageEntityMention:
+			if name := strings.TrimPrefix(utf16Slice(text, x.Offset, x.Length), "@"); usernameRe.MatchString(name) {
+				add(model.SpanLink, e, "https://t.me/"+name, "")
+			}
+		case *tg.MessageEntityMentionName:
+			add(model.SpanLink, e, "tg://user?id="+strconv.FormatInt(x.UserID, 10), "")
 		case *tg.MessageEntityTextURL:
 			if richtext.SafeURL(x.URL) {
 				add(model.SpanLink, e, x.URL, "")
@@ -46,7 +57,7 @@ func spansOf(ents []tg.MessageEntityClass) []model.TextSpan {
 // incomingText is a message's text and styles. Telegram's own styles win;
 // a text without any may still be written in Markdown.
 func incomingText(text string, ents []tg.MessageEntityClass) (string, []model.TextSpan) {
-	if spans := spansOf(ents); len(spans) > 0 {
+	if spans := spansOf(text, ents); len(spans) > 0 {
 		return text, spans
 	}
 	d := richtext.Parse(text, richtext.Markdown)
@@ -104,4 +115,13 @@ func (s *session) outgoingText(o model.Outgoing, src string) (richtext.Doc, []tg
 	ents := append(entitiesOf(d.Spans), s.mentionEntities(d.Text, moved)...)
 	sort.SliceStable(ents, func(i, j int) bool { return ents[i].GetOffset() < ents[j].GetOffset() })
 	return d, ents
+}
+
+// utf16Slice is text[off:off+n] counted in UTF-16 units; "" when out of range.
+func utf16Slice(text string, off, n int) string {
+	u := utf16.Encode([]rune(text))
+	if off < 0 || n < 0 || off+n > len(u) {
+		return ""
+	}
+	return string(utf16.Decode(u[off : off+n]))
 }

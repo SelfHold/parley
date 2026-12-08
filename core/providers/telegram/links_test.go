@@ -1,6 +1,12 @@
 package telegram
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/gotd/td/tg"
+
+	"github.com/SelfHold/parley/core/model"
+)
 
 func TestParseLink(t *testing.T) {
 	for _, c := range []struct {
@@ -12,6 +18,8 @@ func TestParseLink(t *testing.T) {
 		{"tg:join?invite=c2upKlDxBKRhNDZi", tgLink{invite: "c2upKlDxBKRhNDZi"}, true},
 		{"tg://resolve?domain=durov&post=12", tgLink{name: "durov"}, true},
 		{"tg://privatepost?channel=1234&post=5", tgLink{channel: 1234}, true},
+		{"tg://user?id=777", tgLink{user: 777}, true},
+		{"tg://user?id=x", tgLink{}, false},
 		{"https://t.me/+c2upKlDxBKRhNDZi", tgLink{invite: "c2upKlDxBKRhNDZi"}, true},
 		{"https://t.me/joinchat/c2upKlDxBKRhNDZi", tgLink{invite: "c2upKlDxBKRhNDZi"}, true},
 		{"https://telegram.me/durov", tgLink{name: "durov"}, true},
@@ -32,5 +40,22 @@ func TestParseLink(t *testing.T) {
 		if ok != c.ok || got != c.want {
 			t.Errorf("%s: %+v %v, want %+v %v", c.in, got, ok, c.want, c.ok)
 		}
+	}
+}
+
+func TestMentionSpans(t *testing.T) {
+	// "Привет @durov и Ann": offsets in UTF-16.
+	text := "Привет @durov и Ann"
+	got := spansOf(text, []tg.MessageEntityClass{
+		&tg.MessageEntityMention{Offset: 7, Length: 6},
+		&tg.MessageEntityMentionName{Offset: 16, Length: 3, UserID: 42},
+		&tg.MessageEntityMention{Offset: 0, Length: 2}, // not a name
+	})
+	want := []model.TextSpan{
+		{Kind: model.SpanLink, Offset: 7, Length: 6, URL: "https://t.me/durov"},
+		{Kind: model.SpanLink, Offset: 16, Length: 3, URL: "tg://user?id=42"},
+	}
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("spans %+v, want %+v", got, want)
 	}
 }

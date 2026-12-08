@@ -108,6 +108,9 @@ type notice struct {
 
 // noticeText is the text of a message, or what it carries without text.
 func noticeText(m *pb.Message) string {
+	if m.Text == "" && m.Poll != nil {
+		return "📊 " + m.Poll.Question
+	}
 	if m.Text != "" || len(m.Attachments) == 0 {
 		return m.Text
 	}

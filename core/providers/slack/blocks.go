@@ -198,11 +198,11 @@ func richInline(es []wElem, name func(string) string) string {
 				b.WriteString(shown)
 			}
 		case "user":
-			b.WriteString("@" + name(e.UserID))
+			b.WriteString("@" + idName(name, e.UserID))
 		case "channel":
-			b.WriteString("#" + e.ChannelID)
+			b.WriteString("#" + idName(name, e.ChannelID))
 		case "usergroup":
-			b.WriteString("@" + e.UsergroupID)
+			b.WriteString("@" + idName(name, e.UsergroupID))
 		case "broadcast":
 			b.WriteString("@" + e.Range)
 		case "emoji":

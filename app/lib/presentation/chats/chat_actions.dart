@@ -15,19 +15,19 @@ List<HmMenuItem<pb.ChatAction>> chatActionItems(pb.Chat c, pb.Account? account) 
   final channel = c.kind == pb.ChatKind.CHAT_KIND_CHANNEL;
   return [
     if (c.pinned && can.contains(pb.ChatAction.CHAT_ACTION_UNPIN))
-      (value: pb.ChatAction.CHAT_ACTION_UNPIN, label: tr('Unpin', 'Открепить'))
+      HmMenuItem(value: pb.ChatAction.CHAT_ACTION_UNPIN, label: tr('Unpin', 'Открепить'))
     else if (!c.pinned && can.contains(pb.ChatAction.CHAT_ACTION_PIN))
-      (value: pb.ChatAction.CHAT_ACTION_PIN, label: tr('Pin', 'Закрепить')),
+      HmMenuItem(value: pb.ChatAction.CHAT_ACTION_PIN, label: tr('Pin', 'Закрепить')),
     if (c.muted && can.contains(pb.ChatAction.CHAT_ACTION_UNMUTE))
-      (value: pb.ChatAction.CHAT_ACTION_UNMUTE, label: tr('Turn notifications on', 'Включить уведомления'))
+      HmMenuItem(value: pb.ChatAction.CHAT_ACTION_UNMUTE, label: tr('Turn notifications on', 'Включить уведомления'))
     else if (!c.muted && can.contains(pb.ChatAction.CHAT_ACTION_MUTE))
-      (value: pb.ChatAction.CHAT_ACTION_MUTE, label: tr('Mute', 'Отключить уведомления')),
+      HmMenuItem(value: pb.ChatAction.CHAT_ACTION_MUTE, label: tr('Mute', 'Отключить уведомления')),
     if (c.archived && can.contains(pb.ChatAction.CHAT_ACTION_UNARCHIVE))
-      (value: pb.ChatAction.CHAT_ACTION_UNARCHIVE, label: tr('Move out of the archive', 'Вернуть из архива'))
+      HmMenuItem(value: pb.ChatAction.CHAT_ACTION_UNARCHIVE, label: tr('Move out of the archive', 'Вернуть из архива'))
     else if (!c.archived && can.contains(pb.ChatAction.CHAT_ACTION_ARCHIVE))
-      (value: pb.ChatAction.CHAT_ACTION_ARCHIVE, label: tr('Archive', 'В архив')),
+      HmMenuItem(value: pb.ChatAction.CHAT_ACTION_ARCHIVE, label: tr('Archive', 'В архив')),
     if (!isDirect(c) && !c.saved && can.contains(pb.ChatAction.CHAT_ACTION_LEAVE))
-      (value: pb.ChatAction.CHAT_ACTION_LEAVE, label: channel ? tr('Leave channel', 'Покинуть канал') : tr('Leave group', 'Выйти из группы')),
+      HmMenuItem(value: pb.ChatAction.CHAT_ACTION_LEAVE, label: channel ? tr('Leave channel', 'Покинуть канал') : tr('Leave group', 'Выйти из группы')),
   ];
 }
 

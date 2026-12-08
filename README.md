@@ -13,7 +13,7 @@ sync between devices through [Shard](https://github.com/SelfHold/shard) (optiona
 
 ## Status
 
-A personal project at an early stage (version 0.3.1). It is used daily by its author, but expect
+A personal project at an early stage (version 0.4.0). It is used daily by its author, but expect
 rough edges, missing features and protocol details that are not verified against every server
 (see the caveats below). There are no releases yet: build from source.
 
@@ -38,6 +38,7 @@ offers depends on the messenger; the app shows a feature only when the account s
 | Edit own / delete messages (others' only "for me", unless the messenger lets more) | yes / yes (also "for me" outside channels; others' for everyone in direct chats and as admin) | yes / yes (for everyone only) | yes / yes (also "for me") | yes / yes (also "for me") |
 | Send files and pictures | yes (albums) | yes | yes | yes |
 | Reactions | yes | yes | yes | yes |
+| Polls and quizzes: results, voting | yes | – | – | – |
 | Forward (inside one account) | yes | yes (as a permalink) | yes | yes |
 | Threads / channel comments | yes | yes | yes | – |
 | Forum topics | yes | – | – | – |

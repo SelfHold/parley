@@ -54,6 +54,7 @@ const (
 	Parley_Thread_FullMethodName             = "/selfhold.parley.v1.Parley/Thread"
 	Parley_Topics_FullMethodName             = "/selfhold.parley.v1.Parley/Topics"
 	Parley_React_FullMethodName              = "/selfhold.parley.v1.Parley/React"
+	Parley_Vote_FullMethodName               = "/selfhold.parley.v1.Parley/Vote"
 	Parley_Viewers_FullMethodName            = "/selfhold.parley.v1.Parley/Viewers"
 	Parley_Edit_FullMethodName               = "/selfhold.parley.v1.Parley/Edit"
 	Parley_Delete_FullMethodName             = "/selfhold.parley.v1.Parley/Delete"
@@ -184,6 +185,10 @@ type ParleyClient interface {
 	// Adds or takes back the account's reaction; returns the message with
 	// its new reactions (a KIND_MESSAGE_EDIT follows).
 	React(ctx context.Context, in *ReactRequest, opts ...grpc.CallOption) (*Message, error)
+	// Votes in the poll of a message (CAPABILITY_POLLS): chooses options,
+	// replacing an earlier vote, or takes the vote back (no options);
+	// returns the message with the poll after it (a KIND_MESSAGE_EDIT follows).
+	Vote(ctx context.Context, in *VoteRequest, opts ...grpc.CallOption) (*Message, error)
 	// Who read a message and who reacted to it, latest first, as far as the
 	// messenger tells. Not cached. CAPABILITY_VIEWERS.
 	Viewers(ctx context.Context, in *ViewersRequest, opts ...grpc.CallOption) (*ViewersReply, error)
@@ -623,6 +628,16 @@ func (c *parleyClient) React(ctx context.Context, in *ReactRequest, opts ...grpc
 	return out, nil
 }
 
+func (c *parleyClient) Vote(ctx context.Context, in *VoteRequest, opts ...grpc.CallOption) (*Message, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Message)
+	err := c.cc.Invoke(ctx, Parley_Vote_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *parleyClient) Viewers(ctx context.Context, in *ViewersRequest, opts ...grpc.CallOption) (*ViewersReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ViewersReply)
@@ -1048,6 +1063,10 @@ type ParleyServer interface {
 	// Adds or takes back the account's reaction; returns the message with
 	// its new reactions (a KIND_MESSAGE_EDIT follows).
 	React(context.Context, *ReactRequest) (*Message, error)
+	// Votes in the poll of a message (CAPABILITY_POLLS): chooses options,
+	// replacing an earlier vote, or takes the vote back (no options);
+	// returns the message with the poll after it (a KIND_MESSAGE_EDIT follows).
+	Vote(context.Context, *VoteRequest) (*Message, error)
 	// Who read a message and who reacted to it, latest first, as far as the
 	// messenger tells. Not cached. CAPABILITY_VIEWERS.
 	Viewers(context.Context, *ViewersRequest) (*ViewersReply, error)
@@ -1241,6 +1260,9 @@ func (UnimplementedParleyServer) Topics(context.Context, *TopicsRequest) (*Topic
 }
 func (UnimplementedParleyServer) React(context.Context, *ReactRequest) (*Message, error) {
 	return nil, status.Error(codes.Unimplemented, "method React not implemented")
+}
+func (UnimplementedParleyServer) Vote(context.Context, *VoteRequest) (*Message, error) {
+	return nil, status.Error(codes.Unimplemented, "method Vote not implemented")
 }
 func (UnimplementedParleyServer) Viewers(context.Context, *ViewersRequest) (*ViewersReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method Viewers not implemented")
@@ -1989,6 +2011,24 @@ func _Parley_React_Handler(srv interface{}, ctx context.Context, dec func(interf
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Parley_Vote_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(VoteRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ParleyServer).Vote(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Parley_Vote_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ParleyServer).Vote(ctx, req.(*VoteRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Parley_Viewers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ViewersRequest)
 	if err := dec(in); err != nil {
@@ -2704,6 +2744,10 @@ var Parley_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "React",
 			Handler:    _Parley_React_Handler,
+		},
+		{
+			MethodName: "Vote",
+			Handler:    _Parley_Vote_Handler,
 		},
 		{
 			MethodName: "Viewers",

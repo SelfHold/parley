@@ -601,6 +601,10 @@ func (h *Hub) apply(acct string, ev model.Event) {
 		if ev.Message != nil {
 			err = h.applyReactions(acct, *ev.Message)
 		}
+	case model.EvPoll:
+		if ev.Message != nil && ev.Message.Poll != nil {
+			_, err = h.applyPoll(acct, ev.Message.ChatID, ev.Message.ID, *ev.Message.Poll)
+		}
 	case model.EvCall:
 		if ev.Call != nil {
 			h.applyCall(acct, *ev.Call)
@@ -674,7 +678,16 @@ func (h *Hub) notifyThread(m model.Message, muted bool) bool {
 
 func sameMessage(a, b model.Message) bool {
 	return a.Text == b.Text && slices.Equal(a.Format, b.Format) && a.Edited.Equal(b.Edited) && a.Deleted == b.Deleted &&
-		len(a.Attachments) == len(b.Attachments) && sameReactions(a.Reactions, b.Reactions) && sameThread(a.Thread, b.Thread)
+		len(a.Attachments) == len(b.Attachments) && sameReactions(a.Reactions, b.Reactions) && sameThread(a.Thread, b.Thread) &&
+		samePoll(a.Poll, b.Poll)
+}
+
+func samePoll(a, b *model.Poll) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Question == b.Question && a.Voters == b.Voters && a.Closed == b.Closed && a.Solution == b.Solution &&
+		slices.Equal(a.Options, b.Options)
 }
 
 func sameReactions(a, b []model.Reaction) bool {
@@ -705,6 +718,24 @@ func (h *Hub) applyReactions(acct string, in model.Message) error {
 	}
 	h.emit(Event{Kind: EvMessageEdit, AccountID: acct, Message: &m})
 	return nil
+}
+
+// applyPoll merges new results into the poll of a stored message
+// (model.Poll.Merge). ok is false when the message is not cached.
+func (h *Hub) applyPoll(acct, chat, id string, in model.Poll) (model.Message, error) {
+	m, ok, err := h.st.UpdateMessage(acct, chat, id, func(m *model.Message) {
+		var cur model.Poll
+		if m.Poll != nil {
+			cur = *m.Poll
+		}
+		p := cur.Merge(in)
+		m.Poll = &p
+	})
+	if err != nil || !ok {
+		return model.Message{}, err
+	}
+	h.emit(Event{Kind: EvMessageEdit, AccountID: acct, Message: &m})
+	return m, nil
 }
 
 func (h *Hub) applyMessage(acct string, ev model.Event) error {
@@ -889,6 +920,9 @@ func (h *Hub) Account(id string) (AccountInfo, bool) {
 			}
 			if _, ok := r.sess.(provider.Reactor); ok {
 				info.Caps = append(info.Caps, provider.CapReactions)
+			}
+			if _, ok := r.sess.(provider.Voter); ok {
+				info.Caps = append(info.Caps, provider.CapPolls)
 			}
 			if _, ok := r.sess.(provider.Media); ok {
 				info.Caps = append(info.Caps, provider.CapMedia)
@@ -1429,6 +1463,31 @@ func (h *Hub) React(ctx context.Context, acct, chat, msgID, emoji string, on boo
 		msg = model.Message{AccountID: acct, ChatID: chat, ID: msgID}
 	}
 	msg.Reactions = rs
+	return msg, nil
+}
+
+// Vote chooses options of the poll in a message (none: takes the vote
+// back) and returns the message with the poll after the vote.
+func (h *Hub) Vote(ctx context.Context, acct, chat, msgID string, options []string) (model.Message, error) {
+	m, _, err := h.messenger(acct)
+	if err != nil {
+		return model.Message{}, err
+	}
+	v, ok := m.(provider.Voter)
+	if !ok {
+		return model.Message{}, provider.ErrUnsupported
+	}
+	p, err := v.Vote(ctx, chat, msgID, options)
+	if err != nil {
+		return model.Message{}, err
+	}
+	msg, err := h.applyPoll(acct, chat, msgID, p)
+	if err != nil {
+		return model.Message{}, err
+	}
+	if msg.ID == "" {
+		msg = model.Message{AccountID: acct, ChatID: chat, ID: msgID, Poll: &p}
+	}
 	return msg, nil
 }
 

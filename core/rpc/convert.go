@@ -118,6 +118,15 @@ func messageToPB(m *model.Message) *pb.Message {
 	for _, r := range m.Reactions {
 		out.Reactions = append(out.Reactions, &pb.Reaction{Emoji: r.Emoji, Count: int32(r.Count), Mine: r.Mine})
 	}
+	if p := m.Poll; p != nil {
+		out.Poll = &pb.Poll{
+			Question: p.Question, Voters: int32(p.Voters), Multiple: p.Multiple, Quiz: p.Quiz,
+			Public: p.Public, Closed: p.Closed, Solution: p.Solution,
+		}
+		for _, o := range p.Options {
+			out.Poll.Options = append(out.Poll.Options, &pb.PollOption{Id: o.ID, Text: o.Text, Votes: int32(o.Votes), Chosen: o.Chosen, Correct: o.Correct})
+		}
+	}
 	if t := m.Thread; t != nil {
 		out.Thread = &pb.Thread{Id: t.ID, Replies: int32(t.Replies), LastMs: ms(t.Last)}
 		for _, u := range t.Users {

@@ -34,3 +34,24 @@ func TestMatchUser(t *testing.T) {
 		}
 	}
 }
+
+func TestPollMerge(t *testing.T) {
+	cur := Poll{Question: "Q", Quiz: true, Options: []PollOption{{ID: "a", Text: "A", Chosen: true}, {ID: "b", Text: "B"}}}
+	// Results only, without the account's choice: texts and Chosen stay.
+	got := cur.Merge(Poll{Min: true, Voters: 3, Options: []PollOption{{ID: "a", Votes: 1}, {ID: "b", Votes: 2, Correct: true}}})
+	if got.Question != "Q" || !got.Quiz || got.Voters != 3 || got.Min || len(got.Options) != 2 {
+		t.Fatalf("merged: %+v", got)
+	}
+	if a, b := got.Options[0], got.Options[1]; a != (PollOption{ID: "a", Text: "A", Votes: 1, Chosen: true}) || b != (PollOption{ID: "b", Text: "B", Votes: 2, Correct: true}) {
+		t.Fatalf("options: %+v", got.Options)
+	}
+	// Full results replace the choice.
+	got = got.Merge(Poll{Voters: 3, Options: []PollOption{{ID: "a", Votes: 1}, {ID: "b", Votes: 2, Chosen: true}}})
+	if got.Options[0].Chosen || !got.Options[1].Chosen || got.Options[1].Text != "B" {
+		t.Fatalf("choice: %+v", got.Options)
+	}
+	// A whole poll replaces everything.
+	if got = got.Merge(Poll{Question: "R", Closed: true}); got.Question != "R" || !got.Closed || len(got.Options) != 0 {
+		t.Fatalf("whole: %+v", got)
+	}
+}

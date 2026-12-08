@@ -8,10 +8,38 @@ Before 1.0.0 the vault and cache formats and the gRPC API may change between min
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-08
+
 ### Added
 
 - **macOS app.** `make build-mac` builds `Parley.app` (Apple silicon and Intel) with the core
   inside; `make package-mac` makes a disk image.
+- **Polls (Telegram).** A poll or quiz shows its question and options instead of "[poll] …".
+  One tap votes (with several answers allowed: mark them, then "Vote"); then each option shows
+  its share, a quiz its right answer and explanation. Results update live; "Retract vote" in the
+  message menu takes a vote back. Voting also works in channels.
+
+### Changed
+
+- **Window buttons and small controls match the other SelfHold apps.** The minimize, maximize and
+  close buttons light up as softly as the nav links; long badge text ends with "…"; segmented
+  controls keep their labels on one line on narrow phones.
+
+### Fixed
+
+- **Less CPU while idle.** The green status dot no longer pulses: it made the app redraw the
+  whole window on every frame for as long as it was on screen, which cost about half a CPU core
+  and made the app sluggish. Only the red error dot still pulses.
+- **Window content in a quarter of the window** after closing or opening the laptop lid while
+  the app was minimized. The window now gets its right size when it is restored.
+- **VK: sending failed** with "cannot unmarshal object into Go value of type int64". VK now
+  answers `messages.send` with an object (`message_id`, `cmid`) instead of a bare id; both forms
+  are understood, as is the array that comes back when sending to several peers.
+- **Mentions of people and chats in messages.** VK Teams showed them as `@[user@host]`; they now
+  read as "@Name" (a group by its title; a name not known yet is asked for once). Slack showed
+  channels without a label as their id (`#C0123…`) and user groups as raw markup; both now show
+  their names. Telegram's @name mentions and mentions of people without one are links that
+  open the person or chat in the app. VK also reads `[public…|…]` and `[event…|…]` mentions.
 
 ## [0.3.1] - 2026-12-02
 
@@ -110,7 +138,8 @@ First version (not published as a release).
   Arch packages) and Android (foreground service with notifications). English and Russian
   UI. A Demo messenger (`make run-demo`) and a debug CLI `parley`.
 
-[Unreleased]: https://github.com/SelfHold/parley/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/SelfHold/parley/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/SelfHold/parley/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/SelfHold/parley/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/SelfHold/parley/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/SelfHold/parley/compare/v0.1.0...v0.2.0

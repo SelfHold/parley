@@ -374,6 +374,55 @@ func TestMediaThreadsReactions(t *testing.T) {
 	}
 }
 
+func TestPolls(t *testing.T) {
+	e := newEnv(t)
+	a := e.login(t, "ann")
+	waitFor(t, "online", func() bool { return e.status(a.ID) == StatusOnline })
+	info, _ := e.h.Account(a.ID)
+	if !slices.Contains(info.Caps, provider.CapPolls) {
+		t.Fatalf("caps: %v", info.Caps)
+	}
+	ctx := context.Background()
+	msgs, _, err := e.h.History(ctx, a.ID, "c3", "", 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var poll *model.Message
+	for i := range msgs {
+		if msgs[i].Poll != nil && msgs[i].Poll.Multiple {
+			poll = &msgs[i]
+			break
+		}
+	}
+	if poll == nil {
+		t.Fatal("no poll in the history")
+	}
+	voters := poll.Poll.Voters
+	m, err := e.h.Vote(ctx, a.ID, "c3", poll.ID, []string{"0", "2"})
+	if err != nil || m.Poll == nil || m.Poll.Voters != voters+1 || !m.Poll.Options[0].Chosen || m.Poll.Options[1].Chosen || !m.Poll.Options[2].Chosen {
+		t.Fatalf("vote: %+v %v", m.Poll, err)
+	}
+	if st, _, _ := e.st.Message(a.ID, "c3", poll.ID); st.Poll == nil || !st.Poll.Voted() || st.Poll.Question != poll.Poll.Question {
+		t.Fatalf("vote not stored: %+v", st.Poll)
+	}
+	waitFor(t, "edit event", func() bool { return e.has(EvMessageEdit, poll.ID) })
+
+	// New results from the messenger keep the account's choice when they
+	// do not tell it.
+	e.h.apply(a.ID, model.Event{Kind: model.EvPoll, Message: &model.Message{ChatID: "c3", ID: poll.ID, Poll: &model.Poll{
+		Min: true, Voters: 20, Options: []model.PollOption{{ID: "0", Votes: 10}, {ID: "1", Votes: 9}, {ID: "2", Votes: 3}},
+	}}})
+	st, _, _ := e.st.Message(a.ID, "c3", poll.ID)
+	if p := st.Poll; p.Voters != 20 || p.Options[1].Votes != 9 || !p.Options[0].Chosen || p.Options[0].Text == "" {
+		t.Fatalf("results: %+v", p)
+	}
+
+	// Taking the vote back.
+	if m, err = e.h.Vote(ctx, a.ID, "c3", poll.ID, nil); err != nil || m.Poll.Voted() {
+		t.Fatalf("retract: %+v %v", m.Poll, err)
+	}
+}
+
 func (e *env) has(kind EventKind, msgID string) bool {
 	e.mu.Lock()
 	defer e.mu.Unlock()

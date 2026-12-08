@@ -99,6 +99,10 @@ service Parley {
   // Adds or takes back the account's reaction; returns the message with
   // its new reactions (a KIND_MESSAGE_EDIT follows).
   rpc React(ReactRequest) returns (Message);
+  // Votes in the poll of a message (CAPABILITY_POLLS): chooses options,
+  // replacing an earlier vote, or takes the vote back (no options);
+  // returns the message with the poll after it (a KIND_MESSAGE_EDIT follows).
+  rpc Vote(VoteRequest) returns (Message);
   // Who read a message and who reacted to it, latest first, as far as the
   // messenger tells. Not cached. CAPABILITY_VIEWERS.
   rpc Viewers(ViewersRequest) returns (ViewersReply);
@@ -290,6 +294,7 @@ enum Capability {
   CAPABILITY_VIEWERS = 20; // Viewers: who reacted
   CAPABILITY_READERS = 21; // Viewers also tells who read (direct chats, groups) or a post's views
   CAPABILITY_LINKS = 22; // LinkAccounts, OpenLink, JoinLink
+  CAPABILITY_POLLS = 23; // Vote
 }
 
 // Something the account does to one of its chats (ManageChat).
@@ -523,6 +528,26 @@ message Reaction {
   bool mine = 3;
 }
 
+// A poll or a quiz (Message.poll).
+message Poll {
+  string question = 1;
+  repeated PollOption options = 2;
+  int32 voters = 3; // how many voted (0 also when not told)
+  bool multiple = 4; // several options may be chosen
+  bool quiz = 5;     // one option is correct
+  bool public = 6;   // who voted for what is visible
+  bool closed = 7;   // voting is over
+  string solution = 8; // a quiz's explanation, once voted
+}
+
+message PollOption {
+  string id = 1; // VoteRequest.options
+  string text = 2;
+  int32 votes = 3;
+  bool chosen = 4;  // the account chose it
+  bool correct = 5; // a quiz's right answer (told once voted)
+}
+
 message Thread {
   string id = 1; // ThreadRequest.thread_id
   int32 replies = 2;
@@ -566,6 +591,8 @@ message Message {
   string markdown = 22;
   // Order within the chat, for Chat.peer_read (0: unknown).
   int64 seq = 23;
+  // The message is a poll; text is its caption (mostly empty).
+  Poll poll = 24;
 }
 
 enum TextStyle {
@@ -625,6 +652,13 @@ message ReactRequest {
   string message_id = 3;
   string emoji = 4;
   bool on = 5; // false: take the reaction back
+}
+
+message VoteRequest {
+  string account_id = 1;
+  string chat_id = 2;
+  string message_id = 3;
+  repeated string options = 4; // PollOption.id; empty: take the vote back
 }
 
 message ViewersRequest {
