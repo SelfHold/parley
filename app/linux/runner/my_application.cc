@@ -3,6 +3,8 @@
 #include <flutter_linux/flutter_linux.h>
 #ifdef GDK_WINDOWING_X11
 #include <gdk/gdkx.h>
+
+#include <cstring>
 #endif
 
 #include "flutter/generated_plugin_registrant.h"
@@ -108,8 +110,78 @@ static void clipboard_got_targets(GtkClipboard* cb, GdkAtom* targets, gint n,
   gtk_clipboard_request_image(cb, clipboard_got_image, call);
 }
 
+// "copyFile" {"path": ..., "image": bool}: puts a file on the clipboard
+// as file managers copy files (text/uri-list, GNOME's
+// x-special/gnome-copied-files) and a picture also as an image: pasted into
+// a file manager it is the file, into a chat or an editor the picture.
+enum { kCopyUris = 1, kCopyGnome = 2, kCopyImage = 3 };
+
+static void copy_file_get(GtkClipboard* cb, GtkSelectionData* d, guint info,
+                          gpointer data) {
+  const gchar* path = static_cast<const gchar*>(data);
+  g_autofree gchar* uri = g_filename_to_uri(path, nullptr, nullptr);
+  if (uri == nullptr) return;
+  switch (info) {
+    case kCopyUris: {
+      gchar* uris[] = {uri, nullptr};
+      gtk_selection_data_set_uris(d, uris);
+      break;
+    }
+    case kCopyGnome: {
+      g_autofree gchar* s = g_strconcat("copy\n", uri, nullptr);
+      gtk_selection_data_set(d, gtk_selection_data_get_target(d), 8,
+                             reinterpret_cast<const guchar*>(s), strlen(s));
+      break;
+    }
+    case kCopyImage: {
+      g_autoptr(GdkPixbuf) pixbuf = gdk_pixbuf_new_from_file(path, nullptr);
+      if (pixbuf != nullptr) gtk_selection_data_set_pixbuf(d, pixbuf);
+      break;
+    }
+  }
+}
+
+static void copy_file_clear(GtkClipboard* cb, gpointer data) { g_free(data); }
+
+static void copy_file(FlMethodCall* call) {
+  FlValue* args = fl_method_call_get_args(call);
+  FlValue* path = nullptr;
+  FlValue* image = nullptr;
+  if (args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP) {
+    path = fl_value_lookup_string(args, "path");
+    image = fl_value_lookup_string(args, "image");
+  }
+  if (path == nullptr || fl_value_get_type(path) != FL_VALUE_TYPE_STRING) {
+    fl_method_call_respond_error(call, "files", "no path", nullptr, nullptr);
+    return;
+  }
+  GtkTargetList* list = gtk_target_list_new(nullptr, 0);
+  gtk_target_list_add_uri_targets(list, kCopyUris);
+  gtk_target_list_add(list,
+                      gdk_atom_intern_static_string("x-special/gnome-copied-files"),
+                      0, kCopyGnome);
+  if (image != nullptr && fl_value_get_type(image) == FL_VALUE_TYPE_BOOL &&
+      fl_value_get_bool(image)) {
+    gtk_target_list_add_image_targets(list, kCopyImage, TRUE);
+  }
+  gint n = 0;
+  GtkTargetEntry* targets = gtk_target_table_new_from_list(list, &n);
+  gtk_target_list_unref(list);
+  gchar* owned = g_strdup(fl_value_get_string(path));
+  gboolean ok = gtk_clipboard_set_with_data(
+      gtk_clipboard_get(GDK_SELECTION_CLIPBOARD), targets, n, copy_file_get,
+      copy_file_clear, owned);
+  gtk_target_table_free(targets, n);
+  if (!ok) g_free(owned);  // not taken: no clear call comes
+  fl_method_call_respond_success(call, fl_value_new_bool(ok), nullptr);
+}
+
 static void files_call_cb(FlMethodChannel* channel, FlMethodCall* call,
                           gpointer user_data) {
+  if (g_strcmp0(fl_method_call_get_name(call), "copyFile") == 0) {
+    copy_file(call);
+    return;
+  }
   if (g_strcmp0(fl_method_call_get_name(call), "clipboard") != 0) {
     fl_method_call_respond_not_implemented(call, nullptr);
     return;

@@ -9,6 +9,7 @@ import (
 	"github.com/gotd/td/tg"
 
 	"github.com/SelfHold/parley/core/model"
+	"github.com/SelfHold/parley/core/provider"
 	"github.com/SelfHold/parley/core/richtext"
 )
 
@@ -125,3 +126,8 @@ func utf16Slice(text string, off, n int) string {
 	}
 	return string(utf16.Decode(u[off : off+n]))
 }
+
+var _ provider.Formatter = (*session)(nil)
+
+// SendsFormatting: Telegram: Markdown becomes entities (outgoingText).
+func (*session) SendsFormatting() {}

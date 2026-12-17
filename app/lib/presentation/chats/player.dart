@@ -63,11 +63,16 @@ class AudioPlayback extends ChangeNotifier {
     return _player = p;
   }
 
-  /// Plays or pauses [a]; another track stops.
+  /// Plays or pauses [a]; another track stops. While [a] downloads, it
+  /// cancels the download.
   Future<void> toggle(MediaStore media, String account, pb.Attachment a, String name) async {
     final k = key(account, a.ref);
     if (k == current && !loading) {
       await _p.playOrPause();
+      return;
+    }
+    if (k == current && loading) {
+      media.downloading(account, a.ref)?.cancel();
       return;
     }
     current = k;
@@ -78,7 +83,7 @@ class AudioPlayback extends ChangeNotifier {
     notifyListeners();
     try {
       await _player?.stop();
-      final f = await media.toFile(account, a.ref, name);
+      final f = await media.toFile(account, a.ref, name, size: a.size.toInt());
       if (current != k) return; // another track was chosen meanwhile
       if (f == null) {
         Toasts.error(tr('Could not download the file', 'Не удалось скачать файл'));
@@ -89,6 +94,8 @@ class AudioPlayback extends ChangeNotifier {
     } on MediaTooLarge {
       Toasts.error(tr('The file is too large', 'Файл слишком большой'));
       current = null;
+    } on MediaCancelled {
+      if (current == k) current = null;
     } catch (e) {
       Toasts.error(tr('Could not play it', 'Не удалось воспроизвести'), '$e');
       current = null;
@@ -137,34 +144,41 @@ class AudioAttachment extends StatelessWidget {
     final media = context.read<MessengerCubit>().media;
     // Audio loads only when played, unless the settings say ahead.
     if (AppSettings.instance.autoAudio) media.prefetch(account, a.ref, size: a.size.toInt());
-    return ListenableBuilder(
-      listenable: AudioPlayback.instance,
-      builder: (context, _) {
-        final p = AudioPlayback.instance;
-        final mine = p.current == k;
-        final total = mine && p.duration > Duration.zero ? p.duration : Duration(milliseconds: a.durationMs);
-        final pos = mine ? p.position : Duration.zero;
-        final time = mine && (p.playing || pos > Duration.zero)
-            ? '${formatDuration(pos.inMilliseconds)} / ${formatDuration(total.inMilliseconds)}'
-            : total > Duration.zero
-            ? formatDuration(total.inMilliseconds)
-            : '';
-        return GestureDetector(
-          onSecondaryTap: () => saveAttachment(context, account, a),
-          onLongPress: () => saveAttachment(context, account, a),
-          child: HmAudio(
-            title: title,
-            voice: voice,
-            width: width,
-            playing: mine && p.playing,
-            loading: mine && p.loading,
-            position: total.inMilliseconds > 0 ? pos.inMilliseconds / total.inMilliseconds : 0,
-            time: time,
-            onToggle: () => AudioPlayback.instance.toggle(media, account, a, name),
-            onSeek: mine ? (f) => AudioPlayback.instance.seek(k, f) : null,
-          ),
-        );
-      },
+    return AttachmentDownload(
+      account: account,
+      attachment: a,
+      builder: (context, d, _) => ListenableBuilder(
+        listenable: AudioPlayback.instance,
+        builder: (context, _) {
+          final p = AudioPlayback.instance;
+          final mine = p.current == k;
+          final total = mine && p.duration > Duration.zero ? p.duration : Duration(milliseconds: a.durationMs);
+          final pos = mine ? p.position : Duration.zero;
+          final time = mine && (p.playing || pos > Duration.zero)
+              ? '${formatDuration(pos.inMilliseconds)} / ${formatDuration(total.inMilliseconds)}'
+              : total > Duration.zero
+              ? formatDuration(total.inMilliseconds)
+              : '';
+          return GestureDetector(
+            onSecondaryTap: () => saveAttachment(context, account, a),
+            onLongPress: () => saveAttachment(context, account, a),
+            child: HmAudio(
+              title: title,
+              voice: voice,
+              width: width,
+              playing: mine && p.playing,
+              // Downloading to play, or for a save: the ring with its
+              // progress, and a tap cancels.
+              loading: (mine && p.loading) || d != null,
+              progress: d?.value.fraction,
+              position: total.inMilliseconds > 0 ? pos.inMilliseconds / total.inMilliseconds : 0,
+              time: d != null ? downloadText(d.value, a.size.toInt()) : time,
+              onToggle: d != null && !mine ? d.cancel : () => AudioPlayback.instance.toggle(media, account, a, name),
+              onSeek: mine ? (f) => AudioPlayback.instance.seek(k, f) : null,
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -213,7 +227,7 @@ class _VideoViewerState extends State<_VideoViewer> {
   Future<void> _open() async {
     final media = context.read<MessengerCubit>().media;
     try {
-      final f = await media.toFile(widget.account, widget.attachment.ref, widget.name);
+      final f = await media.toFile(widget.account, widget.attachment.ref, widget.name, size: widget.attachment.size.toInt());
       if (!mounted) return;
       if (f == null) {
         setState(() => _error = tr('Could not download the video', 'Не удалось скачать видео'));
@@ -223,6 +237,8 @@ class _VideoViewerState extends State<_VideoViewer> {
       if (mounted) setState(() => _ready = true);
     } on MediaTooLarge {
       if (mounted) setState(() => _error = tr('The file is too large', 'Файл слишком большой'));
+    } on MediaCancelled {
+      if (mounted) Navigator.of(context).pop();
     } catch (e) {
       if (mounted) setState(() => _error = '${tr('Could not play it', 'Не удалось воспроизвести')}: $e');
     }
@@ -242,7 +258,8 @@ class _VideoViewerState extends State<_VideoViewer> {
     if (_error != null) {
       body = Center(child: Text(_error!, style: HmText.small));
     } else if (!_ready) {
-      // The preview while the file downloads.
+      // The preview while the file downloads, with the progress over it;
+      // the cross stops the download and closes.
       body = Stack(
         alignment: Alignment.center,
         children: [
@@ -252,7 +269,20 @@ class _VideoViewerState extends State<_VideoViewer> {
               ref: a.thumb,
               builder: (context, data, _) => data == null ? const SizedBox() : Image.memory(data, fit: BoxFit.contain, gaplessPlayback: true),
             ),
-          const HmSpinner(),
+          AttachmentDownload(
+            account: widget.account,
+            attachment: a,
+            builder: (context, d, _) => d == null
+                ? const SizedBox.square(dimension: 40, child: HmSpinner())
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      HmDownloadButton(state: HmDownload.running, progress: d.value.fraction, size: 52, overlay: true, onTap: d.cancel),
+                      const SizedBox(height: 8),
+                      Text(downloadText(d.value, a.size.toInt()), style: HmText.footer),
+                    ],
+                  ),
+          ),
         ],
       );
     } else {

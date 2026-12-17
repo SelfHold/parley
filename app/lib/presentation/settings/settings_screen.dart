@@ -10,11 +10,13 @@ import '../../core/theme/colors.dart';
 import '../../core/theme/layout.dart';
 import '../../core/theme/typography.dart';
 import '../../data/biometric.dart';
+import '../../data/phone_book.dart';
 import '../../data/local_files.dart';
 import '../../data/rpc/core_client.dart';
 import '../../data/rpc/gen/parley.pbgrpc.dart' as pb;
 import '../accounts/providers.dart' show isOnline;
 import '../common/hm.dart';
+import '../contacts/contacts_cubit.dart';
 import '../core/core_cubit.dart';
 import '../core/messenger_cubit.dart';
 import '../shell/app_shell.dart' show AppShell, BuildInfo, Section, StatusPills;
@@ -134,6 +136,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
       Toasts.error(tr('Could not turn on fingerprint unlock', 'Не удалось включить вход по отпечатку'));
     }
     if (mounted) setState(() {});
+  }
+
+  Future<void> _setPhoneBook(bool on) async {
+    if (!on) {
+      final ok = await confirm(
+        context,
+        title: tr('Stop syncing with the phone book?', 'Прекратить синхронизацию с телефонной книгой?'),
+        message: tr(
+          'The contacts Parley added to the phone book are removed. The phone book\'s own contacts stay.',
+          'Контакты, которые Parley добавил в телефонную книгу, удалятся. Собственные контакты телефонной книги останутся.',
+        ),
+        action: tr('Stop', 'Прекратить'),
+      );
+      if (!ok || !mounted) return;
+    }
+    try {
+      final ok = await context.read<ContactsCubit>().setPhoneBook(on);
+      if (on && !ok) Toasts.show(tr('Parley may not read the contacts', 'Parley не разрешено читать контакты'), kind: ToastKind.warning);
+    } catch (e) {
+      Toasts.error(tr('Could not change phone book sync', 'Не удалось изменить синхронизацию с телефонной книгой'), errorText(e));
+    }
   }
 
   /// The vault password, to be sealed for fingerprint unlock or remembered.
@@ -288,6 +311,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onChanged: _setBiometric,
               ),
             ],
+            if (PhoneBookSync.available) ...[
+              gap,
+              HmToggleRow(
+                label: tr('Sync with the phone book', 'Синхронизировать с телефонной книгой'),
+                hint: tr(
+                  'Its contacts join the people of your accounts in Contacts, and the people only your accounts know are added to it as Parley contacts. Off: those are removed again.',
+                  'Её контакты объединяются с людьми из ваших аккаунтов в «Контактах», а люди, известные только аккаунтам, добавляются в неё как контакты Parley. Выключено: они снова удаляются.',
+                ),
+                value: context.watch<ContactsCubit>().state.phoneBook,
+                onChanged: _setPhoneBook,
+              ),
+            ],
             if (s.canRemember) ...[
               gap,
               HmToggleRow(
@@ -344,7 +379,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     SelectableText(s.vaultPath.isEmpty ? '—' : s.vaultPath),
-                    if (canAskSavePath && s.vaultPath.isNotEmpty) HmButton(tr('Move…', 'Переместить…'), icon: Icons.drive_file_move_outline, onPressed: () => _moveVault(s.vaultPath)),
+                    if (canAskSavePath && s.vaultPath.isNotEmpty)
+                      HmButton(tr('Move…', 'Переместить…'), icon: Icons.drive_file_move_outline, onPressed: () => _moveVault(s.vaultPath)),
                   ],
                 ),
               ),

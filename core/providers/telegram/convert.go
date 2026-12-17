@@ -117,62 +117,73 @@ func attachments(chat string, id int, media tg.MessageMediaClass) []model.Attach
 	ref := ":" + chat + ":" + strconv.Itoa(id)
 	switch m := media.(type) {
 	case *tg.MessageMediaPhoto:
-		a := model.Attachment{Kind: model.AttachImage, MIME: "image/jpeg", Ref: "m" + ref, Thumb: "t" + ref}
-		if p, ok := m.Photo.(*tg.Photo); ok {
-			_, _, a.Width, a.Height, a.Size = photoSizes(p.Sizes)
-		} else {
-			a.Ref, a.Thumb = "", ""
-		}
-		return []model.Attachment{a}
+		return []model.Attachment{photoAttachment(m.Photo, "m"+ref, "t"+ref)}
 	case *tg.MessageMediaDocument:
 		doc, ok := m.Document.(*tg.Document)
 		if !ok {
 			return nil
 		}
-		a := model.Attachment{Kind: model.AttachFile, MIME: doc.MimeType, Size: doc.Size, Ref: "m" + ref}
-		for _, attr := range doc.Attributes {
-			switch at := attr.(type) {
-			case *tg.DocumentAttributeFilename:
-				a.Name = at.FileName
-			case *tg.DocumentAttributeAudio:
-				a.Kind = model.AttachAudio
-				if at.Voice {
-					a.Kind = model.AttachVoice
-				}
-				a.Duration = time.Duration(at.Duration) * time.Second
-				if a.Name == "" && at.Title != "" {
-					a.Name = strings.TrimSpace(at.Performer + " — " + at.Title)
-				}
-			case *tg.DocumentAttributeVideo:
-				if a.Kind == model.AttachFile || a.Kind == model.AttachImage {
-					a.Kind = model.AttachVideo
-				}
-				a.Width, a.Height = at.W, at.H
-				a.Duration = time.Duration(at.Duration * float64(time.Second))
-			case *tg.DocumentAttributeSticker:
-				a.Kind = model.AttachSticker
-			case *tg.DocumentAttributeImageSize:
-				a.Width, a.Height = at.W, at.H
-				if a.Kind == model.AttachFile && strings.HasPrefix(doc.MimeType, "image/") {
-					a.Kind = model.AttachImage
-				}
-			case *tg.DocumentAttributeAnimated:
-				if a.Kind == model.AttachFile {
-					a.Kind = model.AttachVideo // a GIF is sent as an MP4
-				}
-			}
-		}
+		a := docAttachment(doc, "m"+ref, "t"+ref)
 		if m.Voice {
 			a.Kind = model.AttachVoice
-		}
-		if len(doc.Thumbs) > 0 {
-			a.Thumb = "t" + ref
-		} else if (a.Kind == model.AttachImage || a.Kind == model.AttachSticker) && doc.MimeType != "application/x-tgsticker" && doc.Size < 1<<20 {
-			a.Thumb = a.Ref // small enough to be its own preview
 		}
 		return []model.Attachment{a}
 	}
 	return nil
+}
+
+// photoAttachment maps a photo; ref and thumb are its media refs.
+func photoAttachment(pc tg.PhotoClass, ref, thumb string) model.Attachment {
+	a := model.Attachment{Kind: model.AttachImage, MIME: "image/jpeg", Ref: ref, Thumb: thumb}
+	if p, ok := pc.(*tg.Photo); ok {
+		_, _, a.Width, a.Height, a.Size = photoSizes(p.Sizes)
+	} else {
+		a.Ref, a.Thumb = "", ""
+	}
+	return a
+}
+
+// docAttachment maps a document; ref and thumb are its media refs.
+func docAttachment(doc *tg.Document, ref, thumb string) model.Attachment {
+	a := model.Attachment{Kind: model.AttachFile, MIME: doc.MimeType, Size: doc.Size, Ref: ref}
+	for _, attr := range doc.Attributes {
+		switch at := attr.(type) {
+		case *tg.DocumentAttributeFilename:
+			a.Name = at.FileName
+		case *tg.DocumentAttributeAudio:
+			a.Kind = model.AttachAudio
+			if at.Voice {
+				a.Kind = model.AttachVoice
+			}
+			a.Duration = time.Duration(at.Duration) * time.Second
+			if a.Name == "" && at.Title != "" {
+				a.Name = strings.TrimSpace(at.Performer + " — " + at.Title)
+			}
+		case *tg.DocumentAttributeVideo:
+			if a.Kind == model.AttachFile || a.Kind == model.AttachImage {
+				a.Kind = model.AttachVideo
+			}
+			a.Width, a.Height = at.W, at.H
+			a.Duration = time.Duration(at.Duration * float64(time.Second))
+		case *tg.DocumentAttributeSticker:
+			a.Kind = model.AttachSticker
+		case *tg.DocumentAttributeImageSize:
+			a.Width, a.Height = at.W, at.H
+			if a.Kind == model.AttachFile && strings.HasPrefix(doc.MimeType, "image/") {
+				a.Kind = model.AttachImage
+			}
+		case *tg.DocumentAttributeAnimated:
+			if a.Kind == model.AttachFile {
+				a.Kind = model.AttachVideo // a GIF is sent as an MP4
+			}
+		}
+	}
+	if len(doc.Thumbs) > 0 {
+		a.Thumb = thumb
+	} else if (a.Kind == model.AttachImage || a.Kind == model.AttachSticker) && doc.MimeType != "application/x-tgsticker" && doc.Size < 1<<20 {
+		a.Thumb = a.Ref // small enough to be its own preview
+	}
+	return a
 }
 
 // reactionsOf maps a message's reactions; custom emoji (which the app
@@ -274,6 +285,28 @@ func serviceText(a tg.MessageActionClass, out bool) string {
 	return "service message"
 }
 
+// forwardLink is a link to what a forward copies: the channel post, else
+// the message it was saved from in a channel, else its author; empty when
+// the original cannot be reached (a hidden author, a basic group).
+func forwardLink(f tg.MessageFwdHeader) string {
+	post := func(p tg.PeerClass, id int) string {
+		if ch, ok := p.(*tg.PeerChannel); ok && id > 0 {
+			return "tg://privatepost?channel=" + strconv.FormatInt(ch.ChannelID, 10) + "&post=" + strconv.Itoa(id)
+		}
+		return ""
+	}
+	if l := post(f.FromID, f.ChannelPost); l != "" {
+		return l
+	}
+	if l := post(f.SavedFromPeer, f.SavedFromMsgID); l != "" {
+		return l
+	}
+	if u, ok := f.FromID.(*tg.PeerUser); ok {
+		return "tg://user?id=" + strconv.FormatInt(u.UserID, 10)
+	}
+	return ""
+}
+
 // dirOf answers who is behind an id, from what the session has seen.
 type dirOf interface {
 	user(key string) (model.User, bool)
@@ -291,12 +324,19 @@ func convertMessage(d dirOf, mc tg.MessageClass) (model.Message, bool) {
 		date   int
 		reply  tg.MessageReplyHeaderClass
 		postAs string
+		// The files of a rich message's blocks.
+		richFiles []model.Attachment
 	)
 	switch m := mc.(type) {
 	case *tg.Message:
 		out.ID, out.Seq = strconv.Itoa(m.ID), int64(m.ID)
 		from, peer, outgo, date, reply = m.FromID, m.PeerID, m.Out, m.Date, m.ReplyTo
-		out.Text, out.Format = incomingText(m.Message, m.Entities)
+		if rm, ok := m.GetRichMessage(); ok && len(rm.Blocks) > 0 {
+			// A rich message (lists, headings) keeps its text in blocks.
+			out.Text, out.Format, richFiles = richText(rm, peerKey(m.PeerID), m.ID)
+		} else {
+			out.Text, out.Format = incomingText(m.Message, m.Entities)
+		}
 		if t := mediaText(m.Media); t != "" {
 			shift := utf16Len(t) + 1
 			for i := range out.Format {
@@ -304,7 +344,7 @@ func convertMessage(d dirOf, mc tg.MessageClass) (model.Message, bool) {
 			}
 			out.Text = strings.TrimSpace(t + "\n" + out.Text)
 		}
-		out.Attachments = attachments(peerKey(m.PeerID), m.ID, m.Media)
+		out.Attachments = append(attachments(peerKey(m.PeerID), m.ID, m.Media), richFiles...)
 		if mp, ok := m.Media.(*tg.MessageMediaPoll); ok {
 			out.Poll = pollOf(mp.Poll, mp.Results)
 			out.Poll.Min = false
@@ -324,6 +364,7 @@ func convertMessage(d dirOf, mc tg.MessageClass) (model.Message, bool) {
 			if a, ok := f.GetPostAuthor(); ok && a != "" && out.ForwardedFrom == "" {
 				out.ForwardedFrom = a
 			}
+			out.ForwardedLink = forwardLink(f)
 		}
 		// Set by the server for @us and for replies to our messages.
 		out.Mentioned = m.Mentioned && !m.Out

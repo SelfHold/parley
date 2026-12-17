@@ -125,7 +125,10 @@ class MentionPicker extends ChangeNotifier {
     final next = '${v.text.substring(0, at)}$shown ${v.text.substring(end)}';
     _picked.add((shown: shown, user: u));
     _close();
-    text.value = TextEditingValue(text: next, selection: TextSelection.collapsed(offset: at + shown.length + 1));
+    text.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: at + shown.length + 1),
+    );
   }
 
   /// Keys while the list is open: arrows, Enter / Tab, Esc.

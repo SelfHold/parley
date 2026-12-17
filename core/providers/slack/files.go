@@ -12,6 +12,7 @@ import (
 	"strconv"
 
 	"github.com/SelfHold/parley/core/model"
+	"github.com/SelfHold/parley/core/provider"
 )
 
 // SendFiles shares files the way Slack's current API wants it: each file
@@ -71,10 +72,11 @@ func (s *session) upload(ctx context.Context, raw string, f model.OutFile) error
 	if !ok {
 		return fmt.Errorf("slack: upload to %s refused", u.Hostname())
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, raw, bytes.NewReader(f.Data))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, raw, provider.UploadReader(ctx, bytes.NewReader(f.Data)))
 	if err != nil {
 		return err
 	}
+	req.ContentLength = int64(len(f.Data))
 	req.Header.Set("Content-Type", f.MIME)
 	a := s.client()
 	if creds {

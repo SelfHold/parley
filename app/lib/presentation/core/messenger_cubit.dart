@@ -279,6 +279,27 @@ class MessengerCubit extends Cubit<MessengerState> {
 
   void openChat(ChatKey? key) => emit(key == null ? state.copyWith(close: true) : state.copyWith(open: key));
 
+  /// A message to show in its chat (a message link): the chat's cubit
+  /// takes it when it opens, or at once when it is open.
+  ({ChatKey key, String id})? _jump;
+  final _jumps = StreamController<ChatKey>.broadcast();
+
+  /// Chats that got a message to show ([takeJump]).
+  Stream<ChatKey> get jumps => _jumps.stream;
+
+  void showMessage(ChatKey key, String id) {
+    _jump = (key: key, id: id);
+    _jumps.add(key);
+  }
+
+  /// The message to show in [key], once; null: none.
+  String? takeJump(ChatKey key) {
+    final j = _jump;
+    if (j == null || j.key != key) return null;
+    _jump = null;
+    return j.id;
+  }
+
   void openThread(ThreadKey? key, [pb.Message? root]) =>
       emit(key == null ? state.copyWith(closeThread: true) : state.copyWith(open: (account: key.account, chat: key.chat), thread: key, threadRoot: root));
 
@@ -401,6 +422,7 @@ class MessengerCubit extends Cubit<MessengerState> {
     await _coreSub.cancel();
     await _eventSub.cancel();
     _reloadChats?.cancel();
+    await _jumps.close();
     for (final t in _typingTimers.values) {
       t.cancel();
     }

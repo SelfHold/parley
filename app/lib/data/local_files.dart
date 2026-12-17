@@ -52,7 +52,11 @@ Future<String?> askSavePath(String name, {String? directory}) async {
 
 /// Asks for an existing vault file (desktops); null: cancelled.
 Future<String?> pickVaultFile() async {
-  final f = await openFile(acceptedTypeGroups: const [XTypeGroup(label: 'Parley vault', extensions: ['parley'])]);
+  final f = await openFile(
+    acceptedTypeGroups: const [
+      XTypeGroup(label: 'Parley vault', extensions: ['parley']),
+    ],
+  );
   return f?.path;
 }
 
@@ -66,6 +70,22 @@ const _channel = MethodChannel('dev.selfhold.parley/files');
 /// its name there.
 Future<String?> saveToAndroidDownloads(String name, String mime, Uint8List data) =>
     _channel.invokeMethod<String>('saveDownload', {'name': name, 'mime': mime, 'data': data});
+
+/// The system's share sheet can offer a file to other apps (Android).
+bool get canShareFiles => Platform.isAndroid;
+
+/// Offers the file at [path] (the app's temporary copy, MediaStore.toFile)
+/// to other apps through the system's share sheet (Android).
+Future<void> shareFile(String path, String mime) => _channel.invokeMethod<bool>('share', {'path': path, 'mime': mime});
+
+/// A file can go on the clipboard as a copied file (Linux).
+bool get canCopyFiles => Platform.isLinux;
+
+/// Puts the file at [path] on the clipboard as a file manager copies files,
+/// a picture ([image]) also as an image: it pastes into a file manager, a
+/// chat or an editor. False when the clipboard did not take it.
+Future<bool> copyFileToClipboard(String path, {bool image = false}) async =>
+    await _channel.invokeMethod<bool>('copyFile', {'path': path, 'image': image}) ?? false;
 
 /// Files copied in a file manager, or a picture (a screenshot, an image
 /// copied in a browser) on the clipboard; empty when it holds neither, or

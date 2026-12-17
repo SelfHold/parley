@@ -85,7 +85,15 @@ service Parley {
   // Messages of one chat, newest first, before before_id (latest when
   // empty). Missing ones are fetched from the provider and cached.
   rpc History(HistoryRequest) returns (HistoryReply);
+  // One message of a chat, from the cache or the messenger
+  // (CAPABILITY_GET_MESSAGE): the original of a reply not loaded yet.
+  rpc GetMessage(GetMessageRequest) returns (Message);
   rpc Send(SendRequest) returns (Message);
+  // Send with files, telling how far their upload is: progress messages
+  // while the files go up (done of total bytes, total being all the files
+  // together), then one with last set and the message (as Send returns it).
+  // Cancelling the call stops the upload; files already sent stay sent.
+  rpc SendFiles(SendRequest) returns (stream SendProgress);
   rpc Forward(ForwardRequest) returns (ForwardReply);
   rpc MarkRead(MarkReadRequest) returns (Empty);
   // Replies of a thread (Slack thread, Telegram channel comments), newest
@@ -122,9 +130,19 @@ service Parley {
   // Content of a media ref: an avatar (User/Chat.avatar_url) or an
   // attachment (Attachment.ref, .thumb). Cached in the core.
   rpc Media(MediaRequest) returns (MediaReply);
+  // Media with progress, for files the user downloads: progress messages
+  // (data empty) while it arrives, then the content in parts; the last
+  // message has done == total and last set. Cancelling the call stops the
+  // download. prefetch is not used here.
+  rpc MediaDownload(MediaRequest) returns (stream MediaChunk);
   // What a chat is: the person of a direct chat, a group or a channel
   // (CAPABILITY_PROFILES). Not cached.
   rpc Profile(ProfileRequest) returns (ChatProfile);
+  // The direct chat with a person by User.id (a message's sender, a
+  // member): to show their profile and write to them (CAPABILITY_DIRECT).
+  // A KIND_CHAT follows; the chat is new to the list when it was not
+  // there. UNIMPLEMENTED: the id is not a person one can write to.
+  rpc DirectChat(DirectChatRequest) returns (Chat);
   // Mutes, pins, archives or leaves a chat (Account.chat_actions,
   // CAPABILITY_MANAGE_CHATS) and returns it as it is now; a KIND_CHAT (or,
   // after leaving, KIND_CHAT_REMOVED) follows. Leaving: groups and
@@ -181,6 +199,21 @@ service Parley {
   rpc Events(EventsRequest) returns (EventsReply);
   rpc SaveEvent(CalendarEvent) returns (CalendarEvent);
   rpc DeleteEvent(DeleteEventRequest) returns (Empty);
+
+  // Contacts (CAPABILITY_CONTACTS): the address books of all accounts
+  // and, on Android when the user allows it, the phone book (account id
+  // "phone"), joined into people that share a phone number or an e-mail
+  // address. Not cached on disk. With the phone book attached, the people
+  // only the accounts know are also kept in it, as Parley's own entries.
+  rpc Contacts(AccountsRequest) returns (ContactsReply);
+  // Saves a change of one contact (CAPABILITY_EDIT_CONTACTS; the phone
+  // book when ContactSource.editable) and returns it as stored.
+  rpc SaveContact(Contact) returns (Contact);
+  // Creates the contact in each of account_ids: where it is to be kept.
+  // Each place keeps what its ContactRules allow; one failing does not
+  // undo the others.
+  rpc CreateContact(CreateContactRequest) returns (CreateContactReply);
+  rpc DeleteContact(DeleteContactRequest) returns (Empty);
 
   rpc Watch(Empty) returns (stream Event);
 
@@ -295,6 +328,13 @@ enum Capability {
   CAPABILITY_READERS = 21; // Viewers also tells who read (direct chats, groups) or a post's views
   CAPABILITY_LINKS = 22; // LinkAccounts, OpenLink, JoinLink
   CAPABILITY_POLLS = 23; // Vote
+  CAPABILITY_DIRECT = 24; // DirectChat
+  CAPABILITY_GET_MESSAGE = 25; // GetMessage
+  // The composer's Markdown (bold, lists, code) shows as styles: the app
+  // offers its formatting bar.
+  CAPABILITY_FORMAT = 26;
+  CAPABILITY_CONTACTS = 27;      // Contacts
+  CAPABILITY_EDIT_CONTACTS = 28; // SaveContact, CreateContact, DeleteContact
 }
 
 // Something the account does to one of its chats (ManageChat).
@@ -593,6 +633,9 @@ message Message {
   int64 seq = 23;
   // The message is a poll; text is its caption (mostly empty).
   Poll poll = 24;
+  // A forwarded message: the messenger's link to the original (OpenLink;
+  // the target names the message). Empty: unknown or not reachable.
+  string forwarded_link = 25;
 }
 
 enum TextStyle {
@@ -744,11 +787,18 @@ message LinkTarget {
   // Joining sends a request the chat's admins approve. From JoinLink
   // without chat: the request was sent.
   bool request = 7;
+  // The link names a message of chat: the app shows the chat there.
+  string message_id = 8;
 }
 
 message ProfileRequest {
   string account_id = 1;
   string chat_id = 2;
+}
+
+message DirectChatRequest {
+  string account_id = 1;
+  string user_id = 2;
 }
 
 message ChatProfile {
@@ -781,6 +831,14 @@ message MediaReply {
   string mime = 2;
 }
 
+message MediaChunk {
+  int64 done = 1;  // bytes downloaded so far
+  int64 total = 2; // expected size; 0: unknown
+  bytes data = 3;  // the next part of the content, after the download
+  string mime = 4; // with the first part of the content
+  bool last = 5;   // the content is complete
+}
+
 message HistoryRequest {
   string account_id = 1;
   string chat_id = 2;
@@ -789,6 +847,12 @@ message HistoryRequest {
   // Only what the cache has, at once, possibly with gaps (no network): to
   // show while the real page loads. before_id is ignored.
   bool cached_only = 5;
+}
+
+message GetMessageRequest {
+  string account_id = 1;
+  string chat_id = 2;
+  string id = 3;
 }
 
 message HistoryReply {
@@ -814,6 +878,13 @@ message SendRequest {
   // People picked after "@" (CAPABILITY_MENTIONS): spans of text the
   // messenger turns into its mentions.
   repeated Mention mentions = 8;
+}
+
+message SendProgress {
+  int64 done = 1;   // bytes of the files sent so far
+  int64 total = 2;  // bytes of all the files
+  bool last = 3;    // sent: message is set
+  Message message = 4;
 }
 
 message OutFile {
@@ -862,6 +933,7 @@ message Event {
     KIND_MAIL = 21;          // account_id's mail changed: reload what is shown
     KIND_CALENDAR = 22;      // account_id's events changed: reload the range
     KIND_SHARD = 23;     // Shard sync state changed: GetState / Shard
+    KIND_CONTACTS = 24;  // account_id's contacts ("phone": the phone book) changed: Contacts
   }
   Kind kind = 1;
   Account account = 2;
@@ -1215,4 +1287,74 @@ message DeleteEventRequest {
   string calendar_id = 2;
   string id = 3;
   RecurrenceScope scope = 4; // for an occurrence of a repeating event
+}
+
+// --- contacts ---------------------------------------------------------------
+
+message ContactValue {
+  string value = 1; // a phone number or an e-mail address
+  string label = 2; // "mobile", "work", ... as the source names it
+}
+
+// One entry of one address book.
+message Contact {
+  string account_id = 1; // "phone": the phone book
+  string id = 2;         // empty: a new contact
+  string first_name = 3;
+  string last_name = 4;
+  repeated ContactValue phones = 5;
+  repeated ContactValue emails = 6;
+  string org = 7;
+  string avatar = 8;   // media ref of account_id
+  string user_id = 9;  // the person in a messenger: DirectChat
+  string username = 10;
+}
+
+// One human: the contacts of every source that share a phone number or an
+// e-mail address.
+message Person {
+  string id = 1; // stable while its contacts stay the same
+  string name = 2;
+  repeated ContactValue phones = 3;
+  repeated ContactValue emails = 4;
+  string org = 5;
+  string avatar = 6; // media ref of avatar_account
+  string avatar_account = 7;
+  repeated Contact contacts = 8; // phone book first, then accounts in their order
+}
+
+// What an address book keeps of a contact.
+message ContactRules {
+  bool needs_phone = 1; // a new contact needs a phone number (Telegram)
+  bool one_phone = 2;   // only the first phone number is kept
+  bool no_emails = 3;
+  bool no_org = 4;
+}
+
+// A place contacts come from and can be saved to.
+message ContactSource {
+  string account_id = 1; // "phone": the phone book
+  bool editable = 2;
+  ContactRules rules = 3;
+}
+
+message ContactsReply {
+  repeated Person people = 1; // by name
+  repeated AccountError failed = 2;
+  repeated ContactSource sources = 3; // accounts in their order, then the phone book
+}
+
+message CreateContactRequest {
+  Contact contact = 1; // account_id and id are ignored
+  repeated string account_ids = 2;
+}
+
+message CreateContactReply {
+  repeated Contact saved = 1;
+  repeated AccountError failed = 2;
+}
+
+message DeleteContactRequest {
+  string account_id = 1;
+  string id = 2;
 }

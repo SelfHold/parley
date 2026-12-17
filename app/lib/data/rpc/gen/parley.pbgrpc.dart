@@ -283,11 +283,33 @@ class ParleyClient extends $grpc.Client {
     return $createUnaryCall(_$history, request, options: options);
   }
 
+  /// One message of a chat, from the cache or the messenger
+  /// (CAPABILITY_GET_MESSAGE): the original of a reply not loaded yet.
+  $grpc.ResponseFuture<$0.Message> getMessage(
+    $0.GetMessageRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getMessage, request, options: options);
+  }
+
   $grpc.ResponseFuture<$0.Message> send(
     $0.SendRequest request, {
     $grpc.CallOptions? options,
   }) {
     return $createUnaryCall(_$send, request, options: options);
+  }
+
+  /// Send with files, telling how far their upload is: progress messages
+  /// while the files go up (done of total bytes, total being all the files
+  /// together), then one with last set and the message (as Send returns it).
+  /// Cancelling the call stops the upload; files already sent stay sent.
+  $grpc.ResponseStream<$0.SendProgress> sendFiles(
+    $0.SendRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createStreamingCall(
+        _$sendFiles, $async.Stream.fromIterable([request]),
+        options: options);
   }
 
   $grpc.ResponseFuture<$0.ForwardReply> forward(
@@ -398,6 +420,19 @@ class ParleyClient extends $grpc.Client {
     return $createUnaryCall(_$media, request, options: options);
   }
 
+  /// Media with progress, for files the user downloads: progress messages
+  /// (data empty) while it arrives, then the content in parts; the last
+  /// message has done == total and last set. Cancelling the call stops the
+  /// download. prefetch is not used here.
+  $grpc.ResponseStream<$0.MediaChunk> mediaDownload(
+    $0.MediaRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createStreamingCall(
+        _$mediaDownload, $async.Stream.fromIterable([request]),
+        options: options);
+  }
+
   /// What a chat is: the person of a direct chat, a group or a channel
   /// (CAPABILITY_PROFILES). Not cached.
   $grpc.ResponseFuture<$0.ChatProfile> profile(
@@ -405,6 +440,17 @@ class ParleyClient extends $grpc.Client {
     $grpc.CallOptions? options,
   }) {
     return $createUnaryCall(_$profile, request, options: options);
+  }
+
+  /// The direct chat with a person by User.id (a message's sender, a
+  /// member): to show their profile and write to them (CAPABILITY_DIRECT).
+  /// A KIND_CHAT follows; the chat is new to the list when it was not
+  /// there. UNIMPLEMENTED: the id is not a person one can write to.
+  $grpc.ResponseFuture<$0.Chat> directChat(
+    $0.DirectChatRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$directChat, request, options: options);
   }
 
   /// Mutes, pins, archives or leaves a chat (Account.chat_actions,
@@ -592,6 +638,44 @@ class ParleyClient extends $grpc.Client {
     return $createUnaryCall(_$deleteEvent, request, options: options);
   }
 
+  /// Contacts (CAPABILITY_CONTACTS): the address books of all accounts
+  /// and, on Android when the user allows it, the phone book (account id
+  /// "phone"), joined into people that share a phone number or an e-mail
+  /// address. Not cached on disk. With the phone book attached, the people
+  /// only the accounts know are also kept in it, as Parley's own entries.
+  $grpc.ResponseFuture<$0.ContactsReply> contacts(
+    $0.AccountsRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$contacts, request, options: options);
+  }
+
+  /// Saves a change of one contact (CAPABILITY_EDIT_CONTACTS; the phone
+  /// book when ContactSource.editable) and returns it as stored.
+  $grpc.ResponseFuture<$0.Contact> saveContact(
+    $0.Contact request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$saveContact, request, options: options);
+  }
+
+  /// Creates the contact in each of account_ids: where it is to be kept.
+  /// Each place keeps what its ContactRules allow; one failing does not
+  /// undo the others.
+  $grpc.ResponseFuture<$0.CreateContactReply> createContact(
+    $0.CreateContactRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$createContact, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.Empty> deleteContact(
+    $0.DeleteContactRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$deleteContact, request, options: options);
+  }
+
   $grpc.ResponseStream<$0.Event> watch(
     $0.Empty request, {
     $grpc.CallOptions? options,
@@ -747,10 +831,20 @@ class ParleyClient extends $grpc.Client {
           '/selfhold.parley.v1.Parley/History',
           ($0.HistoryRequest value) => value.writeToBuffer(),
           $0.HistoryReply.fromBuffer);
+  static final _$getMessage =
+      $grpc.ClientMethod<$0.GetMessageRequest, $0.Message>(
+          '/selfhold.parley.v1.Parley/GetMessage',
+          ($0.GetMessageRequest value) => value.writeToBuffer(),
+          $0.Message.fromBuffer);
   static final _$send = $grpc.ClientMethod<$0.SendRequest, $0.Message>(
       '/selfhold.parley.v1.Parley/Send',
       ($0.SendRequest value) => value.writeToBuffer(),
       $0.Message.fromBuffer);
+  static final _$sendFiles =
+      $grpc.ClientMethod<$0.SendRequest, $0.SendProgress>(
+          '/selfhold.parley.v1.Parley/SendFiles',
+          ($0.SendRequest value) => value.writeToBuffer(),
+          $0.SendProgress.fromBuffer);
   static final _$forward =
       $grpc.ClientMethod<$0.ForwardRequest, $0.ForwardReply>(
           '/selfhold.parley.v1.Parley/Forward',
@@ -803,11 +897,20 @@ class ParleyClient extends $grpc.Client {
       '/selfhold.parley.v1.Parley/Media',
       ($0.MediaRequest value) => value.writeToBuffer(),
       $0.MediaReply.fromBuffer);
+  static final _$mediaDownload =
+      $grpc.ClientMethod<$0.MediaRequest, $0.MediaChunk>(
+          '/selfhold.parley.v1.Parley/MediaDownload',
+          ($0.MediaRequest value) => value.writeToBuffer(),
+          $0.MediaChunk.fromBuffer);
   static final _$profile =
       $grpc.ClientMethod<$0.ProfileRequest, $0.ChatProfile>(
           '/selfhold.parley.v1.Parley/Profile',
           ($0.ProfileRequest value) => value.writeToBuffer(),
           $0.ChatProfile.fromBuffer);
+  static final _$directChat = $grpc.ClientMethod<$0.DirectChatRequest, $0.Chat>(
+      '/selfhold.parley.v1.Parley/DirectChat',
+      ($0.DirectChatRequest value) => value.writeToBuffer(),
+      $0.Chat.fromBuffer);
   static final _$manageChat = $grpc.ClientMethod<$0.ManageChatRequest, $0.Chat>(
       '/selfhold.parley.v1.Parley/ManageChat',
       ($0.ManageChatRequest value) => value.writeToBuffer(),
@@ -906,6 +1009,25 @@ class ParleyClient extends $grpc.Client {
       $grpc.ClientMethod<$0.DeleteEventRequest, $0.Empty>(
           '/selfhold.parley.v1.Parley/DeleteEvent',
           ($0.DeleteEventRequest value) => value.writeToBuffer(),
+          $0.Empty.fromBuffer);
+  static final _$contacts =
+      $grpc.ClientMethod<$0.AccountsRequest, $0.ContactsReply>(
+          '/selfhold.parley.v1.Parley/Contacts',
+          ($0.AccountsRequest value) => value.writeToBuffer(),
+          $0.ContactsReply.fromBuffer);
+  static final _$saveContact = $grpc.ClientMethod<$0.Contact, $0.Contact>(
+      '/selfhold.parley.v1.Parley/SaveContact',
+      ($0.Contact value) => value.writeToBuffer(),
+      $0.Contact.fromBuffer);
+  static final _$createContact =
+      $grpc.ClientMethod<$0.CreateContactRequest, $0.CreateContactReply>(
+          '/selfhold.parley.v1.Parley/CreateContact',
+          ($0.CreateContactRequest value) => value.writeToBuffer(),
+          $0.CreateContactReply.fromBuffer);
+  static final _$deleteContact =
+      $grpc.ClientMethod<$0.DeleteContactRequest, $0.Empty>(
+          '/selfhold.parley.v1.Parley/DeleteContact',
+          ($0.DeleteContactRequest value) => value.writeToBuffer(),
           $0.Empty.fromBuffer);
   static final _$watch = $grpc.ClientMethod<$0.Empty, $0.Event>(
       '/selfhold.parley.v1.Parley/Watch',
@@ -1133,6 +1255,13 @@ abstract class ParleyServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) => $0.HistoryRequest.fromBuffer(value),
         ($0.HistoryReply value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.GetMessageRequest, $0.Message>(
+        'GetMessage',
+        getMessage_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.GetMessageRequest.fromBuffer(value),
+        ($0.Message value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.SendRequest, $0.Message>(
         'Send',
         send_Pre,
@@ -1140,6 +1269,13 @@ abstract class ParleyServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) => $0.SendRequest.fromBuffer(value),
         ($0.Message value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.SendRequest, $0.SendProgress>(
+        'SendFiles',
+        sendFiles_Pre,
+        false,
+        true,
+        ($core.List<$core.int> value) => $0.SendRequest.fromBuffer(value),
+        ($0.SendProgress value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.ForwardRequest, $0.ForwardReply>(
         'Forward',
         forward_Pre,
@@ -1225,6 +1361,13 @@ abstract class ParleyServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) => $0.MediaRequest.fromBuffer(value),
         ($0.MediaReply value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.MediaRequest, $0.MediaChunk>(
+        'MediaDownload',
+        mediaDownload_Pre,
+        false,
+        true,
+        ($core.List<$core.int> value) => $0.MediaRequest.fromBuffer(value),
+        ($0.MediaChunk value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.ProfileRequest, $0.ChatProfile>(
         'Profile',
         profile_Pre,
@@ -1232,6 +1375,13 @@ abstract class ParleyServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) => $0.ProfileRequest.fromBuffer(value),
         ($0.ChatProfile value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.DirectChatRequest, $0.Chat>(
+        'DirectChat',
+        directChat_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.DirectChatRequest.fromBuffer(value),
+        ($0.Chat value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.ManageChatRequest, $0.Chat>(
         'ManageChat',
         manageChat_Pre,
@@ -1387,6 +1537,37 @@ abstract class ParleyServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) =>
             $0.DeleteEventRequest.fromBuffer(value),
+        ($0.Empty value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.AccountsRequest, $0.ContactsReply>(
+        'Contacts',
+        contacts_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.AccountsRequest.fromBuffer(value),
+        ($0.ContactsReply value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.Contact, $0.Contact>(
+        'SaveContact',
+        saveContact_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.Contact.fromBuffer(value),
+        ($0.Contact value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.CreateContactRequest, $0.CreateContactReply>(
+            'CreateContact',
+            createContact_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.CreateContactRequest.fromBuffer(value),
+            ($0.CreateContactReply value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.DeleteContactRequest, $0.Empty>(
+        'DeleteContact',
+        deleteContact_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.DeleteContactRequest.fromBuffer(value),
         ($0.Empty value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.Empty, $0.Event>(
         'Watch',
@@ -1640,12 +1821,28 @@ abstract class ParleyServiceBase extends $grpc.Service {
   $async.Future<$0.HistoryReply> history(
       $grpc.ServiceCall call, $0.HistoryRequest request);
 
+  $async.Future<$0.Message> getMessage_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.GetMessageRequest> $request) async {
+    return getMessage($call, await $request);
+  }
+
+  $async.Future<$0.Message> getMessage(
+      $grpc.ServiceCall call, $0.GetMessageRequest request);
+
   $async.Future<$0.Message> send_Pre(
       $grpc.ServiceCall $call, $async.Future<$0.SendRequest> $request) async {
     return send($call, await $request);
   }
 
   $async.Future<$0.Message> send(
+      $grpc.ServiceCall call, $0.SendRequest request);
+
+  $async.Stream<$0.SendProgress> sendFiles_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.SendRequest> $request) async* {
+    yield* sendFiles($call, await $request);
+  }
+
+  $async.Stream<$0.SendProgress> sendFiles(
       $grpc.ServiceCall call, $0.SendRequest request);
 
   $async.Future<$0.ForwardReply> forward_Pre($grpc.ServiceCall $call,
@@ -1744,6 +1941,14 @@ abstract class ParleyServiceBase extends $grpc.Service {
   $async.Future<$0.MediaReply> media(
       $grpc.ServiceCall call, $0.MediaRequest request);
 
+  $async.Stream<$0.MediaChunk> mediaDownload_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.MediaRequest> $request) async* {
+    yield* mediaDownload($call, await $request);
+  }
+
+  $async.Stream<$0.MediaChunk> mediaDownload(
+      $grpc.ServiceCall call, $0.MediaRequest request);
+
   $async.Future<$0.ChatProfile> profile_Pre($grpc.ServiceCall $call,
       $async.Future<$0.ProfileRequest> $request) async {
     return profile($call, await $request);
@@ -1751,6 +1956,14 @@ abstract class ParleyServiceBase extends $grpc.Service {
 
   $async.Future<$0.ChatProfile> profile(
       $grpc.ServiceCall call, $0.ProfileRequest request);
+
+  $async.Future<$0.Chat> directChat_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.DirectChatRequest> $request) async {
+    return directChat($call, await $request);
+  }
+
+  $async.Future<$0.Chat> directChat(
+      $grpc.ServiceCall call, $0.DirectChatRequest request);
 
   $async.Future<$0.Chat> manageChat_Pre($grpc.ServiceCall $call,
       $async.Future<$0.ManageChatRequest> $request) async {
@@ -1926,6 +2139,39 @@ abstract class ParleyServiceBase extends $grpc.Service {
 
   $async.Future<$0.Empty> deleteEvent(
       $grpc.ServiceCall call, $0.DeleteEventRequest request);
+
+  $async.Future<$0.ContactsReply> contacts_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.AccountsRequest> $request) async {
+    return contacts($call, await $request);
+  }
+
+  $async.Future<$0.ContactsReply> contacts(
+      $grpc.ServiceCall call, $0.AccountsRequest request);
+
+  $async.Future<$0.Contact> saveContact_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.Contact> $request) async {
+    return saveContact($call, await $request);
+  }
+
+  $async.Future<$0.Contact> saveContact(
+      $grpc.ServiceCall call, $0.Contact request);
+
+  $async.Future<$0.CreateContactReply> createContact_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.CreateContactRequest> $request) async {
+    return createContact($call, await $request);
+  }
+
+  $async.Future<$0.CreateContactReply> createContact(
+      $grpc.ServiceCall call, $0.CreateContactRequest request);
+
+  $async.Future<$0.Empty> deleteContact_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.DeleteContactRequest> $request) async {
+    return deleteContact($call, await $request);
+  }
+
+  $async.Future<$0.Empty> deleteContact(
+      $grpc.ServiceCall call, $0.DeleteContactRequest request);
 
   $async.Stream<$0.Event> watch_Pre(
       $grpc.ServiceCall $call, $async.Future<$0.Empty> $request) async* {

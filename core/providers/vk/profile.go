@@ -2,6 +2,7 @@ package vk
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 	"time"
 
@@ -120,4 +121,32 @@ func (s *session) communityProfile(ctx context.Context, groupID int64) (model.Pr
 		p.Link = "https://vk.com/club" + strconv.FormatInt(groupID, 10)
 	}
 	return p, nil
+}
+
+var _ provider.Directs = (*session)(nil)
+
+// DirectChat is the dialog with a person: in VK its peer id is the user's
+// id. Communities are not offered.
+func (s *session) DirectChat(ctx context.Context, userID string) (model.Chat, error) {
+	id, err := parsePeer(userID)
+	if err != nil {
+		return model.Chat{}, err
+	}
+	if id <= 0 || id >= chatPeerBase {
+		return model.Chat{}, fmt.Errorf("vk: %w (%s is not a person)", provider.ErrUnsupported, userID)
+	}
+	s.mu.Lock()
+	_, known := s.people[id]
+	s.mu.Unlock()
+	if !known {
+		users, err := apiCall(ctx, s, func(tok string) ([]vkUser, error) {
+			return s.srv.usersGet(ctx, tok, userID)
+		})
+		if err != nil {
+			return model.Chat{}, err
+		}
+		s.learn(users, nil)
+	}
+	u := s.user(id)
+	return model.Chat{ID: userID, Kind: model.ChatDirect, Title: u.Name, Avatar: u.Avatar, Unread: -1}, nil
 }

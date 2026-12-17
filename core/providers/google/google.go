@@ -45,6 +45,7 @@ var scopes = []string{
 	"openid", "email", "profile",
 	"https://www.googleapis.com/auth/gmail.modify",
 	"https://www.googleapis.com/auth/calendar",
+	"https://www.googleapis.com/auth/contacts",
 }
 
 // Provider is the Google provider. The URLs point elsewhere in tests.
@@ -52,6 +53,7 @@ type Provider struct {
 	AuthURL  string // OAuth consent page
 	TokenURL string
 	API      string // REST APIs (Gmail, Calendar, userinfo), ending in "/"
+	People   string // the People API (contacts), ending in "/"
 	// Poll is how often mail is checked for changes; calendars every
 	// third time.
 	Poll time.Duration
@@ -63,6 +65,7 @@ func New() *Provider {
 		AuthURL:  "https://accounts.google.com/o/oauth2/v2/auth",
 		TokenURL: "https://oauth2.googleapis.com/token",
 		API:      "https://www.googleapis.com/",
+		People:   "https://people.googleapis.com/",
 		Poll:     time.Minute,
 	}
 }
@@ -70,7 +73,7 @@ func New() *Provider {
 func (*Provider) Info() provider.Info {
 	return provider.Info{
 		Type: Type, Name: "Google",
-		Methods: []provider.AuthMethod{{ID: "oauth", Name: "Google account", Description: "Gmail and Google Calendar; approve in the browser"}},
+		Methods: []provider.AuthMethod{{ID: "oauth", Name: "Google account", Description: "Gmail, Google Calendar and Contacts; approve in the browser"}},
 		Caps:    []provider.Capability{provider.CapMail, provider.CapCalendar},
 	}
 }
@@ -109,8 +112,8 @@ func (l *login) prevParam(k string) string {
 func (l *login) clientStep(errMsg string) provider.Step {
 	return provider.Step{
 		Title: "Google — OAuth client",
-		Message: "This build has no Google OAuth client. In console.cloud.google.com create a project, enable the Gmail API and the " +
-			"Google Calendar API, set up the OAuth consent screen (add yourself as a test user) and create an OAuth client ID " +
+		Message: "This build has no Google OAuth client. In console.cloud.google.com create a project, enable the Gmail API, the " +
+			"Google Calendar API and the People API, set up the OAuth consent screen (add yourself as a test user) and create an OAuth client ID " +
 			"of type \"Desktop app\".",
 		Error: errMsg,
 		Fields: []provider.Field{
@@ -137,7 +140,7 @@ func (l *login) authURL() string {
 func (l *login) waitStep(errMsg string) provider.Step {
 	return provider.Step{
 		Title:   "Google — approve",
-		Message: "Choose your account and allow access to mail and calendar in the browser. If the page you land on does not open, copy its full address here.",
+		Message: "Choose your account and allow access to mail, calendar and contacts in the browser. If the page you land on does not open, copy its full address here.",
 		Error:   errMsg,
 		OpenURL: l.authURL(),
 		Fields:  []provider.Field{{Key: "callback", Label: "Address after approving", Optional: true}},

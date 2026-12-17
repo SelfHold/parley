@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -20,11 +22,15 @@ import 'player.dart';
 /// Loads a media ref of an account and builds with its bytes (null while
 /// loading or when it failed).
 class MediaBytes extends StatefulWidget {
-  const MediaBytes({super.key, required this.account, required this.ref, required this.builder, this.maxBytes = 0});
+  const MediaBytes({super.key, required this.account, required this.ref, required this.builder, this.maxBytes = 0, this.track = false});
 
   final String account;
   final String ref;
   final int maxBytes;
+
+  /// Download it with progress ([MediaStore.download]): a large file the
+  /// user waits for.
+  final bool track;
   final Widget Function(BuildContext context, Uint8List? data, bool failed) builder;
 
   @override
@@ -59,7 +65,7 @@ class _MediaBytesState extends State<MediaBytes> {
     if (_data != null) return;
     final ref = widget.ref;
     _media
-        .load(widget.account, ref, maxBytes: widget.maxBytes)
+        .load(widget.account, ref, maxBytes: widget.maxBytes, track: widget.track)
         .then(
           (d) {
             if (!mounted || ref != widget.ref) return;
@@ -134,6 +140,25 @@ String formatDuration(int ms) {
 
 /// The attachments of a message: pictures and videos as previews, other
 /// files as rows; a tap opens them.
+/// Tells the message around which attachment a pointer went down on, so
+/// that its menu (right click, long press) is that attachment's: the
+/// attachment hears the pointer before the message does.
+class AttachmentPointer extends InheritedWidget {
+  const AttachmentPointer({super.key, required this.onDown, required super.child});
+
+  final ValueChanged<pb.Attachment> onDown;
+
+  @override
+  bool updateShouldNotify(AttachmentPointer old) => false;
+}
+
+/// [child] reporting pointers to the [AttachmentPointer] above, if any.
+Widget _pointed(BuildContext context, pb.Attachment a, Widget child) {
+  final scope = context.getInheritedWidgetOfExactType<AttachmentPointer>();
+  if (scope == null) return child;
+  return Listener(onPointerDown: (_) => scope.onDown(a), child: child);
+}
+
 class MessageAttachments extends StatelessWidget {
   const MessageAttachments({super.key, required this.message, this.maxWidth = 320});
 
@@ -163,9 +188,13 @@ class MessageAttachments extends StatelessWidget {
                 runSpacing: gap,
                 children: [
                   for (final (i, a) in grid.indexed)
-                    i == 0 && grid.length.isOdd
-                        ? _Preview(account: m.accountId, attachment: a, maxWidth: cell * 2 + gap, cell: (cell * 2 + gap, cell))
-                        : _Preview(account: m.accountId, attachment: a, maxWidth: cell, cell: (cell, cell)),
+                    _pointed(
+                      context,
+                      a,
+                      i == 0 && grid.length.isOdd
+                          ? _Preview(account: m.accountId, attachment: a, maxWidth: cell * 2 + gap, cell: (cell * 2 + gap, cell))
+                          : _Preview(account: m.accountId, attachment: a, maxWidth: cell, cell: (cell, cell)),
+                    ),
                 ],
               ),
             ),
@@ -174,14 +203,14 @@ class MessageAttachments extends StatelessWidget {
           if (grid.contains(a))
             const SizedBox.shrink()
           else if (playable(a))
-            AudioAttachment(account: m.accountId, attachment: a, name: attachmentFileName(a), width: maxWidth.clamp(200, 320))
+            _pointed(context, a, AudioAttachment(account: m.accountId, attachment: a, name: attachmentFileName(a), width: maxWidth.clamp(200, 320)))
           else if (_visual(a))
             Padding(
               padding: const EdgeInsets.only(top: 4, bottom: 2),
-              child: _Preview(account: m.accountId, attachment: a, maxWidth: maxWidth),
+              child: _pointed(context, a, _Preview(account: m.accountId, attachment: a, maxWidth: maxWidth)),
             )
           else
-            _FileRow(account: m.accountId, attachment: a),
+            _pointed(context, a, _FileRow(account: m.accountId, attachment: a)),
       ],
     );
   }
@@ -217,40 +246,68 @@ class _PreviewState extends State<_Preview> {
     final media = context.read<MessengerCubit>().media;
     final settings = AppSettings.instance;
     final auto = sticker || (video ? settings.autoVideo != VideoAuto.none : settings.autoPhotos);
-    final badge = video && a.durationMs > 0 ? formatDuration(a.durationMs) : null;
+    final duration = video && a.durationMs > 0 ? formatDuration(a.durationMs) : null;
+    final size = a.size > 0 ? formatSize(a.size.toInt()) : null;
     if (!auto && !_asked && media.peek(account, a.thumb) == null) {
+      void ask() => setState(() => _asked = true);
       return HmPhoto(
         image: null,
-        download: true,
         width: cell?.$1.round() ?? a.width,
         height: cell?.$2.round() ?? a.height,
         maxWidth: cell?.$1 ?? side,
         maxHeight: cell?.$2 ?? 360,
-        badge: badge ?? (a.size > 0 ? formatSize(a.size.toInt()) : null),
-        onTap: () => setState(() => _asked = true),
+        badge: [?duration, ?size].join(' · '),
+        center: HmDownloadButton(state: HmDownload.idle, size: 44, overlay: true, onTap: ask),
+        onTap: ask,
       );
     }
     if (video && settings.autoVideo == VideoAuto.full) media.prefetch(account, a.ref, size: a.size.toInt());
+    final open = sticker || a.ref.isEmpty
+        ? null
+        : video
+        ? () => showVideoPlayer(context, account, a, attachmentFileName(a))
+        : () => showImageViewer(context, account, a);
     return MediaBytes(
       account: account,
       ref: a.thumb,
       maxBytes: 8 << 20,
-      builder: (context, data, failed) => HmPhoto(
-        image: data == null ? null : MemoryImage(data),
-        failed: failed,
-        width: cell?.$1.round() ?? a.width,
-        height: cell?.$2.round() ?? a.height,
-        maxWidth: cell?.$1 ?? side,
-        maxHeight: cell?.$2 ?? (sticker ? 160 : 360),
-        plain: sticker,
-        play: video,
-        badge: badge,
-        onTap: sticker || a.ref.isEmpty
-            ? null
-            : video
-            ? () => showVideoPlayer(context, account, a, attachmentFileName(a))
-            : () => showImageViewer(context, account, a),
-      ),
+      builder: (context, data, failed) {
+        HmPhoto photo({Widget? center, String? badge}) => HmPhoto(
+          image: data == null ? null : MemoryImage(data),
+          failed: failed,
+          width: cell?.$1.round() ?? a.width,
+          height: cell?.$2.round() ?? a.height,
+          maxWidth: cell?.$1 ?? side,
+          maxHeight: cell?.$2 ?? (sticker ? 160 : 360),
+          plain: sticker,
+          play: video && center == null,
+          badge: badge,
+          center: center,
+          onTap: open,
+        );
+        if (sticker || a.ref.isEmpty) return photo(badge: duration);
+        // The file itself, as in Telegram: a video downloads with its
+        // button (a tap elsewhere plays it while it downloads); a picture
+        // shows the progress while the viewer or a save fetches it.
+        return AttachmentDownload(
+          account: account,
+          attachment: a,
+          builder: (context, d, done) {
+            if (d != null) {
+              return photo(
+                center: HmDownloadButton(state: HmDownload.running, progress: d.value.fraction, size: 44, overlay: true, onTap: d.cancel),
+                badge: downloadText(d.value, a.size.toInt()),
+              );
+            }
+            if (!video) return photo(badge: duration);
+            if (done) return photo(badge: duration);
+            return photo(
+              center: HmDownloadButton(state: HmDownload.idle, size: 44, overlay: true, onTap: () => downloadAttachment(context, account, a)),
+              badge: [?duration, ?size].join(' · '),
+            );
+          },
+        );
+      },
     );
   }
 }
@@ -267,27 +324,44 @@ class _FileRow extends StatelessWidget {
     final (name, size) = attachmentText(a);
     final detail = [if (a.durationMs > 0) formatDuration(a.durationMs), if (size.isNotEmpty) size].join(' · ');
     if (a.ref.isEmpty) return HmAttachment(icon: attachmentIcon(a.kind), name: name, detail: detail);
-    final row = HmAttachment(
-      icon: attachmentIcon(a.kind),
-      name: name,
-      detail: detail,
-      trailing: HmIconButton(
-        dense: true,
-        icon: Icons.download_outlined,
-        label: canAskSavePath ? tr('Save as…', 'Сохранить как…') : tr('Save to Downloads', 'Сохранить в «Загрузки»'),
-        onPressed: () => saveAttachment(context, account, a, ask: true),
+    void open() =>
+        a.kind == pb.AttachmentKind.ATTACHMENT_KIND_VIDEO ? showVideoPlayer(context, account, a, attachmentFileName(a)) : openAttachment(context, account, a);
+    // As in Telegram: a round button downloads, shows the progress and
+    // cancels; once the file is here the row opens it at once.
+    final row = AttachmentDownload(
+      account: account,
+      attachment: a,
+      builder: (context, d, done) => HmAttachment(
+        icon: attachmentIcon(a.kind),
+        name: name,
+        detail: d == null ? detail : downloadText(d.value, a.size.toInt()),
+        leading: HmDownloadButton(
+          state: downloadState(d, done),
+          progress: d?.value.fraction,
+          doneIcon: attachmentIcon(a.kind),
+          size: 32,
+          onTap: d != null
+              ? d.cancel
+              : done
+              ? open
+              : () => downloadAttachment(context, account, a),
+        ),
+        trailing: HmIconButton(
+          dense: true,
+          icon: Icons.save_alt,
+          label: canAskSavePath ? tr('Save as…', 'Сохранить как…') : tr('Save to Downloads', 'Сохранить в «Загрузки»'),
+          onPressed: () => saveAttachment(context, account, a, ask: true),
+        ),
       ),
     );
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
-        onTap: a.kind == pb.AttachmentKind.ATTACHMENT_KIND_VIDEO
-            ? () => showVideoPlayer(context, account, a, attachmentFileName(a))
-            : () => openAttachment(context, account, a),
-        onLongPress: () => saveAttachment(context, account, a),
-        onSecondaryTap: () => saveAttachment(context, account, a),
+        onTap: open,
+        // A right click or a hold opens the message's menu with this file's
+        // actions (MessageTile).
         child: Tooltip(
-          message: tr('Open · right click or hold to save to Downloads', 'Открыть · правый клик или удержание — сохранить в «Загрузки»'),
+          message: tr('Open · right click or hold for more', 'Открыть · правый клик или удержание — ещё'),
           waitDuration: const Duration(seconds: 1),
           child: row,
         ),
@@ -295,6 +369,66 @@ class _FileRow extends StatelessWidget {
     );
   }
 }
+
+/// Builds with where the download of an attachment is: running (with its
+/// progress) or done in this run; rebuilt as that changes.
+class AttachmentDownload extends StatelessWidget {
+  const AttachmentDownload({super.key, required this.account, required this.attachment, required this.builder});
+
+  final String account;
+  final pb.Attachment attachment;
+  final Widget Function(BuildContext context, MediaDownload? running, bool done) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    // None above (a widget shown on its own): nothing downloads.
+    final media = context.read<MessengerCubit?>()?.media;
+    if (media == null) return builder(context, null, false);
+    return ListenableBuilder(
+      listenable: media,
+      builder: (context, _) {
+        final d = media.downloading(account, attachment.ref);
+        final done = media.downloaded(account, attachment.ref) != null;
+        if (d == null) return builder(context, null, done);
+        return ValueListenableBuilder<MediaProgress>(valueListenable: d, builder: (context, _, _) => builder(context, d, done));
+      },
+    );
+  }
+}
+
+/// The state of a [HmDownloadButton] for a download.
+HmDownload downloadState(MediaDownload? running, bool done) => running != null
+    ? HmDownload.running
+    : done
+    ? HmDownload.done
+    : HmDownload.idle;
+
+/// "1.2 MB / 5.0 MB" of a running download; [size] when the core has not
+/// told the size.
+String downloadText(MediaProgress p, int size) {
+  final total = p.total > 0 ? p.total : size;
+  return total > 0 ? '${formatSize(p.done)} / ${formatSize(total)}' : formatSize(p.done);
+}
+
+/// The file of an attachment, downloaded with progress; null after an
+/// error (told the user) or a cancel.
+Future<File?> attachmentFile(BuildContext context, String account, pb.Attachment a) async {
+  final media = context.read<MessengerCubit>().media;
+  try {
+    final f = await media.toFile(account, a.ref, attachmentFileName(a), size: a.size.toInt());
+    if (f == null) Toasts.error(tr('Could not download the file', 'Не удалось скачать файл'));
+    return f;
+  } on MediaTooLarge {
+    Toasts.error(tr('The file is too large', 'Файл слишком большой'));
+  } on MediaCancelled {
+    // the user stopped it
+  }
+  return null;
+}
+
+/// Downloads an attachment for later (the button of a file, as in
+/// Telegram); it opens at once afterwards.
+Future<void> downloadAttachment(BuildContext context, String account, pb.Attachment a) => attachmentFile(context, account, a);
 
 /// A file name for an attachment that has none of its own.
 String attachmentFileName(pb.Attachment a) {
@@ -316,19 +450,49 @@ String attachmentFileName(pb.Attachment a) {
 /// Downloads an attachment and opens it with the system's app.
 Future<void> openAttachment(BuildContext context, String account, pb.Attachment a) async {
   final media = context.read<MessengerCubit>().media;
-  Toasts.show(tr('Opening…', 'Открываю…'), detail: attachmentFileName(a));
+  if (media.downloaded(account, a.ref) == null) Toasts.show(tr('Opening…', 'Открываю…'), detail: attachmentFileName(a));
+  final f = await attachmentFile(context, account, a);
+  if (f == null) return;
+  final r = await OpenFilex.open(f.path, type: a.mime.isEmpty ? null : a.mime);
+  if (r.type != ResultType.done) Toasts.error(tr('No app to open it', 'Нет приложения, чтобы открыть'), r.message);
+}
+
+/// Offers an attachment to other apps through the system's share sheet
+/// ([canShareFiles]).
+Future<void> shareAttachment(BuildContext context, String account, pb.Attachment a) async {
+  final f = await attachmentFile(context, account, a);
+  if (f == null) return;
   try {
-    final f = await media.toFile(account, a.ref, attachmentFileName(a));
-    if (f == null) {
-      Toasts.error(tr('Could not download the file', 'Не удалось скачать файл'));
-      return;
-    }
-    final r = await OpenFilex.open(f.path, type: a.mime.isEmpty ? null : a.mime);
-    if (r.type != ResultType.done) Toasts.error(tr('No app to open it', 'Нет приложения, чтобы открыть'), r.message);
-  } on MediaTooLarge {
-    Toasts.error(tr('The file is too large', 'Файл слишком большой'));
+    await shareFile(f.path, a.mime);
+  } catch (e) {
+    Toasts.error(tr('Could not share the file', 'Не удалось поделиться файлом'), '$e');
   }
 }
+
+/// Puts an attachment on the clipboard ([canCopyFiles]): a picture pastes
+/// as a picture, any file into a file manager.
+Future<void> copyAttachment(BuildContext context, String account, pb.Attachment a) async {
+  final image = a.kind == pb.AttachmentKind.ATTACHMENT_KIND_IMAGE;
+  final f = await attachmentFile(context, account, a);
+  if (f == null) return;
+  try {
+    if (await copyFileToClipboard(f.path, image: image)) {
+      Toasts.success(image ? tr('Image copied', 'Изображение скопировано') : tr('File copied', 'Файл скопирован'));
+    } else {
+      Toasts.error(tr('Could not copy', 'Не удалось скопировать'));
+    }
+  } catch (e) {
+    Toasts.error(tr('Could not copy', 'Не удалось скопировать'), '$e');
+  }
+}
+
+/// Opens an attachment in the app: a picture in the viewer, a video in the
+/// player, anything else with the system's app.
+Future<void> openAttachmentHere(BuildContext context, String account, pb.Attachment a) => switch (a.kind) {
+  pb.AttachmentKind.ATTACHMENT_KIND_IMAGE => showImageViewer(context, account, a),
+  pb.AttachmentKind.ATTACHMENT_KIND_VIDEO => showVideoPlayer(context, account, a, attachmentFileName(a)),
+  _ => openAttachment(context, account, a),
+};
 
 /// Saves an attachment to Downloads; with [ask] (desktops) the user picks
 /// where.
@@ -340,9 +504,9 @@ Future<void> saveAttachment(BuildContext context, String account, pb.Attachment 
     path = await askSavePath(name, directory: await MediaStore.downloadsDir());
     if (path == null) return; // cancelled
   }
-  if (a.size > MediaStore.prefetchMax) Toasts.show(tr('Downloading…', 'Скачиваю…'), detail: name);
+  if (a.size > MediaStore.prefetchMax && media.downloaded(account, a.ref) == null) Toasts.show(tr('Downloading…', 'Скачиваю…'), detail: name);
   try {
-    final where = await media.save(account, a.ref, name, path: path, mime: a.mime);
+    final where = await media.save(account, a.ref, name, path: path, mime: a.mime, size: a.size.toInt());
     if (where == null) {
       Toasts.error(tr('Could not download the file', 'Не удалось скачать файл'));
     } else {
@@ -350,6 +514,8 @@ Future<void> saveAttachment(BuildContext context, String account, pb.Attachment 
     }
   } on MediaTooLarge {
     Toasts.error(tr('The file is too large', 'Файл слишком большой'));
+  } on MediaCancelled {
+    // the user stopped it
   } catch (e) {
     Toasts.error(tr('Could not save the file', 'Не удалось сохранить файл'), '$e');
   }
@@ -575,25 +741,52 @@ class _ViewerPageState extends State<_ViewerPage> {
       account: widget.account,
       ref: a.ref,
       maxBytes: 32 << 20,
-      // The preview stays until the full picture arrives.
+      track: true,
+      // The preview stays until the full picture arrives, with the
+      // progress over it.
       builder: (context, full, failed) => MediaBytes(
         account: widget.account,
         ref: a.thumb,
         builder: (context, thumb, _) {
           final data = full ?? thumb;
+          final progress = full != null || failed
+              ? null
+              : AttachmentDownload(
+                  account: widget.account,
+                  attachment: a,
+                  builder: (context, d, _) => d == null
+                      ? const SizedBox.shrink()
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            HmDownloadButton(state: HmDownload.running, progress: d.value.fraction, size: 52, overlay: true, onTap: d.cancel),
+                            const SizedBox(height: 8),
+                            Text(downloadText(d.value, a.size.toInt()), style: HmText.footer),
+                          ],
+                        ),
+                );
           if (data == null) {
-            return Center(child: failed ? Text(tr('Could not load the picture', 'Не удалось загрузить картинку'), style: HmText.small) : const HmSpinner());
+            return Center(
+              child: failed ? Text(tr('Could not load the picture', 'Не удалось загрузить картинку'), style: HmText.small) : progress ?? const HmSpinner(),
+            );
           }
-          return InteractiveViewer(
-            transformationController: _transform,
-            maxScale: 8,
-            panEnabled: _zoomed, // not zoomed in, a drag turns the page
-            child: Center(
-              child: GestureDetector(
-                onTap: () {}, // a tap on the picture does not close
-                child: Image.memory(data, gaplessPlayback: true, filterQuality: FilterQuality.high),
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: InteractiveViewer(
+                  transformationController: _transform,
+                  maxScale: 8,
+                  panEnabled: _zoomed, // not zoomed in, a drag turns the page
+                  child: Center(
+                    child: GestureDetector(
+                      onTap: () {}, // a tap on the picture does not close
+                      child: Image.memory(data, gaplessPlayback: true, filterQuality: FilterQuality.high),
+                    ),
+                  ),
+                ),
               ),
-            ),
+              if (progress != null) Center(child: progress),
+            ],
           );
         },
       ),

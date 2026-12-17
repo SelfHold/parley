@@ -10,6 +10,22 @@ import '../core/core_cubit.dart';
 import '../core/messenger_cubit.dart';
 import 'messages.dart';
 
+/// Sends [r], a message with files, through SendFiles: [onProgress] hears
+/// how many bytes of them (of all together) went up so far. Returns the
+/// message as Send would.
+Future<pb.Message> sendFiles(pb.ParleyClient api, pb.SendRequest r, {void Function(int done, int total)? onProgress}) async {
+  pb.Message? m;
+  await for (final p in api.sendFiles(r)) {
+    if (p.last) {
+      m = p.message;
+    } else {
+      onProgress?.call(p.done.toInt(), p.total.toInt());
+    }
+  }
+  if (m == null) throw StateError('SendFiles ended without the message');
+  return m;
+}
+
 /// Files to send as the request carries them.
 List<pb.OutFile> outFiles(List<LocalFile> files) => [for (final f in files) pb.OutFile(name: f.name, mime: f.mime, data: f.data)];
 
@@ -27,6 +43,10 @@ class ChatState extends Equatable {
     this.editing,
     this.selected = const {},
     this.online = const {},
+    this.quotes = const {},
+    this.jump,
+    this.jumpRev = 0,
+    this.flash,
     this.rev = 0,
   });
 
@@ -58,9 +78,24 @@ class ChatState extends Equatable {
   /// Group chats: ids of the people the member list last reported online
   /// (CAPABILITY_MENTIONS; refreshed while the chat is open).
   final Set<String> online;
+
+  /// Originals of replies older than what is loaded, fetched one by one
+  /// (CAPABILITY_GET_MESSAGE), by id.
+  final Map<String, pb.Message> quotes;
+
+  /// The message the view scrolls to ([ChatCubit.jumpTo]); each jump
+  /// raises [jumpRev], also to the same message again.
+  final String? jump;
+  final int jumpRev;
+
+  /// The message shown highlighted for a moment after a jump.
+  final String? flash;
   final int rev;
 
   pb.Message? byId(String id) => messages.where((m) => m.id == id).firstOrNull;
+
+  /// The message a reply answers: loaded, or fetched on its own.
+  pb.Message? quoted(String id) => byId(id) ?? quotes[id];
 
   ChatState copyWith({
     List<pb.Message>? messages,
@@ -75,6 +110,11 @@ class ChatState extends Equatable {
     pb.Message? editing,
     Set<String>? selected,
     Set<String>? online,
+    Map<String, pb.Message>? quotes,
+    String? jump,
+    int? jumpRev,
+    String? flash,
+    bool clearFlash = false,
     bool clearError = false,
     bool clearReply = false,
     bool clearEdit = false,
@@ -91,6 +131,10 @@ class ChatState extends Equatable {
     editing: clearEdit ? null : editing ?? this.editing,
     selected: selected ?? this.selected,
     online: online ?? this.online,
+    quotes: quotes ?? this.quotes,
+    jump: jump ?? this.jump,
+    jumpRev: jumpRev ?? this.jumpRev,
+    flash: clearFlash ? null : flash ?? this.flash,
     rev: rev + 1,
   );
 
@@ -114,6 +158,14 @@ class ChatCubit extends Cubit<ChatState> {
       }
     });
     load();
+    // A message link: the chat opens at its message.
+    _jumpSub = _messenger.jumps.listen((k) {
+      if (k != key) return;
+      final id = _messenger.takeJump(key);
+      if (id != null) unawaited(jumpTo(id));
+    });
+    final first = _messenger.takeJump(key);
+    if (first != null) unawaited(jumpTo(first));
     final account = _messenger.state.accounts.where((a) => a.id == key.account).firstOrNull;
     final chat = _messenger.state.chats[key];
     final people = chat?.kind == pb.ChatKind.CHAT_KIND_GROUP || chat?.kind == pb.ChatKind.CHAT_KIND_DIRECT && !chat!.saved;
@@ -149,6 +201,9 @@ class ChatCubit extends Cubit<ChatState> {
   final ChatKey key;
   late final StreamSubscription<pb.Event> _eventSub;
   late final StreamSubscription<CoreState> _coreSub;
+  late final StreamSubscription<ChatKey> _jumpSub;
+  Timer? _flashTimer;
+  final _askedQuotes = <String>{};
   int _session = 0;
   Timer? _readTimer;
   Timer? _reloadTimer;
@@ -205,6 +260,51 @@ class ChatCubit extends Cubit<ChatState> {
     }
   }
 
+  /// How many older pages a jump loads at most, looking for its message.
+  static const _jumpPages = 20;
+
+  /// Shows message [id]: loads older pages until it is there (at most
+  /// [_jumpPages]), then has the view scroll to it and highlights it.
+  /// False when it was not found (deleted, or too far back).
+  Future<bool> jumpTo(String id) async {
+    var pages = 0;
+    try {
+      while (!isClosed) {
+        if (state.loading || state.stale || state.older) {
+          await stream.firstWhere((s) => !s.loading && !s.stale && !s.older);
+          continue;
+        }
+        if (state.byId(id) != null) break;
+        if (!state.more || pages >= _jumpPages) return false;
+        pages++;
+        await loadOlder();
+      }
+    } on StateError {
+      return false; // closed while waiting
+    }
+    if (isClosed) return false;
+    emit(state.copyWith(jump: id, jumpRev: state.jumpRev + 1, flash: id));
+    _flashTimer?.cancel();
+    _flashTimer = Timer(const Duration(milliseconds: 1600), () {
+      if (!isClosed) emit(state.copyWith(clearFlash: true));
+    });
+    return true;
+  }
+
+  /// Fetches the original of a reply that is not loaded, once
+  /// (CAPABILITY_GET_MESSAGE); [ChatState.quoted] has it then.
+  Future<void> wantQuote(String id) async {
+    if (id.isEmpty || state.quoted(id) != null || !_askedQuotes.add(id)) return;
+    final account = _messenger.state.account(key.account);
+    if (!(account?.capabilities ?? const []).contains(pb.Capability.CAPABILITY_GET_MESSAGE)) return;
+    try {
+      final m = await _api.getMessage(pb.GetMessageRequest(accountId: key.account, chatId: key.chat, id: id));
+      if (!isClosed) emit(state.copyWith(quotes: {...state.quotes, id: m}));
+    } catch (_) {
+      // Deleted or out of reach: the quote stays generic.
+    }
+  }
+
   /// Replies to [m] (null: cancels), quoting [quote] of its text.
   void reply(pb.Message? m, {String? quote}) {
     final q = quote?.trim();
@@ -250,21 +350,26 @@ class ChatCubit extends Cubit<ChatState> {
     if (state.selected.isNotEmpty) emit(state.copyWith(selected: const {}));
   }
 
-  /// Sends [text] with [files] (its caption then); throws so the composer
-  /// can keep both on failure.
-  Future<void> send(String text, {List<LocalFile> files = const [], List<pb.Mention> mentions = const []}) async {
+  /// Sends [text] with [files] (its caption then), telling [onProgress]
+  /// how far the files are; throws so the composer can keep both on
+  /// failure.
+  Future<void> send(
+    String text, {
+    List<LocalFile> files = const [],
+    List<pb.Mention> mentions = const [],
+    void Function(int done, int total)? onProgress,
+  }) async {
     final reply = state.replyTo;
-    final m = await _api.send(
-      pb.SendRequest(
-        accountId: key.account,
-        chatId: key.chat,
-        text: text,
-        replyToId: reply?.id ?? '',
-        quote: state.quote ?? '',
-        files: outFiles(files),
-        mentions: mentions,
-      ),
+    final r = pb.SendRequest(
+      accountId: key.account,
+      chatId: key.chat,
+      text: text,
+      replyToId: reply?.id ?? '',
+      quote: state.quote ?? '',
+      files: outFiles(files),
+      mentions: mentions,
     );
+    final m = files.isEmpty ? await _api.send(r) : await sendFiles(_api, r, onProgress: onProgress);
     if (isClosed) return;
     // Empty: the messenger does not echo what was sent; it comes as an event.
     if (m.id.isNotEmpty) _put(m);
@@ -419,6 +524,8 @@ class ChatCubit extends Cubit<ChatState> {
     _readTimer?.cancel();
     _reloadTimer?.cancel();
     _presenceTimer?.cancel();
+    _flashTimer?.cancel();
+    await _jumpSub.cancel();
     await _eventSub.cancel();
     await _coreSub.cancel();
     return super.close();

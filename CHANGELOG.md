@@ -8,10 +8,108 @@ Before 1.0.0 the vault and cache formats and the gRPC API may change between min
 
 ## [Unreleased]
 
+### Added
+
+- **Downloading media as in Telegram**, in every messenger (Telegram, Slack, VK Teams, VK). A file
+  has a round button: an arrow downloads it, a ring fills with the progress and its cross
+  cancels, and once the file is here the button turns into its icon and the row opens it at
+  once. Videos get the same button over their preview, and pictures that are not loaded
+  automatically get an arrow. The progress (with "1.2 MB / 5.0 MB") also shows while a file
+  opens, saves, plays (voice and audio, where the play button turns into the ring), in the
+  picture viewer and in the video player. Downloads are kept for the rest of the run. The
+  Demo messenger has slow text files to try it out. New streaming RPC `MediaDownload`.
+- **Upload progress** when sending files and pictures, in every messenger: under the files in
+  the composer, "Uploading 2.1 MB of 6.8 MB · 31%" over a bar, then "Sending…" while the
+  messenger makes the message. In the Demo messenger files take a moment to go up, to try it
+  out. New streaming RPC `SendFiles`.
+
+## [0.6.0] - 2026-12-13
+
+### Added
+
+- **Contacts.** A new section shows the contacts of every Google and Telegram account, and on
+  Android the phone book, as one list of people: entries that share a phone number or an
+  e-mail address are one person, with every number and address and the places they are saved
+  in. From a person: write in a messenger, write mail, call (Android). Search by name,
+  organization, address or digits of a number. New RPCs `Contacts`, `SaveContact`,
+  `CreateContact`, `DeleteContact`; `CAPABILITY_CONTACTS`, `CAPABILITY_EDIT_CONTACTS`,
+  `KIND_CONTACTS`.
+- **Contacts can be created, changed and deleted** in Google (People API), Telegram and the phone
+  book. A new contact is saved where you tick, in one place or several at once; the editor says
+  before saving what each place keeps (Telegram: names and one number, only for a number on
+  Telegram) and names the places that failed.
+- **Phone book sync on Android** (Settings, off by default): the phone book's contacts join
+  the list, and the people only your accounts know are added to the phone book under a
+  "Parley" account, so the dialer and other apps see them. Turning it off removes them.
+- `parley contacts` in the CLI.
+
+### Changed
+
+- **Google asks for access to contacts.** Accounts added earlier must sign in again to show
+  their contacts; until then Contacts says so for that account. Mail and calendars keep
+  working. A self-built OAuth client needs the People API enabled.
+
+## [0.5.0] - 2026-12-11
+
+### Added
+
+- **Replies lead to what they answer.** A click on the quote of a reply scrolls the chat to
+  the original and highlights it, loading older messages as far as needed. A reply to a message
+  older than what is loaded shows its sender and text instead of "an earlier message"
+  (Telegram, Demo). New RPC `GetMessage`, `CAPABILITY_GET_MESSAGE`.
+- **Forwards lead to their source.** A click on "Forwarded from …" opens the original: the
+  channel post or the message it was saved from, or the chat with its author (Telegram, Demo).
+  Message links (`t.me/name/123`, `t.me/c/…/123`, `tg://privatepost`) open their chat at
+  that message. New `Message.forwarded_link`, `LinkTarget.message_id`.
+- **A formatting bar in the composer.** The "text style" button next to the paper clip opens
+  a bar for bold, italic, underline, strikethrough, spoiler, links, headings, numbered and
+  bulleted lists, quotes, code and code blocks; a second click takes a style off. Ctrl+B, I, U,
+  K, Shift+X and Shift+C do the same (Telegram, Slack, VK Teams, Demo). New
+  `CAPABILITY_FORMAT`.
+- **A menu for media.** A right click (or a hold) on a picture, video, voice message or file
+  opens a menu for it, as in Telegram: open or play, open in another app, copy the image or file
+  (Linux: it pastes into chats, editors and file managers), share (Android: the system's
+  share sheet), save to Downloads, save as, and forward it alone; the message's own actions
+  follow. In every messenger.
+- **Forwards carry files to other messengers.** Forwarding to another account or messenger
+  sends the pictures and files again as files where that chat takes files, instead of only
+  their names (up to 100 MB per message).
+- **Media in Telegram rich messages.** Photos, videos and files inside a rich message show as
+  its attachments, with their captions in the text.
+- **A person's profile from a group.** A click on a sender's name or avatar in a group, a
+  thread or a topic opens their profile, with a "Message" button that opens the direct chat
+  with them (Telegram, Slack, VK, VK Teams, Demo). New RPC `DirectChat`,
+  `CAPABILITY_DIRECT`.
+
+### Fixed
+
+- **A right click on a file no longer saves it at once.** It saved the file to Downloads and
+  opened the message menu at the same time; a hold on a file on a phone saved it too.
+- **Telegram rich messages show their text.** Messages written with Telegram's rich layout
+  (numbered and bulleted lists, checklists, headings, tables) showed up as an empty bubble.
+  Their content is now shown with its formatting, lists indented.
+- **Videos play smoothly on Linux.** The player could not get a GPU context on Flutter 3.50 and
+  drew every frame on the CPU, so videos stuttered and showed at most 1080p. It renders on the
+  GPU again, with VA-API decoding straight to the GPU. Patched copy of `media_kit_video` in
+  `app/packages/`.
+
+## [0.4.1] - 2026-12-09
+
+### Fixed
+
+- **The Linux window no longer freezes.** The app runs on Wayland now (XWayland was preferred
+  before). On XWayland, GNOME at times stopped showing the window's new frames: the app worked
+  and answered clicks, but the window kept its old picture until restart. `GDK_BACKEND=x11`
+  brings XWayland back.
+
 ## [0.4.0] - 2026-12-08
 
 ### Added
 
+- **Freeze reports (desktop).** When the window stops answering, `parley.log` and the Log
+  screen say which part stood still (the UI thread or the drawing of frames), for how
+  long, and what was open then: section, chat, dialog, window state and the core's events of the
+  last 10 seconds.
 - **macOS app.** `make build-mac` builds `Parley.app` (Apple silicon and Intel) with the core
   inside; `make package-mac` makes a disk image.
 - **Polls (Telegram).** A poll or quiz shows its question and options instead of "[poll] …".
@@ -138,7 +236,10 @@ First version (not published as a release).
   Arch packages) and Android (foreground service with notifications). English and Russian
   UI. A Demo messenger (`make run-demo`) and a debug CLI `parley`.
 
-[Unreleased]: https://github.com/SelfHold/parley/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/SelfHold/parley/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/SelfHold/parley/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/SelfHold/parley/compare/v0.4.1...v0.5.0
+[0.4.1]: https://github.com/SelfHold/parley/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/SelfHold/parley/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/SelfHold/parley/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/SelfHold/parley/compare/v0.2.0...v0.3.0

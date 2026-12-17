@@ -17,12 +17,13 @@ import '../common/hm.dart';
 import '../core/core_cubit.dart';
 import '../core/messenger_cubit.dart';
 import 'attach.dart';
-import 'chat_cubit.dart' show outFiles;
+import 'chat_cubit.dart' show outFiles, sendFiles;
 import 'chat_view.dart';
 import 'viewers.dart';
 import 'forward.dart';
 import 'media.dart' show PhotoGallery;
 import 'messages.dart';
+import 'profile_view.dart';
 import 'mentions.dart';
 
 /// Opens the thread under [root]: next to the chat on desktops, as its
@@ -151,11 +152,16 @@ class ThreadCubit extends Cubit<ThreadState> {
     }
   }
 
-  /// Sends [text] into the thread; throws so the composer keeps the text.
-  Future<void> send(String text, {List<LocalFile> files = const [], List<pb.Mention> mentions = const []}) async {
-    final m = await _api.send(
-      pb.SendRequest(accountId: key.account, chatId: key.chat, text: text, threadId: key.thread, files: outFiles(files), mentions: mentions),
-    );
+  /// Sends [text] into the thread, telling [onProgress] how far its
+  /// [files] are; throws so the composer keeps the text.
+  Future<void> send(
+    String text, {
+    List<LocalFile> files = const [],
+    List<pb.Mention> mentions = const [],
+    void Function(int done, int total)? onProgress,
+  }) async {
+    final r = pb.SendRequest(accountId: key.account, chatId: key.chat, text: text, threadId: key.thread, files: outFiles(files), mentions: mentions);
+    final m = files.isEmpty ? await _api.send(r) : await sendFiles(_api, r, onProgress: onProgress);
     if (!isClosed && m.id.isNotEmpty) _put(m);
   }
 
@@ -374,6 +380,7 @@ class _ThreadBodyState extends State<_ThreadBody> {
                   gap: false,
                   onForward: () => forwardMessages(context, [m]),
                   viewers: viewersLabel(account, chat, m),
+                  onSender: direct ? null : senderOpener(context, account, m),
                 ),
                 HmServiceNote(n == 0 && !s.loading ? tr('No replies yet', 'Ответов пока нет') : '${tr('Replies', 'Ответы')}: $n'),
               ],
@@ -398,6 +405,7 @@ class _ThreadBodyState extends State<_ThreadBody> {
             // A topic's messages are the chat's own; a thread's are replies.
             onDelete: canDeleteMessage(account, chat, m, thread: inThread) ? () => deleteMessages(context, account, chat, [m], thread: inThread) : null,
             onForward: () => forwardMessages(context, [m], native: topic != null),
+            onSender: direct ? null : senderOpener(context, account, m),
           );
         },
       );
@@ -535,6 +543,10 @@ class _ThreadComposerState extends State<_ThreadComposer> {
     super.dispose();
   }
 
+  void _uploaded(int done, int total) {
+    if (mounted) _files.upload.value = (done: done, total: total);
+  }
+
   Future<void> _send() async {
     final text = _text.text.trim();
     final files = _files.value;
@@ -545,8 +557,9 @@ class _ThreadComposerState extends State<_ThreadComposer> {
     if (files.isNotEmpty) {
       // The files and the caption stay until they are sent.
       setState(() => _sending = true);
+      _files.upload.value = (done: 0, total: _files.bytes);
       try {
-        await cubit.send(text, files: files, mentions: _mentions?.mentionsIn(text) ?? const []);
+        await cubit.send(text, files: files, mentions: _mentions?.mentionsIn(text) ?? const [], onProgress: _uploaded);
         _mentions?.sent();
         if (!mounted) return;
         _files.value = const [];
@@ -554,7 +567,10 @@ class _ThreadComposerState extends State<_ThreadComposer> {
       } catch (e) {
         Toasts.error(tr('Not sent', 'Не отправлено'), errorText(e));
       } finally {
-        if (mounted) setState(() => _sending = false);
+        if (mounted) {
+          _files.upload.value = null;
+          setState(() => _sending = false);
+        }
       }
       return;
     }

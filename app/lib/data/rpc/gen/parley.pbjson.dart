@@ -43,6 +43,11 @@ const Capability$json = {
     {'1': 'CAPABILITY_READERS', '2': 21},
     {'1': 'CAPABILITY_LINKS', '2': 22},
     {'1': 'CAPABILITY_POLLS', '2': 23},
+    {'1': 'CAPABILITY_DIRECT', '2': 24},
+    {'1': 'CAPABILITY_GET_MESSAGE', '2': 25},
+    {'1': 'CAPABILITY_FORMAT', '2': 26},
+    {'1': 'CAPABILITY_CONTACTS', '2': 27},
+    {'1': 'CAPABILITY_EDIT_CONTACTS', '2': 28},
   ],
 };
 
@@ -58,7 +63,10 @@ final $typed_data.Uint8List capabilityDescriptor = $convert.base64Decode(
     'xFVEVfRk9SX01FEA8SFwoTQ0FQQUJJTElUWV9NRU5USU9OUxAQEhsKF0NBUEFCSUxJVFlfQ0hB'
     'VF9GT0xERVJTEBESGwoXQ0FQQUJJTElUWV9NQU5BR0VfQ0hBVFMQEhIcChhDQVBBQklMSVRZX1'
     'JFQURfUkVDRUlQVFMQExIWChJDQVBBQklMSVRZX1ZJRVdFUlMQFBIWChJDQVBBQklMSVRZX1JF'
-    'QURFUlMQFRIUChBDQVBBQklMSVRZX0xJTktTEBYSFAoQQ0FQQUJJTElUWV9QT0xMUxAX');
+    'QURFUlMQFRIUChBDQVBBQklMSVRZX0xJTktTEBYSFAoQQ0FQQUJJTElUWV9QT0xMUxAXEhUKEU'
+    'NBUEFCSUxJVFlfRElSRUNUEBgSGgoWQ0FQQUJJTElUWV9HRVRfTUVTU0FHRRAZEhUKEUNBUEFC'
+    'SUxJVFlfRk9STUFUEBoSFwoTQ0FQQUJJTElUWV9DT05UQUNUUxAbEhwKGENBUEFCSUxJVFlfRU'
+    'RJVF9DT05UQUNUUxAc');
 
 @$core.Deprecated('Use chatActionDescriptor instead')
 const ChatAction$json = {
@@ -1203,6 +1211,7 @@ const Message$json = {
       '6': '.selfhold.parley.v1.Poll',
       '10': 'poll'
     },
+    {'1': 'forwarded_link', '3': 25, '4': 1, '5': 9, '10': 'forwardedLink'},
   ],
 };
 
@@ -1222,7 +1231,8 @@ final $typed_data.Uint8List messageDescriptor = $convert.base64Decode(
     'ZvcndhcmRlZF9mcm9tGBMgASgJUg1mb3J3YXJkZWRGcm9tEhQKBXF1b3RlGBQgASgJUgVxdW90'
     'ZRI0CgZmb3JtYXQYFSADKAsyHC5zZWxmaG9sZC5wYXJsZXkudjEuVGV4dFNwYW5SBmZvcm1hdB'
     'IaCghtYXJrZG93bhgWIAEoCVIIbWFya2Rvd24SEAoDc2VxGBcgASgDUgNzZXESLAoEcG9sbBgY'
-    'IAEoCzIYLnNlbGZob2xkLnBhcmxleS52MS5Qb2xsUgRwb2xs');
+    'IAEoCzIYLnNlbGZob2xkLnBhcmxleS52MS5Qb2xsUgRwb2xsEiUKDmZvcndhcmRlZF9saW5rGB'
+    'kgASgJUg1mb3J3YXJkZWRMaW5r');
 
 @$core.Deprecated('Use textSpanDescriptor instead')
 const TextSpan$json = {
@@ -1609,6 +1619,7 @@ const LinkTarget$json = {
     },
     {'1': 'members', '3': 6, '4': 1, '5': 5, '10': 'members'},
     {'1': 'request', '3': 7, '4': 1, '5': 8, '10': 'request'},
+    {'1': 'message_id', '3': 8, '4': 1, '5': 9, '10': 'messageId'},
   ],
 };
 
@@ -1618,7 +1629,7 @@ final $typed_data.Uint8List linkTargetDescriptor = $convert.base64Decode(
     'hhdBIUCgV0aXRsZRgCIAEoCVIFdGl0bGUSFAoFYWJvdXQYAyABKAlSBWFib3V0Eh0KCmF2YXRh'
     'cl91cmwYBCABKAlSCWF2YXRhclVybBIwCgRraW5kGAUgASgOMhwuc2VsZmhvbGQucGFybGV5Ln'
     'YxLkNoYXRLaW5kUgRraW5kEhgKB21lbWJlcnMYBiABKAVSB21lbWJlcnMSGAoHcmVxdWVzdBgH'
-    'IAEoCFIHcmVxdWVzdA==');
+    'IAEoCFIHcmVxdWVzdBIdCgptZXNzYWdlX2lkGAggASgJUgltZXNzYWdlSWQ=');
 
 @$core.Deprecated('Use profileRequestDescriptor instead')
 const ProfileRequest$json = {
@@ -1633,6 +1644,20 @@ const ProfileRequest$json = {
 final $typed_data.Uint8List profileRequestDescriptor = $convert.base64Decode(
     'Cg5Qcm9maWxlUmVxdWVzdBIdCgphY2NvdW50X2lkGAEgASgJUglhY2NvdW50SWQSFwoHY2hhdF'
     '9pZBgCIAEoCVIGY2hhdElk');
+
+@$core.Deprecated('Use directChatRequestDescriptor instead')
+const DirectChatRequest$json = {
+  '1': 'DirectChatRequest',
+  '2': [
+    {'1': 'account_id', '3': 1, '4': 1, '5': 9, '10': 'accountId'},
+    {'1': 'user_id', '3': 2, '4': 1, '5': 9, '10': 'userId'},
+  ],
+};
+
+/// Descriptor for `DirectChatRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List directChatRequestDescriptor = $convert.base64Decode(
+    'ChFEaXJlY3RDaGF0UmVxdWVzdBIdCgphY2NvdW50X2lkGAEgASgJUglhY2NvdW50SWQSFwoHdX'
+    'Nlcl9pZBgCIAEoCVIGdXNlcklk');
 
 @$core.Deprecated('Use chatProfileDescriptor instead')
 const ChatProfile$json = {
@@ -1701,6 +1726,24 @@ const MediaReply$json = {
 final $typed_data.Uint8List mediaReplyDescriptor = $convert.base64Decode(
     'CgpNZWRpYVJlcGx5EhIKBGRhdGEYASABKAxSBGRhdGESEgoEbWltZRgCIAEoCVIEbWltZQ==');
 
+@$core.Deprecated('Use mediaChunkDescriptor instead')
+const MediaChunk$json = {
+  '1': 'MediaChunk',
+  '2': [
+    {'1': 'done', '3': 1, '4': 1, '5': 3, '10': 'done'},
+    {'1': 'total', '3': 2, '4': 1, '5': 3, '10': 'total'},
+    {'1': 'data', '3': 3, '4': 1, '5': 12, '10': 'data'},
+    {'1': 'mime', '3': 4, '4': 1, '5': 9, '10': 'mime'},
+    {'1': 'last', '3': 5, '4': 1, '5': 8, '10': 'last'},
+  ],
+};
+
+/// Descriptor for `MediaChunk`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List mediaChunkDescriptor = $convert.base64Decode(
+    'CgpNZWRpYUNodW5rEhIKBGRvbmUYASABKANSBGRvbmUSFAoFdG90YWwYAiABKANSBXRvdGFsEh'
+    'IKBGRhdGEYAyABKAxSBGRhdGESEgoEbWltZRgEIAEoCVIEbWltZRISCgRsYXN0GAUgASgIUgRs'
+    'YXN0');
+
 @$core.Deprecated('Use historyRequestDescriptor instead')
 const HistoryRequest$json = {
   '1': 'HistoryRequest',
@@ -1718,6 +1761,21 @@ final $typed_data.Uint8List historyRequestDescriptor = $convert.base64Decode(
     'Cg5IaXN0b3J5UmVxdWVzdBIdCgphY2NvdW50X2lkGAEgASgJUglhY2NvdW50SWQSFwoHY2hhdF'
     '9pZBgCIAEoCVIGY2hhdElkEhsKCWJlZm9yZV9pZBgDIAEoCVIIYmVmb3JlSWQSFAoFbGltaXQY'
     'BCABKAVSBWxpbWl0Eh8KC2NhY2hlZF9vbmx5GAUgASgIUgpjYWNoZWRPbmx5');
+
+@$core.Deprecated('Use getMessageRequestDescriptor instead')
+const GetMessageRequest$json = {
+  '1': 'GetMessageRequest',
+  '2': [
+    {'1': 'account_id', '3': 1, '4': 1, '5': 9, '10': 'accountId'},
+    {'1': 'chat_id', '3': 2, '4': 1, '5': 9, '10': 'chatId'},
+    {'1': 'id', '3': 3, '4': 1, '5': 9, '10': 'id'},
+  ],
+};
+
+/// Descriptor for `GetMessageRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getMessageRequestDescriptor = $convert.base64Decode(
+    'ChFHZXRNZXNzYWdlUmVxdWVzdBIdCgphY2NvdW50X2lkGAEgASgJUglhY2NvdW50SWQSFwoHY2'
+    'hhdF9pZBgCIAEoCVIGY2hhdElkEg4KAmlkGAMgASgJUgJpZA==');
 
 @$core.Deprecated('Use historyReplyDescriptor instead')
 const HistoryReply$json = {
@@ -1777,6 +1835,30 @@ final $typed_data.Uint8List sendRequestDescriptor = $convert.base64Decode(
     'VxdW90ZRIxCgVmaWxlcxgHIAMoCzIbLnNlbGZob2xkLnBhcmxleS52MS5PdXRGaWxlUgVmaWxl'
     'cxI3CghtZW50aW9ucxgIIAMoCzIbLnNlbGZob2xkLnBhcmxleS52MS5NZW50aW9uUghtZW50aW'
     '9ucw==');
+
+@$core.Deprecated('Use sendProgressDescriptor instead')
+const SendProgress$json = {
+  '1': 'SendProgress',
+  '2': [
+    {'1': 'done', '3': 1, '4': 1, '5': 3, '10': 'done'},
+    {'1': 'total', '3': 2, '4': 1, '5': 3, '10': 'total'},
+    {'1': 'last', '3': 3, '4': 1, '5': 8, '10': 'last'},
+    {
+      '1': 'message',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.selfhold.parley.v1.Message',
+      '10': 'message'
+    },
+  ],
+};
+
+/// Descriptor for `SendProgress`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List sendProgressDescriptor = $convert.base64Decode(
+    'CgxTZW5kUHJvZ3Jlc3MSEgoEZG9uZRgBIAEoA1IEZG9uZRIUCgV0b3RhbBgCIAEoA1IFdG90YW'
+    'wSEgoEbGFzdBgDIAEoCFIEbGFzdBI1CgdtZXNzYWdlGAQgASgLMhsuc2VsZmhvbGQucGFybGV5'
+    'LnYxLk1lc3NhZ2VSB21lc3NhZ2U=');
 
 @$core.Deprecated('Use outFileDescriptor instead')
 const OutFile$json = {
@@ -1934,6 +2016,7 @@ const Event_Kind$json = {
     {'1': 'KIND_MAIL', '2': 21},
     {'1': 'KIND_CALENDAR', '2': 22},
     {'1': 'KIND_SHARD', '2': 23},
+    {'1': 'KIND_CONTACTS', '2': 24},
   ],
 };
 
@@ -1946,13 +2029,14 @@ final $typed_data.Uint8List eventDescriptor = $convert.base64Decode(
     'b3VudF9pZBgFIAEoCVIJYWNjb3VudElkEiwKBGNhbGwYBiABKAsyGC5zZWxmaG9sZC5wYXJsZX'
     'kudjEuQ2FsbFIEY2FsbBI2CgZzaWduYWwYByABKAsyHi5zZWxmaG9sZC5wYXJsZXkudjEuQ2Fs'
     'bFNpZ25hbFIGc2lnbmFsEiwKBG1haWwYCCABKAsyGC5zZWxmaG9sZC5wYXJsZXkudjEuTWFpbF'
-    'IEbWFpbBIWCgZub3RpZnkYCSABKAhSBm5vdGlmeSLVAgoES2luZBIUChBLSU5EX1VOU1BFQ0lG'
+    'IEbWFpbBIWCgZub3RpZnkYCSABKAhSBm5vdGlmeSLoAgoES2luZBIUChBLSU5EX1VOU1BFQ0lG'
     'SUVEEAASDgoKS0lORF9TVEFURRABEhAKDEtJTkRfQUNDT1VOVBACEg0KCUtJTkRfQ0hBVBADEh'
     'QKEEtJTkRfTUVTU0FHRV9ORVcQBBIVChFLSU5EX01FU1NBR0VfRURJVBAFEhcKE0tJTkRfTUVT'
     'U0FHRV9ERUxFVEUQBhIPCgtLSU5EX1RZUElORxAHEhUKEUtJTkRfQ0hBVF9SRU1PVkVEEAgSFw'
     'oTS0lORF9USFJFQURfTUVTU0FHRRAJEg0KCUtJTkRfQ0FMTBAKEhQKEEtJTkRfQ0FMTF9TSUdO'
     'QUwQCxIVChFLSU5EX0NIQVRfRk9MREVSUxAMEhEKDUtJTkRfTUFJTF9ORVcQFBINCglLSU5EX0'
-    '1BSUwQFRIRCg1LSU5EX0NBTEVOREFSEBYSDgoKS0lORF9TSEFSRBAX');
+    '1BSUwQFRIRCg1LSU5EX0NBTEVOREFSEBYSDgoKS0lORF9TSEFSRBAXEhEKDUtJTkRfQ09OVEFD'
+    'VFMQGA==');
 
 @$core.Deprecated('Use logsRequestDescriptor instead')
 const LogsRequest$json = {
@@ -2849,3 +2933,244 @@ final $typed_data.Uint8List deleteEventRequestDescriptor = $convert.base64Decode
     'ChJEZWxldGVFdmVudFJlcXVlc3QSHQoKYWNjb3VudF9pZBgBIAEoCVIJYWNjb3VudElkEh8KC2'
     'NhbGVuZGFyX2lkGAIgASgJUgpjYWxlbmRhcklkEg4KAmlkGAMgASgJUgJpZBI5CgVzY29wZRgE'
     'IAEoDjIjLnNlbGZob2xkLnBhcmxleS52MS5SZWN1cnJlbmNlU2NvcGVSBXNjb3Bl');
+
+@$core.Deprecated('Use contactValueDescriptor instead')
+const ContactValue$json = {
+  '1': 'ContactValue',
+  '2': [
+    {'1': 'value', '3': 1, '4': 1, '5': 9, '10': 'value'},
+    {'1': 'label', '3': 2, '4': 1, '5': 9, '10': 'label'},
+  ],
+};
+
+/// Descriptor for `ContactValue`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List contactValueDescriptor = $convert.base64Decode(
+    'CgxDb250YWN0VmFsdWUSFAoFdmFsdWUYASABKAlSBXZhbHVlEhQKBWxhYmVsGAIgASgJUgVsYW'
+    'JlbA==');
+
+@$core.Deprecated('Use contactDescriptor instead')
+const Contact$json = {
+  '1': 'Contact',
+  '2': [
+    {'1': 'account_id', '3': 1, '4': 1, '5': 9, '10': 'accountId'},
+    {'1': 'id', '3': 2, '4': 1, '5': 9, '10': 'id'},
+    {'1': 'first_name', '3': 3, '4': 1, '5': 9, '10': 'firstName'},
+    {'1': 'last_name', '3': 4, '4': 1, '5': 9, '10': 'lastName'},
+    {
+      '1': 'phones',
+      '3': 5,
+      '4': 3,
+      '5': 11,
+      '6': '.selfhold.parley.v1.ContactValue',
+      '10': 'phones'
+    },
+    {
+      '1': 'emails',
+      '3': 6,
+      '4': 3,
+      '5': 11,
+      '6': '.selfhold.parley.v1.ContactValue',
+      '10': 'emails'
+    },
+    {'1': 'org', '3': 7, '4': 1, '5': 9, '10': 'org'},
+    {'1': 'avatar', '3': 8, '4': 1, '5': 9, '10': 'avatar'},
+    {'1': 'user_id', '3': 9, '4': 1, '5': 9, '10': 'userId'},
+    {'1': 'username', '3': 10, '4': 1, '5': 9, '10': 'username'},
+  ],
+};
+
+/// Descriptor for `Contact`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List contactDescriptor = $convert.base64Decode(
+    'CgdDb250YWN0Eh0KCmFjY291bnRfaWQYASABKAlSCWFjY291bnRJZBIOCgJpZBgCIAEoCVICaW'
+    'QSHQoKZmlyc3RfbmFtZRgDIAEoCVIJZmlyc3ROYW1lEhsKCWxhc3RfbmFtZRgEIAEoCVIIbGFz'
+    'dE5hbWUSOAoGcGhvbmVzGAUgAygLMiAuc2VsZmhvbGQucGFybGV5LnYxLkNvbnRhY3RWYWx1ZV'
+    'IGcGhvbmVzEjgKBmVtYWlscxgGIAMoCzIgLnNlbGZob2xkLnBhcmxleS52MS5Db250YWN0VmFs'
+    'dWVSBmVtYWlscxIQCgNvcmcYByABKAlSA29yZxIWCgZhdmF0YXIYCCABKAlSBmF2YXRhchIXCg'
+    'd1c2VyX2lkGAkgASgJUgZ1c2VySWQSGgoIdXNlcm5hbWUYCiABKAlSCHVzZXJuYW1l');
+
+@$core.Deprecated('Use personDescriptor instead')
+const Person$json = {
+  '1': 'Person',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 9, '10': 'id'},
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '10': 'name'},
+    {
+      '1': 'phones',
+      '3': 3,
+      '4': 3,
+      '5': 11,
+      '6': '.selfhold.parley.v1.ContactValue',
+      '10': 'phones'
+    },
+    {
+      '1': 'emails',
+      '3': 4,
+      '4': 3,
+      '5': 11,
+      '6': '.selfhold.parley.v1.ContactValue',
+      '10': 'emails'
+    },
+    {'1': 'org', '3': 5, '4': 1, '5': 9, '10': 'org'},
+    {'1': 'avatar', '3': 6, '4': 1, '5': 9, '10': 'avatar'},
+    {'1': 'avatar_account', '3': 7, '4': 1, '5': 9, '10': 'avatarAccount'},
+    {
+      '1': 'contacts',
+      '3': 8,
+      '4': 3,
+      '5': 11,
+      '6': '.selfhold.parley.v1.Contact',
+      '10': 'contacts'
+    },
+  ],
+};
+
+/// Descriptor for `Person`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List personDescriptor = $convert.base64Decode(
+    'CgZQZXJzb24SDgoCaWQYASABKAlSAmlkEhIKBG5hbWUYAiABKAlSBG5hbWUSOAoGcGhvbmVzGA'
+    'MgAygLMiAuc2VsZmhvbGQucGFybGV5LnYxLkNvbnRhY3RWYWx1ZVIGcGhvbmVzEjgKBmVtYWls'
+    'cxgEIAMoCzIgLnNlbGZob2xkLnBhcmxleS52MS5Db250YWN0VmFsdWVSBmVtYWlscxIQCgNvcm'
+    'cYBSABKAlSA29yZxIWCgZhdmF0YXIYBiABKAlSBmF2YXRhchIlCg5hdmF0YXJfYWNjb3VudBgH'
+    'IAEoCVINYXZhdGFyQWNjb3VudBI3Cghjb250YWN0cxgIIAMoCzIbLnNlbGZob2xkLnBhcmxleS'
+    '52MS5Db250YWN0Ughjb250YWN0cw==');
+
+@$core.Deprecated('Use contactRulesDescriptor instead')
+const ContactRules$json = {
+  '1': 'ContactRules',
+  '2': [
+    {'1': 'needs_phone', '3': 1, '4': 1, '5': 8, '10': 'needsPhone'},
+    {'1': 'one_phone', '3': 2, '4': 1, '5': 8, '10': 'onePhone'},
+    {'1': 'no_emails', '3': 3, '4': 1, '5': 8, '10': 'noEmails'},
+    {'1': 'no_org', '3': 4, '4': 1, '5': 8, '10': 'noOrg'},
+  ],
+};
+
+/// Descriptor for `ContactRules`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List contactRulesDescriptor = $convert.base64Decode(
+    'CgxDb250YWN0UnVsZXMSHwoLbmVlZHNfcGhvbmUYASABKAhSCm5lZWRzUGhvbmUSGwoJb25lX3'
+    'Bob25lGAIgASgIUghvbmVQaG9uZRIbCglub19lbWFpbHMYAyABKAhSCG5vRW1haWxzEhUKBm5v'
+    'X29yZxgEIAEoCFIFbm9Pcmc=');
+
+@$core.Deprecated('Use contactSourceDescriptor instead')
+const ContactSource$json = {
+  '1': 'ContactSource',
+  '2': [
+    {'1': 'account_id', '3': 1, '4': 1, '5': 9, '10': 'accountId'},
+    {'1': 'editable', '3': 2, '4': 1, '5': 8, '10': 'editable'},
+    {
+      '1': 'rules',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.selfhold.parley.v1.ContactRules',
+      '10': 'rules'
+    },
+  ],
+};
+
+/// Descriptor for `ContactSource`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List contactSourceDescriptor = $convert.base64Decode(
+    'Cg1Db250YWN0U291cmNlEh0KCmFjY291bnRfaWQYASABKAlSCWFjY291bnRJZBIaCghlZGl0YW'
+    'JsZRgCIAEoCFIIZWRpdGFibGUSNgoFcnVsZXMYAyABKAsyIC5zZWxmaG9sZC5wYXJsZXkudjEu'
+    'Q29udGFjdFJ1bGVzUgVydWxlcw==');
+
+@$core.Deprecated('Use contactsReplyDescriptor instead')
+const ContactsReply$json = {
+  '1': 'ContactsReply',
+  '2': [
+    {
+      '1': 'people',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.selfhold.parley.v1.Person',
+      '10': 'people'
+    },
+    {
+      '1': 'failed',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.selfhold.parley.v1.AccountError',
+      '10': 'failed'
+    },
+    {
+      '1': 'sources',
+      '3': 3,
+      '4': 3,
+      '5': 11,
+      '6': '.selfhold.parley.v1.ContactSource',
+      '10': 'sources'
+    },
+  ],
+};
+
+/// Descriptor for `ContactsReply`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List contactsReplyDescriptor = $convert.base64Decode(
+    'Cg1Db250YWN0c1JlcGx5EjIKBnBlb3BsZRgBIAMoCzIaLnNlbGZob2xkLnBhcmxleS52MS5QZX'
+    'Jzb25SBnBlb3BsZRI4CgZmYWlsZWQYAiADKAsyIC5zZWxmaG9sZC5wYXJsZXkudjEuQWNjb3Vu'
+    'dEVycm9yUgZmYWlsZWQSOwoHc291cmNlcxgDIAMoCzIhLnNlbGZob2xkLnBhcmxleS52MS5Db2'
+    '50YWN0U291cmNlUgdzb3VyY2Vz');
+
+@$core.Deprecated('Use createContactRequestDescriptor instead')
+const CreateContactRequest$json = {
+  '1': 'CreateContactRequest',
+  '2': [
+    {
+      '1': 'contact',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.selfhold.parley.v1.Contact',
+      '10': 'contact'
+    },
+    {'1': 'account_ids', '3': 2, '4': 3, '5': 9, '10': 'accountIds'},
+  ],
+};
+
+/// Descriptor for `CreateContactRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List createContactRequestDescriptor = $convert.base64Decode(
+    'ChRDcmVhdGVDb250YWN0UmVxdWVzdBI1Cgdjb250YWN0GAEgASgLMhsuc2VsZmhvbGQucGFybG'
+    'V5LnYxLkNvbnRhY3RSB2NvbnRhY3QSHwoLYWNjb3VudF9pZHMYAiADKAlSCmFjY291bnRJZHM=');
+
+@$core.Deprecated('Use createContactReplyDescriptor instead')
+const CreateContactReply$json = {
+  '1': 'CreateContactReply',
+  '2': [
+    {
+      '1': 'saved',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.selfhold.parley.v1.Contact',
+      '10': 'saved'
+    },
+    {
+      '1': 'failed',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.selfhold.parley.v1.AccountError',
+      '10': 'failed'
+    },
+  ],
+};
+
+/// Descriptor for `CreateContactReply`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List createContactReplyDescriptor = $convert.base64Decode(
+    'ChJDcmVhdGVDb250YWN0UmVwbHkSMQoFc2F2ZWQYASADKAsyGy5zZWxmaG9sZC5wYXJsZXkudj'
+    'EuQ29udGFjdFIFc2F2ZWQSOAoGZmFpbGVkGAIgAygLMiAuc2VsZmhvbGQucGFybGV5LnYxLkFj'
+    'Y291bnRFcnJvclIGZmFpbGVk');
+
+@$core.Deprecated('Use deleteContactRequestDescriptor instead')
+const DeleteContactRequest$json = {
+  '1': 'DeleteContactRequest',
+  '2': [
+    {'1': 'account_id', '3': 1, '4': 1, '5': 9, '10': 'accountId'},
+    {'1': 'id', '3': 2, '4': 1, '5': 9, '10': 'id'},
+  ],
+};
+
+/// Descriptor for `DeleteContactRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deleteContactRequestDescriptor = $convert.base64Decode(
+    'ChREZWxldGVDb250YWN0UmVxdWVzdBIdCgphY2NvdW50X2lkGAEgASgJUglhY2NvdW50SWQSDg'
+    'oCaWQYAiABKAlSAmlk');

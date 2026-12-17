@@ -233,7 +233,7 @@ func (s *session) Media(ctx context.Context, ref string, limit int64) ([]byte, s
 	if resp.ContentLength > limit {
 		return nil, "", provider.ErrTooLarge
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	data, err := io.ReadAll(io.LimitReader(provider.ProgressReader(ctx, resp.Body, resp.ContentLength), limit+1))
 	if err != nil {
 		return nil, "", err
 	}
@@ -279,3 +279,8 @@ func (s *session) Edit(ctx context.Context, chatID, msgID, text string) (model.M
 
 // TellsReads: Slack tells only who reacted.
 func (s *session) TellsReads() bool { return false }
+
+var _ provider.Formatter = (*session)(nil)
+
+// SendsFormatting: Slack: Markdown becomes mrkdwn (richtext.ToSlack).
+func (*session) SendsFormatting() {}

@@ -75,9 +75,24 @@ func TestConvertMessage(t *testing.T) {
 	if m, _ = convertMessage(dir{}, fw); !m.Forwarded || m.ForwardedFrom != "Ann" {
 		t.Fatalf("forwarded: %+v", m)
 	}
+	if m.ForwardedLink != "tg://user?id=7" {
+		t.Fatalf("forwarded link: %q", m.ForwardedLink)
+	}
 	fw.SetFwdFrom(tg.MessageFwdHeader{FromName: "Hidden"})
-	if m, _ = convertMessage(dir{}, fw); !m.Forwarded || m.ForwardedFrom != "Hidden" {
+	if m, _ = convertMessage(dir{}, fw); !m.Forwarded || m.ForwardedFrom != "Hidden" || m.ForwardedLink != "" {
 		t.Fatalf("forwarded, hidden: %+v", m)
+	}
+	// From a channel post: a link to the post.
+	fw.SetFwdFrom(tg.MessageFwdHeader{FromID: &tg.PeerChannel{ChannelID: 9}, ChannelPost: 33})
+	if m, _ = convertMessage(dir{}, fw); m.ForwardedFrom != "News" || m.ForwardedLink != "tg://privatepost?channel=9&post=33" {
+		t.Fatalf("forwarded post: %+v", m)
+	}
+	// Saved from a channel by its author: the saved-from message.
+	h := tg.MessageFwdHeader{FromID: &tg.PeerUser{UserID: 7}}
+	h.SetSavedFromPeer(&tg.PeerChannel{ChannelID: 9})
+	h.SetSavedFromMsgID(5)
+	if got := forwardLink(h); got != "tg://privatepost?channel=9&post=5" {
+		t.Fatalf("saved from: %q", got)
 	}
 	// A reply quoting a fragment.
 	rh := &tg.MessageReplyHeader{ReplyToMsgID: 4}

@@ -37,6 +37,7 @@ import (
 	"time"
 
 	"github.com/SelfHold/parley/core/model"
+	"github.com/SelfHold/parley/core/provider"
 	"github.com/SelfHold/parley/core/richtext"
 )
 
@@ -1296,7 +1297,7 @@ func (s *server) fileGet(ctx context.Context, link string, limit int64) ([]byte,
 	if resp.ContentLength > limit {
 		return nil, "", errTooLarge
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	data, err := io.ReadAll(io.LimitReader(provider.ProgressReader(ctx, resp.Body, resp.ContentLength), limit+1))
 	if err != nil {
 		return nil, "", noURL(err)
 	}
@@ -1366,10 +1367,11 @@ func (s *server) uploadFile(ctx context.Context, aimsid, devID, name string, dat
 		}
 		u := *target
 		u.RawQuery = cq.Encode()
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader(data[from:to]))
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), provider.UploadReader(ctx, bytes.NewReader(data[from:to])))
 		if err != nil {
 			return "", fmt.Errorf("vk teams: upload: bad request")
 		}
+		req.ContentLength = int64(to - from)
 		req.Header.Set("Session-ID", session)
 		req.Header.Set("Content-Disposition", `attachment; filename="`+safeName+`"`)
 		req.Header.Set("Content-Type", "application/octet-stream")

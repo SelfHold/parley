@@ -20,6 +20,9 @@ class MainActivity : FlutterFragmentActivity() {
     private val pendingLinks = mutableListOf<String>()
     private var links: MethodChannel? = null
 
+    // "enable" on the contacts channel waits here for the permission dialog.
+    private var contactsResult: MethodChannel.Result? = null
+
     private fun keepLink(intent: Intent?) {
         if (intent?.action != Intent.ACTION_VIEW) return
         val link = intent.dataString ?: return
@@ -42,6 +45,19 @@ class MainActivity : FlutterFragmentActivity() {
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != CONTACTS_REQUEST) return
+        val result = contactsResult ?: return
+        contactsResult = null
+        val ok = PhoneBook.granted(this)
+        if (!ok) return result.success(false)
+        worker.execute {
+            PhoneBook.setEnabled(this, true)
+            runOnUiThread { result.success(true) }
         }
     }
 
@@ -75,6 +91,29 @@ class MainActivity : FlutterFragmentActivity() {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
             result.success(null)
+        }
+        // Phone book sync (PhoneBook.kt), from Settings.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.selfhold.parley/contacts").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "state" -> result.success(mapOf("enabled" to (PhoneBook.enabled(this) && PhoneBook.granted(this))))
+                // Asks for the contacts permissions when needed; true when it is on.
+                "enable" -> if (PhoneBook.granted(this)) {
+                    worker.execute {
+                        PhoneBook.setEnabled(this, true)
+                        runOnUiThread { result.success(true) }
+                    }
+                } else {
+                    contactsResult?.success(false)
+                    contactsResult = result
+                    requestPermissions(PhoneBook.PERMISSIONS, CONTACTS_REQUEST)
+                }
+                // Off: Parley's entries leave the phone book.
+                "disable" -> worker.execute {
+                    PhoneBook.setEnabled(this, false)
+                    runOnUiThread { result.success(null) }
+                }
+                else -> result.notImplemented()
+            }
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.selfhold.parley/core").setMethodCallHandler { call, result ->
             when (call.method) {
@@ -111,5 +150,9 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    private companion object {
+        const val CONTACTS_REQUEST = 2
     }
 }

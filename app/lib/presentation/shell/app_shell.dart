@@ -8,15 +8,19 @@ import 'package:window_manager/window_manager.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/desktop/desktop_window.dart';
+import '../../core/desktop/ui_watch.dart';
 import '../../core/i18n.dart';
 import '../../core/theme/colors.dart';
 import '../../core/theme/layout.dart';
 import '../../core/theme/typography.dart';
+import '../../data/phone_book.dart';
 import '../../data/rpc/gen/parley.pbgrpc.dart' as pb;
 import '../accounts/accounts_screen.dart';
 import '../accounts/providers.dart';
 import '../calendar/calendar_cubit.dart';
 import '../calendar/calendar_screen.dart';
+import '../contacts/contacts_cubit.dart';
+import '../contacts/contacts_screen.dart';
 import '../chats/chats_screen.dart';
 import '../common/hm.dart';
 import '../core/core_cubit.dart';
@@ -28,12 +32,14 @@ import '../settings/settings_screen.dart';
 import '../unlock/unlock_screen.dart';
 
 /// The sections of the app in navigation order; the header and the tab
-/// bar are built from this list. Mail and calendar are shown only while
-/// some account has their pb.Capability.
+/// bar are built from this list. Mail, calendar and contacts are shown only while
+/// some account has their pb.Capability (contacts also where there is a
+/// phone book).
 enum Section {
   chats(Icons.chat_bubble_outline),
   mail(Icons.mail_outline),
   calendar(Icons.calendar_month_outlined),
+  contacts(Icons.contacts_outlined),
   accounts(Icons.manage_accounts_outlined, tab: false),
   log(Icons.receipt_long_outlined, tab: false),
   settings(Icons.settings_outlined);
@@ -49,6 +55,7 @@ enum Section {
     Section.chats => tr('Chats', 'Чаты'),
     Section.mail => tr('Mail', 'Почта'),
     Section.calendar => tr('Calendar', 'Календарь'),
+    Section.contacts => tr('Contacts', 'Контакты'),
     Section.accounts => tr('Accounts', 'Аккаунты'),
     Section.log => tr('Log', 'Журнал'),
     Section.settings => tr('Settings', 'Настройки'),
@@ -68,7 +75,10 @@ enum Section {
   /// The sections the accounts make available.
   static Set<Section> available(List<pb.Account> accounts) => {
     for (final s in values)
-      if ((s != mail || accounts.any(hasMail)) && (s != calendar || accounts.any(hasCalendar))) s,
+      if ((s != mail || accounts.any(hasMail)) &&
+          (s != calendar || accounts.any(hasCalendar)) &&
+          (s != contacts || accounts.any(hasContacts) || PhoneBookSync.available))
+        s,
   };
 }
 
@@ -101,6 +111,7 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     _requests;
+    UiWatch.set('section', _section.name);
   }
 
   @override
@@ -112,6 +123,7 @@ class _AppShellState extends State<AppShell> {
   void _openLog(String accountId) => setState(() {
     _section = Section.log;
     _logFilter = accountId;
+    UiWatch.set('section', _section.name);
   });
 
   void _go(Section s) {
@@ -120,6 +132,7 @@ class _AppShellState extends State<AppShell> {
       _section = s;
       _logFilter = null;
     });
+    UiWatch.set('section', s.name);
   }
 
   Future<void> _lock() async {
@@ -130,12 +143,13 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
-  // Mail and calendar keep their state while other sections are shown.
+  // Mail, calendar and contacts keep their state while other sections are shown.
   @override
   Widget build(BuildContext context) => MultiBlocProvider(
     providers: [
       BlocProvider(create: (ctx) => MailCubit(ctx.read<CoreCubit>())),
       BlocProvider(create: (ctx) => CalendarCubit(ctx.read<CoreCubit>())),
+      BlocProvider(create: (ctx) => ContactsCubit(ctx.read<CoreCubit>())),
     ],
     child: Builder(builder: _build),
   );
@@ -155,6 +169,7 @@ class _AppShellState extends State<AppShell> {
         Section.chats => const ChatsScreen(),
         Section.mail => const MailScreen(),
         Section.calendar => const CalendarScreen(),
+        Section.contacts => const ContactsScreen(),
         Section.accounts => const AccountsScreen(),
         Section.log => LogScreen(key: ValueKey(_logFilter), accountId: _logFilter),
         Section.settings => SettingsScreen(onLock: _lock),
@@ -336,7 +351,10 @@ class _Header extends StatelessWidget {
                       reverse: true,
                       child: Row(
                         children: [
-                          for (final s in nav) ...[_NavLink(label: s.label, active: section == s, count: counts[s] ?? 0, onTap: () => onGo(s)), const SizedBox(width: 12)],
+                          for (final s in nav) ...[
+                            _NavLink(label: s.label, active: section == s, count: counts[s] ?? 0, onTap: () => onGo(s)),
+                            const SizedBox(width: 12),
+                          ],
                           Container(width: 1, height: 18, margin: const EdgeInsets.symmetric(horizontal: 4), color: HmColors.border),
                           const SizedBox(width: 12),
                           _NavLink(label: Section.settings.label, active: true, onTap: () => onGo(Section.settings)),
@@ -413,10 +431,7 @@ class _WindowButtonState extends State<_WindowButton> {
             height: 28,
             margin: const EdgeInsets.only(left: 2),
             alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: HmColors.tint(base, _hot ? 0.10 : 0.0),
-              borderRadius: BorderRadius.circular(6),
-            ),
+            decoration: BoxDecoration(color: HmColors.tint(base, _hot ? 0.10 : 0.0), borderRadius: BorderRadius.circular(6)),
             child: Icon(widget.icon, size: 16, color: color),
           ),
         ),

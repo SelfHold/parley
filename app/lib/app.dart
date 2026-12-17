@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'core/desktop/desktop_window.dart';
+import 'core/desktop/ui_watch.dart';
 import 'core/i18n.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/layout.dart';
@@ -40,6 +42,14 @@ class _ParleyAppState extends State<ParleyApp> {
   // Dialogs and chat pages of links opened from outside the widget tree.
   final _navigator = GlobalKey<NavigatorState>();
   late final _links = widget.frame == null ? LinkOpener(widget.core, _messenger, _navigator) : null;
+  // What a freeze report says is open (UiWatch).
+  final _routes = UiWatch.routeObserver();
+  late final StreamSubscription<MessengerState> _openChat = _messenger.stream.listen(_noteOpenChat);
+
+  void _noteOpenChat(MessengerState s) {
+    final o = s.open;
+    UiWatch.set('chat', o == null ? null : '${s.account(o.account)?.provider ?? '?'} [${o.account}]${s.thread == null ? '' : ' + thread'}');
+  }
 
   @override
   void initState() {
@@ -47,6 +57,7 @@ class _ParleyAppState extends State<ParleyApp> {
     lang.addListener(_relabel);
     _notifier;
     _links;
+    _openChat;
   }
 
   @override
@@ -54,6 +65,7 @@ class _ParleyAppState extends State<ParleyApp> {
     lang.removeListener(_relabel);
     _notifier?.close();
     _links?.close();
+    _openChat.cancel();
     _messenger.close();
     _calls.close();
     super.dispose();
@@ -85,6 +97,7 @@ class _ParleyAppState extends State<ParleyApp> {
     child: MaterialApp(
       title: 'Parley',
       navigatorKey: _navigator,
+      navigatorObservers: [_routes],
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark,
       darkTheme: AppTheme.dark,

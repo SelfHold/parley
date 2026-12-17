@@ -100,7 +100,7 @@ func messageToPB(m *model.Message) *pb.Message {
 		AccountId: m.AccountID, ChatId: m.ChatID, Id: m.ID, Sender: userToPB(m.Sender), Text: m.Text,
 		TimeMs: ms(m.Time), EditedMs: ms(m.Edited), Outgoing: m.Outgoing, ReplyToId: m.ReplyTo,
 		Deleted: m.Deleted, Service: m.Service, InThread: m.InThread, Group: m.Group,
-		Mentioned: m.Mentioned, Forwarded: m.Forwarded, ForwardedFrom: m.ForwardedFrom, Quote: m.Quote,
+		Mentioned: m.Mentioned, Forwarded: m.Forwarded, ForwardedFrom: m.ForwardedFrom, ForwardedLink: m.ForwardedLink, Quote: m.Quote,
 		Format: spansToPB(m.Format), Seq: m.Seq,
 	}
 	if m.Outgoing && !m.Deleted && !m.Service && m.Text != "" {

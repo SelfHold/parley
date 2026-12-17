@@ -1058,13 +1058,16 @@ func TestMembers(t *testing.T) {
 	if !slices.Contains(info.Caps, provider.CapMentions) {
 		t.Fatalf("caps: %v", info.Caps)
 	}
-	chats, _ := e.h.Chats(nil, 0)
 	var group string
-	for _, c := range chats {
-		if c.AccountID == a.ID && c.Kind == model.ChatGroup {
-			group = c.ID
+	waitFor(t, "a group", func() bool { // the chats arrive after "online"
+		chats, _ := e.h.Chats(nil, 0)
+		for _, c := range chats {
+			if c.AccountID == a.ID && c.Kind == model.ChatGroup {
+				group = c.ID
+			}
 		}
-	}
+		return group != ""
+	})
 	us, err := e.h.Members(context.Background(), a.ID, group, "bo", 0)
 	if err != nil || len(us) != 1 || us[0].Name != "Bob Stone" || us[0].Online {
 		t.Fatalf("%+v %v", us, err)

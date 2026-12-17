@@ -25,6 +25,25 @@ type tgLink struct {
 	name    string
 	channel int64
 	user    int64 // tg://user?id=: a person the account has seen (a mention)
+	post    int   // a message of the chat (name or channel) to show
+}
+
+// postOf reads a message id; 0 when there is none.
+func postOf(s string) int {
+	n, err := strconv.Atoi(s)
+	if err != nil || n <= 0 {
+		return 0
+	}
+	return n
+}
+
+// lastPost is the message id a t.me path ends with (/name/12,
+// /c/1234/56, /c/1234/<topic>/56); 0 when it names none.
+func lastPost(parts []string) int {
+	if len(parts) < 3 {
+		return 0
+	}
+	return postOf(parts[len(parts)-1])
 }
 
 // linkHosts are the web hosts of Telegram's links.
@@ -70,7 +89,7 @@ func parseLink(raw string) (tgLink, bool) {
 			}
 		case "resolve":
 			if n := q.Get("domain"); usernameRe.MatchString(n) {
-				return tgLink{name: n}, true
+				return tgLink{name: n, post: postOf(q.Get("post"))}, true
 			}
 		case "user":
 			if id, err := strconv.ParseInt(q.Get("id"), 10, 64); err == nil && id > 0 {
@@ -78,7 +97,7 @@ func parseLink(raw string) (tgLink, bool) {
 			}
 		case "privatepost":
 			if id, err := strconv.ParseInt(q.Get("channel"), 10, 64); err == nil && id > 0 {
-				return tgLink{channel: id}, true
+				return tgLink{channel: id, post: postOf(q.Get("post"))}, true
 			}
 		}
 		return tgLink{}, false
@@ -104,14 +123,14 @@ func parseLink(raw string) (tgLink, bool) {
 		}
 	case first == "c" && len(parts) > 1:
 		if id, err := strconv.ParseInt(parts[1], 10, 64); err == nil && id > 0 {
-			return tgLink{channel: id}, true
+			return tgLink{channel: id, post: lastPost(parts)}, true
 		}
 	case first == "s" && len(parts) > 1:
 		if usernameRe.MatchString(parts[1]) {
 			return tgLink{name: parts[1]}, true
 		}
 	case !reservedPaths[strings.ToLower(first)] && usernameRe.MatchString(first):
-		return tgLink{name: first}, true
+		return tgLink{name: first, post: lastPost(append([]string{""}, parts...))}, true
 	}
 	return tgLink{}, false
 }
@@ -130,11 +149,21 @@ func badLink(err error) error {
 	return authErr(err)
 }
 
+// Link resolves a link; one to a message of a chat the account can open
+// names it in MessageID.
 func (s *session) Link(ctx context.Context, raw string) (model.LinkTarget, error) {
 	l, ok := parseLink(raw)
 	if !ok {
 		return model.LinkTarget{}, fmt.Errorf("telegram: %w", provider.ErrBadLink)
 	}
+	t, err := s.link(ctx, l)
+	if err == nil && t.Chat != nil && l.post > 0 {
+		t.MessageID = strconv.Itoa(l.post)
+	}
+	return t, err
+}
+
+func (s *session) link(ctx context.Context, l tgLink) (model.LinkTarget, error) {
 	api, _, err := s.live()
 	if err != nil {
 		return model.LinkTarget{}, err
@@ -350,4 +379,23 @@ func chatClassKey(c tg.ChatClass) string {
 		return "c" + strconv.FormatInt(c.ID, 10)
 	}
 	return ""
+}
+
+var _ provider.Directs = (*session)(nil)
+
+// DirectChat opens the chat with a person the account has seen (a sender,
+// a member): the dialog when there is one, else what is known of them.
+func (s *session) DirectChat(ctx context.Context, userID string) (model.Chat, error) {
+	if !strings.HasPrefix(userID, "u") {
+		return model.Chat{}, fmt.Errorf("telegram: %w (%s is not a person)", provider.ErrUnsupported, userID)
+	}
+	api, _, err := s.live()
+	if err != nil {
+		return model.Chat{}, err
+	}
+	t, err := s.openTarget(ctx, api, userID)
+	if err != nil {
+		return model.Chat{}, err
+	}
+	return *t.Chat, nil
 }

@@ -24,13 +24,20 @@ import (
 type limitWriter struct {
 	buf bytes.Buffer
 	n   int64
+	// progress hears what has arrived of total (0: unknown).
+	progress provider.ProgressFunc
+	total    int64
 }
 
 func (w *limitWriter) Write(p []byte) (int, error) {
 	if int64(w.buf.Len()+len(p)) > w.n {
 		return 0, provider.ErrTooLarge
 	}
-	return w.buf.Write(p)
+	n, err := w.buf.Write(p)
+	if w.progress != nil {
+		w.progress(int64(w.buf.Len()), w.total)
+	}
+	return n, err
 }
 
 func (s *session) Media(ctx context.Context, ref string, limit int64) ([]byte, string, error) {
@@ -72,13 +79,28 @@ func (s *session) Media(ctx context.Context, ref string, limit int64) ([]byte, s
 		if loc, mime, size, err = fileLocation(media, kind == "t"); err != nil {
 			return nil, "", err
 		}
+	case richRefFile, richRefThumb:
+		idText, fileText, _ := strings.Cut(num, ".")
+		id, err1 := strconv.Atoi(idText)
+		fileID, err2 := strconv.ParseInt(fileText, 10, 64)
+		if err1 != nil || err2 != nil {
+			return nil, "", fmt.Errorf("telegram: bad media ref %q", ref)
+		}
+		media, err := s.richMedia(ctx, api, chat, id, fileID)
+		if err != nil {
+			return nil, "", err
+		}
+		if loc, mime, size, err = fileLocation(media, kind == richRefThumb); err != nil {
+			return nil, "", err
+		}
 	default:
 		return nil, "", fmt.Errorf("telegram: bad media ref %q", ref)
 	}
 	if size > limit {
 		return nil, "", provider.ErrTooLarge
 	}
-	w := &limitWriter{n: limit}
+	w := &limitWriter{n: limit, progress: provider.Progress(ctx), total: size}
+	w.progress(0, size)
 	if _, err := downloader.NewDownloader().Download(api, loc).Stream(ctx, w); err != nil {
 		return nil, "", authErr(err)
 	}
@@ -103,6 +125,65 @@ func (s *session) messageMedia(ctx context.Context, api *tg.Client, chat string,
 		return nil, errors.New("telegram: the message has no media (deleted?)")
 	}
 	return m.Media, nil
+}
+
+// richMedia fetches a rich message again for a fresh file reference and
+// returns one of its files as media.
+func (s *session) richMedia(ctx context.Context, api *tg.Client, chat string, id int, fileID int64) (tg.MessageMediaClass, error) {
+	peer, err := s.inputPeer(chat)
+	if err != nil {
+		return nil, err
+	}
+	m, err := s.fetchMessage(ctx, api, peer, id)
+	if err != nil {
+		return nil, err
+	}
+	if media := richFile(m.RichMessage, fileID); media != nil {
+		return media, nil
+	}
+	return nil, errors.New("telegram: the file is no longer in the message (edited?)")
+}
+
+// richFile is a rich message's photo or document by id, as media.
+func richFile(rm tg.RichMessage, id int64) tg.MessageMediaClass {
+	for _, p := range rm.Photos {
+		if p.GetID() == id {
+			return &tg.MessageMediaPhoto{Photo: p}
+		}
+	}
+	for _, d := range rm.Documents {
+		if d.GetID() == id {
+			return &tg.MessageMediaDocument{Document: d}
+		}
+	}
+	return nil
+}
+
+var _ provider.MessageGetter = (*session)(nil)
+
+// Message fetches one message of a chat (the original of a reply).
+func (s *session) Message(ctx context.Context, chatID, id string) (model.Message, error) {
+	api, _, err := s.live()
+	if err != nil {
+		return model.Message{}, err
+	}
+	n, err := strconv.Atoi(id)
+	if err != nil {
+		return model.Message{}, fmt.Errorf("telegram: bad message id %q", id)
+	}
+	peer, err := s.inputPeer(chatID)
+	if err != nil {
+		return model.Message{}, err
+	}
+	m, err := s.fetchMessage(ctx, api, peer, n)
+	if err != nil {
+		return model.Message{}, err
+	}
+	out, ok := s.convert(m)
+	if !ok {
+		return model.Message{}, errors.New("telegram: message not found")
+	}
+	return out, nil
 }
 
 // fetchMessage fetches one message: channels.getMessages in channels

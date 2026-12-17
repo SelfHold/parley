@@ -1,17 +1,31 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/format.dart';
 import '../../core/i18n.dart';
 import '../../core/theme/colors.dart';
 import '../../core/theme/layout.dart';
+import '../../core/theme/typography.dart';
 import '../../data/local_files.dart';
 import '../../data/rpc/gen/parley.pbgrpc.dart' as pb;
 import '../common/hm.dart';
+
+/// Bytes of a message's files sent so far, of all of them.
+typedef UploadProgress = ({int done, int total});
 
 /// The files a composer sends with its next message, picked from the disk,
 /// pasted (Ctrl+V) or inserted by the keyboard. In memory only.
 class PendingFiles extends ValueNotifier<List<LocalFile>> {
   PendingFiles([super.value = const []]);
+
+  /// How far the files are while they are sent (null: they are not).
+  final upload = ValueNotifier<UploadProgress?>(null);
+
+  @override
+  void dispose() {
+    upload.dispose();
+    super.dispose();
+  }
 
   bool get isEmpty => value.isEmpty;
 
@@ -133,38 +147,88 @@ class PendingFilesStrip extends StatelessWidget {
       if (list.isEmpty) return const SizedBox.shrink();
       return Padding(
         padding: const EdgeInsets.only(bottom: 6),
-        child: Wrap(
-          spacing: 6,
-          runSpacing: 2,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final (i, f) in list.indexed)
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 280),
-                child: HmAttachment(
-                  icon: f.isImage ? Icons.image_outlined : Icons.insert_drive_file_outlined,
-                  leading: f.isImage
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(3),
-                          child: Image.memory(
-                            f.data,
-                            width: 20,
-                            height: 20,
-                            fit: BoxFit.cover,
-                            cacheWidth: 40,
-                            errorBuilder: (_, _, _) => const Icon(Icons.image_outlined, size: 16, color: HmColors.accent),
-                          ),
-                        )
-                      : null,
-                  name: f.name,
-                  detail: formatSize(f.data.length),
-                  trailing: HmIconButton(dense: true, icon: Icons.close, label: tr('Remove', 'Убрать'), onPressed: enabled ? () => files.removeAt(i) : null),
-                ),
-              ),
+            Wrap(
+              spacing: 6,
+              runSpacing: 2,
+              children: [
+                for (final (i, f) in list.indexed)
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 280),
+                    child: HmAttachment(
+                      icon: f.isImage ? Icons.image_outlined : Icons.insert_drive_file_outlined,
+                      leading: f.isImage
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(3),
+                              child: Image.memory(
+                                f.data,
+                                width: 20,
+                                height: 20,
+                                fit: BoxFit.cover,
+                                cacheWidth: 40,
+                                errorBuilder: (_, _, _) => const Icon(Icons.image_outlined, size: 16, color: HmColors.accent),
+                              ),
+                            )
+                          : null,
+                      name: f.name,
+                      detail: formatSize(f.data.length),
+                      trailing: HmIconButton(
+                        dense: true,
+                        icon: Icons.close,
+                        label: tr('Remove', 'Убрать'),
+                        onPressed: enabled ? () => files.removeAt(i) : null,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            UploadStatus(progress: files.upload),
           ],
         ),
       );
     },
   );
+}
+
+/// How far the files of the message being sent are: "Uploading 2.1 MB of
+/// 6.8 MB · 31%" over a bar; "Sending…" once they are up and the messenger
+/// makes the message. Nothing while no files are sent.
+class UploadStatus extends StatelessWidget {
+  const UploadStatus({super.key, required this.progress});
+
+  final ValueListenable<UploadProgress?> progress;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<UploadProgress?>(
+    valueListenable: progress,
+    builder: (context, p, _) {
+      if (p == null) return const SizedBox.shrink();
+      final share = p.total > 0 ? p.done / p.total : 0.0;
+      return Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(uploadText(p), style: HmText.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+            const SizedBox(height: 4),
+            HmProgress(value: share),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+/// The words of [UploadStatus].
+String uploadText(UploadProgress p) {
+  if (p.total > 0 && p.done >= p.total) return tr('Sending…', 'Отправка…');
+  final pct = p.total > 0 ? (p.done * 100 ~/ p.total) : 0;
+  final done = formatSize(p.done), total = formatSize(p.total);
+  return tr('Uploading $done of $total · $pct%', 'Загрузка $done из $total · $pct%');
 }
 
 /// Whether the account can send files.

@@ -94,6 +94,9 @@ func Start(dataDir, cacheDir, sock string) (string, error) {
 		return "", err
 	}
 	core = c
+	if phoneBook != nil {
+		c.Service.SetPhoneBook(phoneBookOf(phoneBook))
+	}
 	return c.Token, nil
 }
 

@@ -23,7 +23,7 @@ the parts fit together and the rules that changes must keep. The overview is in 
 | `core/shard` | The client of Shard's Connector API (optional vault sync). |
 | `core/richtext`, `core/recur`, `core/linkpreview` | Formatting spans, repeating events, link previews. |
 | `app/lib` | The Flutter app: `data/` (RPC client, native core), `presentation/` (screens, `common/` widget kit), `core/` (theme, i18n, settings). |
-| `app/android` | Kotlin glue: core service, notifications, fingerprint, Shard binding, clipboard files. |
+| `app/android` | Kotlin glue: core service, notifications, fingerprint, Shard binding, clipboard files, phone book (`PhoneBook.kt`). |
 
 Generated code (`core/rpc/pb`, `core/shard/pb`, `app/lib/data/rpc/gen`) comes from
 `make proto` and is never edited by hand.
@@ -41,7 +41,7 @@ Generated code (`core/rpc/pb`, `core/shard/pb`, `app/lib/data/rpc/gen`) comes fr
 - Providers are plugins behind `core/provider`. The hub knows only `Provider` / `Session` /
   `Login` and capability interfaces checked by type assertion (messages, threads, reactions,
   polls, media, forwarding, files, edit, delete, mentions, profiles, chat folders, chat management,
-  viewers, links, calls, mail, calendars). A new feature is a new capability interface; provider-specific code
+  viewers, links, calls, mail, calendars, contacts). A new feature is a new capability interface; provider-specific code
   never goes into the hub, the rpc layer or the app. The hub lists an account's capabilities in
   `Account.capabilities`, and the app shows a feature only when it is there.
 - Sign-in is a dialog of `provider.Step`s driven by the core (fields, a URL to open, errors in the
@@ -103,12 +103,17 @@ Generated code (`core/rpc/pb`, `core/shard/pb`, `app/lib/data/rpc/gen`) comes fr
   reloads everything after every reconnect.
 - Media (avatars, attachments, previews) are opaque per-account refs fetched with the `Media` RPC.
   The core caches them sealed in the store (LRU, capped); the app keeps them in memory and writes
-  a file only when the user opens or saves one.
+  a file only when the user opens, downloads or saves one (downloads stay in the app's temporary
+  folder until the vault is locked or the app starts again). Files the user waits for come
+  through `MediaDownload`, which streams progress: providers report it through the request's
+  context (`provider.Progress`, `provider.ProgressReader`); one that does not shows a spinner.
 - Thread replies are not part of a chat's history: not cached, fetched with `Thread`, live ones
   come as thread-message events.
 - Forwarding natively works only inside one account and only for messages of the chat's history.
   Anything else the app sends as text ("Forwarded from X:").
-- Files to send ride in the request (100 MB together). Pasted files and pictures never touch the
+- Files to send ride in the request (100 MB together). The app sends them through `SendFiles`,
+  which streams how many bytes of them went up: providers report it through the context of
+  `SendFiles` (`provider.Uploaded`, `provider.UploadReader`), the hub sums it over the files. Pasted files and pictures never touch the
   disk.
 - Presence and last seen are kept in memory per session, never in the store.
 - What the other side has read is one point per chat (`Chat.PeerRead`, compared with
@@ -126,6 +131,30 @@ Generated code (`core/rpc/pb`, `core/shard/pb`, `app/lib/data/rpc/gen`) comes fr
   (this / this and following / all). A series never silently becomes a single event.
 - Link previews: the core fetches Open Graph data itself, only from public addresses (checked on
   every dial, redirects too), size- and time-limited, cached in memory, never on disk.
+
+### Contacts
+
+- Address books (`provider.Contacts`, `provider.ContactEditor`: Google's People API, Telegram's
+  contacts) are not cached on disk: the hub reads every account at once, keeps the lists in
+  memory for ten minutes or until a change, and joins the entries into people (`hub.Join`):
+  entries that share a phone number (`model.PhoneKey`, its last ten digits) or an e-mail address
+  (`model.EmailKey`) are one person, also through others. The result is the same in any order;
+  a person's id is its least "account/contact" key.
+- A new contact goes to the places the user picks (`CreateContact`, one call per place, no
+  rollback). Each `ContactEditor` states its `ContactRules` (Telegram: a phone number for a new
+  contact, one number, no e-mail, no organization), so the app shows before saving what reaches
+  each place.
+- The device's phone book (Android) is a contact source outside the vault, account id
+  `model.PhoneBook` ("phone"), attached through `mobilebind.SetPhoneBook` once the user turns it
+  on (`PhoneBook.kt`, `ContactsContract`). It may be attached before the vault is unlocked and
+  stays attached across locks. Its photos go through `Media` like an account's.
+- Two-way: the people only the accounts know (`hub.MirrorEntries`: no phone book entry, a number
+  or an address) are written to the phone book as raw contacts of Parley's own Android account
+  (`dev.selfhold.parley`, a stub authenticator and sync adapter), keyed by the person's id, and
+  `Contacts` of the phone book leaves them out. The hub mirrors a few seconds after a change, only
+  when the phone book and every account were read at least once (a failed read keeps the last
+  list), and only when the result differs from the last one. Turning sync off removes the account
+  and with it every entry Parley wrote.
 
 ### Links
 

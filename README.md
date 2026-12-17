@@ -1,9 +1,9 @@
 # Parley
 
-One client for **Telegram**, **Slack**, **VK Teams** and **VK**, plus **mail and calendars**
-(Google, Mail.ru / VK WorkSpace, your own IMAP/SMTP/CalDAV servers). Any number of accounts per
-provider. All chats are in one list, all inboxes in one mailbox, all calendars in one month view;
-every chat, message and event knows its account.
+One client for **Telegram**, **Slack**, **VK Teams** and **VK**, plus **mail, calendars and
+contacts** (Google, Mail.ru / VK WorkSpace, your own IMAP/SMTP/CalDAV servers). Any number of
+accounts per provider. All chats are in one list, all inboxes in one mailbox, all calendars in one
+month view, all contacts in one address book; every chat, message and event knows its account.
 
 Parley was formerly called MegaChat.
 
@@ -13,7 +13,7 @@ sync between devices through [Shard](https://github.com/SelfHold/shard) (optiona
 
 ## Status
 
-A personal project at an early stage (version 0.4.0). It is used daily by its author, but expect
+A personal project at an early stage (version 0.6.0). It is used daily by its author, but expect
 rough edges, missing features and protocol details that are not verified against every server
 (see the caveats below). There are no releases yet: build from source.
 
@@ -29,8 +29,9 @@ rough edges, missing features and protocol details that are not verified against
 ## Features
 
 Chats (all messengers): chat list with unread counters, history (cached and gap-filled), sending
-and replying, read marks, typing, Markdown formatting in the composer, link previews (optional),
-playing audio, voice and video in the app, desktop and Android notifications. What else a chat
+and replying, sending files with upload progress, read marks, typing, Markdown formatting in the
+composer, link previews (optional), playing audio, voice and video in the app, desktop and Android
+notifications. What else a chat
 offers depends on the messenger; the app shows a feature only when the account supports it:
 
 | | Telegram | Slack | VK Teams | VK |
@@ -92,12 +93,38 @@ sign-in stops working until the provider is updated. Use it at your own risk.
   plain text is read as Markdown. Scripts are dropped and remote content is never loaded. Outgoing mail is sent as plain text + HTML from Markdown.
 - Events can be created, edited and deleted, including repeating ones (this occurrence / this
   and following / the whole series), in Google Calendar and CalDAV.
-- Google needs an OAuth client of type "Desktop app" with the Gmail API and the Calendar API
-  enabled (for an unverified app, add yourself as a test user): build with `GOOGLE_CLIENT_ID` /
+- Google needs an OAuth client of type "Desktop app" with the Gmail API, the Calendar API and
+  the People API enabled (for an unverified app, add yourself as a test user): build with `GOOGLE_CLIENT_ID` /
   `GOOGLE_CLIENT_SECRET`, otherwise the sign-in asks for them.
 - **Mail.ru caveat:** the CalDAV address, and that Mail.ru keeps a copy of SMTP-sent mail in
   Sent, follow Mail.ru's help pages; the tests run against local IMAP, SMTP and CalDAV servers,
   not the live service.
+
+### Contacts
+
+| | Read | Edit | Joined by |
+|---|---|---|---|
+| Google | People API: names, phone numbers, addresses, organization, photo | create, change, delete | phone number or e-mail address |
+| Telegram | the account's contacts: names, phone number (when shown), username, photo | create (found by phone number), rename, delete | phone number |
+| Phone book (Android) | the device's contacts (`ContactsContract`) | create, change, delete | phone number or e-mail address |
+
+- Contacts of every account, and on Android the phone book, show as one list of **people**: the
+  entries that share a phone number (compared by its last ten digits, so `+7 916…` and
+  `8 916…` match) or an e-mail address are one person, with every way to reach them and a list of
+  where they are saved. From a person: write in a messenger, write mail, call (Android).
+- A new contact is saved where you tick: one or more accounts and the phone book. Before saving,
+  the editor says what each place keeps (Telegram: names and one number, and only for a number on
+  Telegram) and refuses a place that cannot take it; a place that fails is reported by name while
+  the others keep the contact. "Save to more places" adds an existing person to the rest.
+- **Phone book sync** (Android, off by default, Settings): its contacts join the list, and the
+  people only your accounts know are written into the phone book as contacts of a "Parley"
+  account, so the dialer and other apps see them. They are brought up to date when the accounts'
+  contacts change and only after every source was read, so a failing account never takes its
+  people off the phone. Turning it off removes them again.
+- Contacts are not cached on disk: they come from the providers when shown (in memory for ten
+  minutes, or until something changes).
+- Google accounts added before contacts must sign in again (Accounts → sign in) to grant the
+  contacts permission; until then the list says so for that account.
 
 ### Language
 
@@ -113,8 +140,8 @@ never taken from the system locale.
   password, in the system keychain (Secret Service: GNOME Keyring, KWallet). On Android the vault
   can instead be unlocked by fingerprint: the password is sealed in the Android Keystore.
 - **Cache** (`cache-<id>.db`): chats, messages, media and each account's session state. Every
-  value is sealed and every key is an HMAC, so the file shows nothing without the vault. Mail and
-  calendars are not cached on disk at all.
+  value is sealed and every key is an HMAC, so the file shows nothing without the vault. Mail,
+  calendars and contacts are not cached on disk at all.
 - Credentials never leave the core: the UI never holds them, and logs, errors and RPC responses
   carry no tokens or passwords. Credentials are only sent to the messenger's own hosts.
 - The UI talks to the core over a private socket with a bearer token.
@@ -127,7 +154,7 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability.
 
 ```
    ┌──────────────── one process: the app ─────────────────┐
-   │ Flutter UI (app/): unlock · chats · mail · calendar   │       parley (CLI)
+   │ Flutter UI (app/): chats · mail · calendar · contacts │       parley (CLI)
    │        │ gRPC (proto/parley.proto), bearer token    │          │
    │        │ unix socket                                  │          │
    │ core/embed ── desktopbind (FFI) | mobilebind (AAR) ◄─┼── endpoint.json
@@ -213,6 +240,7 @@ parley mail -n 20              # all inboxes; parley mail ACCOUNT FOLDER for one
 parley mailread ACCOUNT ID
 parley sendmail ACCOUNT to@example.com "Subject" text...
 parley events -n 7             # the next 7 days of every calendar
+parley contacts                # every address book, joined into people
 parley watch                   # live events
 ```
 

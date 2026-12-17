@@ -9,7 +9,7 @@ import (
 	"github.com/SelfHold/parley/core/rpc/pb"
 )
 
-// runMail serves the mail and calendar commands; ok is false for others.
+// runMail serves the mail, calendar and contacts commands; ok is false for others.
 func runMail(ctx context.Context, c pb.ParleyClient, cmd string, args []string, n int, before string) (ok bool, err error) {
 	failed := func(fs []*pb.AccountError) {
 		for _, f := range fs {
@@ -86,6 +86,23 @@ func runMail(ctx context.Context, c pb.ParleyClient, cmd string, args []string, 
 				when = time.UnixMilli(e.StartMs).UTC().Format("Mon 01-02") + " all day"
 			}
 			fmt.Printf("%-22s %s  %s\n", when, e.AccountId, oneLine(e.Title, 60))
+		}
+		failed(r.Failed)
+	case "contacts":
+		r, err := c.Contacts(ctx, &pb.AccountsRequest{AccountIds: args})
+		if err != nil {
+			return true, err
+		}
+		for _, p := range r.People {
+			var reach []string
+			for _, v := range append(p.Phones, p.Emails...) {
+				reach = append(reach, v.Value)
+			}
+			var in []string
+			for _, ct := range p.Contacts {
+				in = append(in, ct.AccountId)
+			}
+			fmt.Printf("%-30s %-40s %s\n", oneLine(p.Name, 30), oneLine(strings.Join(reach, ", "), 40), strings.Join(in, " "))
 		}
 		failed(r.Failed)
 	default:

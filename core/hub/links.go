@@ -63,6 +63,28 @@ func (h *Hub) JoinLink(ctx context.Context, acct, url string) (model.LinkTarget,
 	return h.keepLinkChat(acct, t)
 }
 
+// DirectChat finds the direct chat with a person of an account (a sender,
+// a member) and puts it into the chat list when it was not there.
+func (h *Hub) DirectChat(ctx context.Context, acct, user string) (model.Chat, error) {
+	m, _, err := h.messenger(acct)
+	if err != nil {
+		return model.Chat{}, err
+	}
+	d, ok := m.(provider.Directs)
+	if !ok {
+		return model.Chat{}, provider.ErrUnsupported
+	}
+	c, err := d.DirectChat(ctx, user)
+	if err != nil {
+		return model.Chat{}, err
+	}
+	t, err := h.keepLinkChat(acct, model.LinkTarget{Chat: &c})
+	if err != nil {
+		return model.Chat{}, err
+	}
+	return *t.Chat, nil
+}
+
 // keepLinkChat stores the chat of a link target and tells subscribers.
 func (h *Hub) keepLinkChat(acct string, t model.LinkTarget) (model.LinkTarget, error) {
 	if t.Chat == nil {
@@ -79,5 +101,5 @@ func (h *Hub) keepLinkChat(acct string, t model.LinkTarget) (model.LinkTarget, e
 	p := h.presence(acct, c.ID)
 	c.Online, c.LastSeen = p.online, p.seen
 	h.emit(Event{Kind: EvChat, AccountID: acct, Chat: &c})
-	return model.LinkTarget{Chat: &c}, nil
+	return model.LinkTarget{Chat: &c, MessageID: t.MessageID}, nil
 }

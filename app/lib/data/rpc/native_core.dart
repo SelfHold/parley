@@ -33,6 +33,30 @@ class NativeCore {
     return DynamicLibrary.process();
   }
 
+  /// Writes lines to the core's log (and parley.log) from any isolate:
+  /// `log(level, source, message)`, level "info", "warn" or "error". Lines
+  /// are dropped while no core runs in this process.
+  static void Function(String level, String source, String message) logger() {
+    final void Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>) f;
+    try {
+      f = _open().lookupFunction<_LogFn, void Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>)>('ParleyLog');
+    } on ArgumentError {
+      // A core without ParleyLog (not exported by the build): nowhere to write.
+      return (_, _, _) {};
+    }
+    return (level, source, message) {
+      final l = level.toNativeUtf8(), s = source.toNativeUtf8(), m = message.toNativeUtf8();
+      try {
+        f(l, s, m);
+      } finally {
+        malloc
+          ..free(l)
+          ..free(s)
+          ..free(m);
+      }
+    };
+  }
+
   final Pointer<Uint8> Function() _start;
   final void Function() _stop;
   final void Function(Pointer<Uint8>) _free;
@@ -101,3 +125,4 @@ class NativeCore {
 }
 
 typedef _ClickFn = Void Function(Pointer<Utf8>);
+typedef _LogFn = Void Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);

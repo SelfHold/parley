@@ -15,6 +15,7 @@
 //	parley mailread ACCOUNT ID
 //	parley sendmail ACCOUNT TO[,TO] SUBJECT TEXT...
 //	parley events [-n DAYS] [ACCOUNT...]
+//	parley contacts [ACCOUNT...]   (people joined over the accounts; "phone": the phone book)
 //	parley watch | logs
 package main
 

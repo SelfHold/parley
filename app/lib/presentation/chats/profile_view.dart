@@ -14,11 +14,49 @@ import '../accounts/providers.dart';
 import '../common/hm.dart';
 import '../core/core_cubit.dart';
 import '../core/messenger_cubit.dart';
+import 'chats_screen.dart' show openChat;
 import 'media.dart';
 
+/// What opens the profile of a message's sender (null: nothing to open:
+/// the account's own, a service note, or a messenger without
+/// CAPABILITY_DIRECT).
+VoidCallback? senderOpener(BuildContext context, pb.Account? account, pb.Message m) {
+  if (m.outgoing || m.service || m.sender.id.isEmpty) return null;
+  if (!(account?.capabilities ?? const []).contains(pb.Capability.CAPABILITY_DIRECT)) return null;
+  return () => showPerson(context, m.accountId, m.sender);
+}
+
+/// Opens the info page of a person (a sender, a member) through the direct
+/// chat with them, with a button to write to them.
+Future<void> showPerson(BuildContext context, String account, pb.User user) async {
+  final messenger = context.read<MessengerCubit>();
+  final pb.Chat chat;
+  try {
+    chat = await context.read<CoreCubit>().api.directChat(pb.DirectChatRequest(accountId: account, userId: user.id));
+  } catch (e) {
+    Toasts.error(tr('Could not open the profile', 'Не удалось открыть профиль'), errorText(e));
+    return;
+  }
+  messenger.upsertChat(chat);
+  if (context.mounted) showProfile(context, chatKey(chat), write: true);
+}
+
+/// Leaves the info page for the chat: on phones the chat replaces the
+/// screens above the chat list, on desktops it opens beside it.
+void _write(BuildContext context, ChatKey key) {
+  final nav = Navigator.of(context);
+  if (Hm.of(context).mobile) {
+    nav.popUntil((r) => r.isFirst);
+  } else {
+    nav.pop();
+  }
+  openChat(nav.context, key);
+}
+
 /// Opens the info page of a chat (its person, group or channel): a screen
-/// of its own on phones, a dialog on desktops.
-void showProfile(BuildContext context, ChatKey key) {
+/// of its own on phones, a dialog on desktops. [write] adds a button that
+/// opens the chat (the page was opened from elsewhere).
+void showProfile(BuildContext context, ChatKey key, {bool write = false}) {
   if (Hm.of(context).mobile) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -46,7 +84,7 @@ void showProfile(BuildContext context, ChatKey key) {
                 Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(16, 24, 16, 32),
-                    child: ProfileView(chat: key),
+                    child: ProfileView(chat: key, onWrite: write ? () => _write(context, key) : null),
                   ),
                 ),
               ],
@@ -60,16 +98,19 @@ void showProfile(BuildContext context, ChatKey key) {
   showHmModal<void>(
     context,
     title: tr('Info', 'Информация'),
-    body: (_) => ProfileView(chat: key),
+    body: (ctx) => ProfileView(chat: key, onWrite: write ? () => _write(ctx, key) : null),
   );
 }
 
 /// What is known of a chat: what the chat list has at once, then what the
 /// messenger tells (CAPABILITY_PROFILES): about, contacts, members.
 class ProfileView extends StatefulWidget {
-  const ProfileView({super.key, required this.chat});
+  const ProfileView({super.key, required this.chat, this.onWrite});
 
   final ChatKey chat;
+
+  /// Opens the chat (null: no button; the chat is open already).
+  final VoidCallback? onWrite;
 
   @override
   State<ProfileView> createState() => _ProfileViewState();
@@ -176,6 +217,16 @@ class _ProfileViewState extends State<ProfileView> {
           style: HmText.small.copyWith(color: online && kind == pb.ChatKind.CHAT_KIND_DIRECT ? HmColors.ok : null),
         ),
         if (where.isNotEmpty) ...[const SizedBox(height: 2), Text(where, textAlign: TextAlign.center, style: HmText.footer)],
+        if (widget.onWrite != null) ...[
+          const SizedBox(height: 16),
+          Center(
+            child: HmButton(
+              kind == pb.ChatKind.CHAT_KIND_DIRECT ? tr('Message', 'Написать') : tr('Open chat', 'Открыть чат'),
+              icon: Icons.chat_bubble_outline,
+              onPressed: widget.onWrite,
+            ),
+          ),
+        ],
         const SizedBox(height: 24),
         if (_loading)
           const Padding(

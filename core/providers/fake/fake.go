@@ -54,6 +54,7 @@ type user struct {
 	chats map[string]*chat
 	sinks map[*session]provider.Sink
 	mail  *mailbox // mail.go; created on first use
+	book  *book    // contacts.go; created on first use
 }
 
 type chat struct {
@@ -129,6 +130,10 @@ func (s *Server) Seed(login string, n, m int) {
 				Text:   fmt.Sprintf("message %d of %s", j+1, c.Title),
 				Time:   at,
 			}
+			if c.Kind == model.ChatGroup {
+				// People of a group write in it, not the group.
+				msg.Sender = colleague(j % 3)
+			}
 			if j%7 == 3 {
 				w, h := 640, 400
 				if j%2 == 1 {
@@ -136,6 +141,11 @@ func (s *Server) Seed(login string, n, m int) {
 				}
 				ref := fmt.Sprintf("img:%d:%d:%d", s.seq, w, h)
 				msg.Attachments = []model.Attachment{{Kind: model.AttachImage, MIME: "image/png", Name: "photo.png", Ref: ref, Thumb: ref, Width: w, Height: h, Size: int64(w * h)}}
+			}
+			if j%7 == 1 && j > 0 {
+				size := demoDocSize(s.seq)
+				msg.Text = fmt.Sprintf("notes for %s", c.Title)
+				msg.Attachments = []model.Attachment{{Kind: model.AttachFile, MIME: "text/plain", Name: fmt.Sprintf("notes-%d.txt", s.seq), Ref: fmt.Sprintf("doc:%d", s.seq), Size: size}}
 			}
 			if j%7 == 5 {
 				secs := 3 + j%4
@@ -159,7 +169,7 @@ func (s *Server) Seed(login string, n, m int) {
 					s.seq++
 					replies = append(replies, model.Message{
 						ChatID: id, ID: strconv.FormatInt(s.seq, 10), Seq: s.seq, InThread: msg.ID,
-						Sender: model.User{ID: fmt.Sprintf("q%d", k), Name: fmt.Sprintf("Colleague %d", k+1)},
+						Sender: colleague(k),
 						Text:   fmt.Sprintf("reply %d in the thread", k+1), Time: at.Add(time.Duration(k+1) * time.Second),
 					})
 				}
@@ -402,10 +412,50 @@ func (c *session) History(_ context.Context, chatID, beforeID string, limit int)
 	return out, start > 0, nil
 }
 
+var _ provider.MessageGetter = (*session)(nil)
+
+func (c *session) Message(_ context.Context, chatID, id string) (model.Message, error) {
+	c.s.mu.Lock()
+	defer c.s.mu.Unlock()
+	ch := c.s.user(c.login).chats[chatID]
+	if ch == nil {
+		return model.Message{}, fmt.Errorf("fake: no chat %s", chatID)
+	}
+	i := slices.IndexFunc(ch.msgs, func(m model.Message) bool { return m.ID == id })
+	if i < 0 {
+		return model.Message{}, fmt.Errorf("fake: no message %s", id)
+	}
+	return ch.msgs[i], nil
+}
+
 // later delivers an incoming message to chatID after a few seconds.
 func (c *session) later(chatID string, text ...string) {
 	time.Sleep(PingDelay)
 	c.s.Inject(c.login, chatID, strings.Join(text, ""))
+}
+
+// UploadRate is how fast files go up when their progress is watched, in bytes a second; it
+// takes at least half a second and at most three.
+var UploadRate = 4 << 20
+
+// slowUpload reports the files' bytes as sent over a while, as a real
+// upload would.
+func slowUpload(ctx context.Context, files []model.OutFile) error {
+	var total int64
+	for _, f := range files {
+		total += int64(len(f.Data))
+	}
+	d := min(max(time.Duration(total)*time.Second/time.Duration(UploadRate), time.Second/2), 3*time.Second)
+	const steps = 25
+	for i := range int64(steps) {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(d / steps):
+		}
+		provider.Uploaded(ctx, total*(i+1)/steps-total*i/steps)
+	}
+	return nil
 }
 
 // PingDelay is how long the demo chats take to answer "/ping" and "/mention".
@@ -477,7 +527,12 @@ func (c *session) Send(_ context.Context, chatID string, o model.Outgoing) (mode
 // SendFiles sends one message per file, like Telegram: several make an
 // album, the caption goes with the first one. Thread replies are not
 // supported (the composer of a thread has no files here).
-func (c *session) SendFiles(_ context.Context, chatID string, o model.Outgoing) ([]model.Message, error) {
+func (c *session) SendFiles(ctx context.Context, chatID string, o model.Outgoing) ([]model.Message, error) {
+	if provider.UploadWatched(ctx) { // the files take a moment to go up, to show the progress
+		if err := slowUpload(ctx, o.Files); err != nil {
+			return nil, err
+		}
+	}
 	c.s.mu.Lock()
 	defer c.s.mu.Unlock()
 	ch := c.s.user(c.login).chats[chatID]
@@ -547,9 +602,10 @@ func (c *session) Forward(_ context.Context, fromChat string, msgIDs []string, t
 			Sender: model.User{ID: "me", Name: c.login}, Text: src.Text,
 			Attachments: slices.Clone(src.Attachments), Time: time.Now(), Outgoing: true,
 			Forwarded: true, ForwardedFrom: src.Sender.Name,
+			ForwardedLink: "https://" + LinkHost + "/" + fromChat + "/" + src.ID,
 		}
 		if src.Forwarded {
-			m.ForwardedFrom = src.ForwardedFrom
+			m.ForwardedFrom, m.ForwardedLink = src.ForwardedFrom, src.ForwardedLink
 		}
 		if src.Group != "" { // an album stays an album
 
@@ -743,11 +799,41 @@ func (c *session) Profile(_ context.Context, chatID string) (model.Profile, erro
 		p.Members = 3 + len(ch.Title)
 		if ch.Kind == model.ChatGroup {
 			for k := range 3 {
-				p.MemberList = append(p.MemberList, model.User{ID: fmt.Sprintf("q%d", k), Name: fmt.Sprintf("Colleague %d", k+1)})
+				p.MemberList = append(p.MemberList, colleague(k))
 			}
 		}
 	}
 	return p, nil
+}
+
+// colleague is the k-th person who writes in the demo's groups.
+func colleague(k int) model.User {
+	return model.User{ID: fmt.Sprintf("q%d", k), Name: fmt.Sprintf("Colleague %d", k+1)}
+}
+
+// DirectChat: the contact of a direct chat ("p" + its id) or a colleague
+// of the groups, whose chat is made on first use.
+func (c *session) DirectChat(_ context.Context, userID string) (model.Chat, error) {
+	c.s.mu.Lock()
+	defer c.s.mu.Unlock()
+	u := c.s.user(c.login)
+	if id, ok := strings.CutPrefix(userID, "p"); ok {
+		if ch := u.chats[id]; ch != nil && ch.Kind == model.ChatDirect {
+			return ch.Chat, nil
+		}
+	}
+	k, err := strconv.Atoi(strings.TrimPrefix(userID, "q"))
+	if !strings.HasPrefix(userID, "q") || err != nil || k < 0 {
+		return model.Chat{}, fmt.Errorf("fake: %w (%s is not a person)", provider.ErrUnsupported, userID)
+	}
+	ch := u.chats[userID]
+	if ch == nil {
+		p := colleague(k)
+		ch = &chat{Chat: model.Chat{ID: userID, Kind: model.ChatDirect, Title: p.Name, Access: model.AccessWrite}, threads: map[string][]model.Message{}}
+		ch.seen = time.Now().Add(-3 * time.Hour)
+		u.chats[userID] = ch
+	}
+	return ch.Chat, nil
 }
 
 func (c *session) ReadTopic(context.Context, string, string, string) error { return nil }
@@ -838,9 +924,20 @@ func (c *session) Vote(_ context.Context, chatID, msgID string, options []string
 
 // Media draws avatars ("avatar:<chat>") and pictures ("img:<n>:<w>:<h>"),
 // and plays tones ("wav:<n>:<seconds>").
-func (c *session) Media(_ context.Context, ref string, limit int64) ([]byte, string, error) {
+func (c *session) Media(ctx context.Context, ref string, limit int64) ([]byte, string, error) {
 	var img image.Image
 	switch {
+	case strings.HasPrefix(ref, "doc:"):
+		n, err := strconv.ParseInt(strings.TrimPrefix(ref, "doc:"), 10, 64)
+		if err != nil {
+			return nil, "", fmt.Errorf("fake: bad ref %q", ref)
+		}
+		size := demoDocSize(n)
+		if size > limit {
+			return nil, "", provider.ErrTooLarge
+		}
+		data, err := demoDoc(ctx, n, size)
+		return data, "text/plain", err
 	case strings.HasPrefix(ref, "up:"):
 		c.s.mu.Lock()
 		f, ok := c.s.files[ref]
@@ -892,6 +989,34 @@ func (c *session) Media(_ context.Context, ref string, limit int64) ([]byte, str
 	return b.Bytes(), "image/png", nil
 }
 
+// demoDocSize is the size of the Demo's text file "doc:<n>": 1 to 6 MB.
+func demoDocSize(n int64) int64 { return (1 + n%6) << 20 }
+
+// demoDocRate is how fast the Demo's text files "download".
+var demoDocRate int64 = 2 << 20 // bytes a second
+
+// demoDoc writes the Demo's text file n slowly, reporting progress, so
+// that downloading shows in the app.
+func demoDoc(ctx context.Context, n, size int64) ([]byte, error) {
+	line := fmt.Appendf(nil, "Demo file %d. Nothing here is real.\n", n)
+	const step = 64 << 10
+	tick := time.Duration(int64(time.Second) * step / demoDocRate)
+	progress := provider.Progress(ctx)
+	out := make([]byte, 0, size)
+	for int64(len(out)) < size {
+		for k := 0; k < step && int64(len(out)) < size; k++ {
+			out = append(out, line[len(out)%len(line)])
+		}
+		progress(int64(len(out)), size)
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(tick):
+		}
+	}
+	return out, nil
+}
+
 // picture is a diagonal gradient whose colours depend on seed.
 func picture(w, h, seed int) image.Image {
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
@@ -931,3 +1056,8 @@ func tone(secs int, freq float64) []byte {
 	}
 	return b.Bytes()
 }
+
+var _ provider.Formatter = (*session)(nil)
+
+// SendsFormatting: Demo: Markdown is parsed into styles.
+func (*session) SendsFormatting() {}

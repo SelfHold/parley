@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"strings"
 
 	"github.com/SelfHold/parley/core/model"
 	"github.com/SelfHold/parley/core/provider"
@@ -64,4 +65,40 @@ func (s *session) ManageChat(ctx context.Context, chatID string, action model.Ch
 	delete(s.chats, chatID)
 	s.mu.Unlock()
 	return nil
+}
+
+var _ provider.Directs = (*session)(nil)
+
+// DirectChat finds the IM with a member of the workspace, opening it
+// (conversations.open) when the account has none yet. Bots (B…) have no IM.
+func (s *session) DirectChat(ctx context.Context, userID string) (model.Chat, error) {
+	if !strings.HasPrefix(userID, "U") && !strings.HasPrefix(userID, "W") {
+		return model.Chat{}, fmt.Errorf("slack: %w (%s is not a person)", provider.ErrUnsupported, userID)
+	}
+	s.mu.Lock()
+	var im wChannel
+	for _, c := range s.chats {
+		if c.IsIM && c.User == userID {
+			im = c
+			break
+		}
+	}
+	s.mu.Unlock()
+	if im.ID == "" {
+		var r struct {
+			Channel wChannel `json:"channel"`
+		}
+		if err := s.call(ctx, "conversations.open", url.Values{"users": {userID}, "return_im": {"true"}}, &r); err != nil {
+			return model.Chat{}, wrapAuth(err)
+		}
+		if r.Channel.ID == "" {
+			return model.Chat{}, fmt.Errorf("slack: no direct chat with %s", userID)
+		}
+		im = r.Channel
+		im.IsIM, im.User = true, userID
+		s.mu.Lock()
+		s.chats[im.ID] = im
+		s.mu.Unlock()
+	}
+	return s.chatOf(ctx, im), nil
 }

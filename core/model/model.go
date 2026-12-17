@@ -447,6 +447,9 @@ type Message struct {
 	// original's author (empty when the messenger hides them).
 	Forwarded     bool   `json:"forwarded,omitempty"`
 	ForwardedFrom string `json:"forwarded_from,omitempty"`
+	// ForwardedLink is the messenger's own link to the original (opened
+	// with Links; a LinkTarget with MessageID); empty when unknown.
+	ForwardedLink string `json:"forwarded_link,omitempty"`
 	// Quote: the fragment of ReplyTo's text this reply quotes.
 	Quote string `json:"quote,omitempty"`
 	// Format styles Text, which holds no markup itself (core/richtext).
@@ -534,6 +537,8 @@ const (
 	// EvPoll: the poll of Message.ID (in Message.ChatID) is now
 	// Message.Poll, merged as Poll.Merge does; the rest of Message is empty.
 	EvPoll
+	// EvContactsChanged: the account's contacts changed; read them again.
+	EvContactsChanged
 )
 
 // Event is something a session reports. The account fields are filled by

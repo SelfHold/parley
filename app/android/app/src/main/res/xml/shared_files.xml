@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Files the app offers to other apps ("share", Files.kt): the temporary
+     copies of attachments (lib/data/media_store.dart, toFile). -->
+<paths>
+    <cache-path name="open" path="parley-open/" />
+</paths>

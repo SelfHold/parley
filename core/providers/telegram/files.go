@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 
 	"github.com/gotd/td/telegram/updates"
 	"github.com/gotd/td/telegram/uploader"
@@ -11,6 +12,7 @@ import (
 	"github.com/gotd/td/tgerr"
 
 	"github.com/SelfHold/parley/core/model"
+	"github.com/SelfHold/parley/core/provider"
 	"github.com/SelfHold/parley/core/richtext"
 )
 
@@ -40,7 +42,7 @@ func (s *session) SendFiles(ctx context.Context, chatID string, o model.Outgoing
 	if err != nil {
 		return nil, err
 	}
-	up := uploader.NewUploader(api)
+	up := uploader.NewUploader(api).WithProgress(&uploadProgress{ctx: ctx, seen: map[int64]int64{}})
 	items := make([]outMedia, len(o.Files))
 	for i, f := range o.Files {
 		file, err := up.FromBytes(ctx, f.Name, f.Data)
@@ -72,6 +74,26 @@ func (s *session) SendFiles(ctx context.Context, chatID string, o model.Outgoing
 		}
 	}
 	return out, nil
+}
+
+// uploadProgress passes the uploader's progress on to the hub. Parts go up
+// in parallel, so states come from several goroutines and not always in
+// order: what counts is the most each file has reached.
+type uploadProgress struct {
+	ctx  context.Context
+	mu   sync.Mutex
+	seen map[int64]int64 // upload id → bytes uploaded
+}
+
+func (p *uploadProgress) Chunk(_ context.Context, st uploader.ProgressState) error {
+	p.mu.Lock()
+	n := st.Uploaded - p.seen[st.ID]
+	if n > 0 {
+		p.seen[st.ID] = st.Uploaded
+	}
+	p.mu.Unlock()
+	provider.Uploaded(p.ctx, n)
+	return nil
 }
 
 // sendBatch sends one message (one item) or an album. The first batch

@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import '../../core/theme/colors.dart';
 import '../../core/theme/layout.dart';
 import '../../core/theme/typography.dart';
+import 'buttons.dart';
+import 'markdown_edit.dart';
 import 'overlays.dart';
 import '../../core/i18n.dart';
 
@@ -238,10 +240,7 @@ class HmToggleRow extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(label, style: HmText.jb(12, weight: 600, spacing: 0.5)),
-                        if (hint != null) ...[
-                          const SizedBox(height: 2),
-                          Text(hint!, style: HmText.jb(11, color: HmColors.muted, height: 1.5)),
-                        ],
+                        if (hint != null) ...[const SizedBox(height: 2), Text(hint!, style: HmText.jb(11, color: HmColors.muted, height: 1.5))],
                       ],
                     ),
                   ),
@@ -379,9 +378,7 @@ class HmSegmented<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hm = Hm.of(context);
-    final items = [
-      for (final e in options.entries) _Segment(label: e.value, active: e.key == value, onTap: () => onChanged(e.key), expand: hm.mobile),
-    ];
+    final items = [for (final e in options.entries) _Segment(label: e.value, active: e.key == value, onTap: () => onChanged(e.key), expand: hm.mobile)];
     return Container(
       height: hm.mobile ? 40 : 30,
       padding: const EdgeInsets.all(2),
@@ -499,7 +496,21 @@ class HmSelect<T> extends StatelessWidget {
 /// sends and Shift+Enter breaks the line; on phones Enter is a new line and
 /// the send button sends.
 class HmMessageField extends StatefulWidget {
-  const HmMessageField({super.key, required this.controller, required this.onSend, this.focusNode, this.placeholder, this.onPaste, this.onInsertContent, this.onKey});
+  const HmMessageField({
+    super.key,
+    required this.controller,
+    required this.onSend,
+    this.focusNode,
+    this.placeholder,
+    this.onPaste,
+    this.onInsertContent,
+    this.onKey,
+    this.formatting = false,
+  });
+
+  /// The messenger shows Markdown styles: Ctrl+B, I, U, K, Shift+X and
+  /// Shift+C put them in ([formatShortcuts]).
+  final bool formatting;
 
   final TextEditingController controller;
   final VoidCallback onSend;
@@ -542,6 +553,13 @@ class _HmMessageFieldState extends State<HmMessageField> {
   KeyEventResult _key(FocusNode _, KeyEvent e) {
     if (widget.onKey?.call(e) == KeyEventResult.handled) return KeyEventResult.handled;
     if (Hm.of(context).mobile || e is! KeyDownEvent) return KeyEventResult.ignored;
+    if (widget.formatting) {
+      final style = formatShortcut(e.logicalKey);
+      if (style != null) {
+        widget.controller.value = applyMd(widget.controller.value, style);
+        return KeyEventResult.handled;
+      }
+    }
     if (e.logicalKey != LogicalKeyboardKey.enter && e.logicalKey != LogicalKeyboardKey.numpadEnter) return KeyEventResult.ignored;
     // Shift+Enter is a new line; Enter while an IME composes confirms the text.
     if (HardwareKeyboard.instance.isShiftPressed || widget.controller.value.composing.isValid) return KeyEventResult.ignored;
@@ -588,6 +606,78 @@ class _HmMessageFieldState extends State<HmMessageField> {
   Future<void> _paste(VoidCallback pasteText) async {
     final took = await widget.onPaste!();
     if (!took && mounted) pasteText();
+  }
+}
+
+/// The style a key pressed with Ctrl (Cmd on macOS) puts in; null: none.
+MdStyle? formatShortcut(LogicalKeyboardKey key) {
+  final k = HardwareKeyboard.instance;
+  if (!(k.isControlPressed || k.isMetaPressed) || k.isAltPressed) return null;
+  final shift = k.isShiftPressed;
+  return formatShortcuts[(key, shift)];
+}
+
+/// Ctrl+key (with Shift or not) to style, as in Slack and Telegram.
+final formatShortcuts = <(LogicalKeyboardKey, bool), MdStyle>{
+  (LogicalKeyboardKey.keyB, false): MdStyle.bold,
+  (LogicalKeyboardKey.keyI, false): MdStyle.italic,
+  (LogicalKeyboardKey.keyU, false): MdStyle.underline,
+  (LogicalKeyboardKey.keyK, false): MdStyle.link,
+  (LogicalKeyboardKey.keyX, true): MdStyle.strike,
+  (LogicalKeyboardKey.keyC, true): MdStyle.code,
+};
+
+/// The formatting bar over a message field: each button puts its style's
+/// Markdown around the selection of [controller], or takes it off
+/// ([applyMd]). Scrolls sideways when the window is narrow.
+class HmFormatBar extends StatelessWidget {
+  const HmFormatBar({super.key, required this.controller, this.focusNode});
+
+  final TextEditingController controller;
+
+  /// Gets the focus back after a press, to type on.
+  final FocusNode? focusNode;
+
+  static List<List<(MdStyle, IconData, String)>> get _groups => [
+    [
+      (MdStyle.bold, Icons.format_bold, tr('Bold (Ctrl+B)', 'Жирный (Ctrl+B)')),
+      (MdStyle.italic, Icons.format_italic, tr('Italic (Ctrl+I)', 'Курсив (Ctrl+I)')),
+      (MdStyle.underline, Icons.format_underlined, tr('Underline (Ctrl+U)', 'Подчёркнутый (Ctrl+U)')),
+      (MdStyle.strike, Icons.format_strikethrough, tr('Strikethrough (Ctrl+Shift+X)', 'Зачёркнутый (Ctrl+Shift+X)')),
+      (MdStyle.spoiler, Icons.visibility_off_outlined, tr('Spoiler', 'Спойлер')),
+    ],
+    [
+      (MdStyle.link, Icons.link, tr('Link (Ctrl+K)', 'Ссылка (Ctrl+K)')),
+      (MdStyle.heading, Icons.title, tr('Heading', 'Заголовок')),
+      (MdStyle.numbers, Icons.format_list_numbered, tr('Numbered list', 'Нумерованный список')),
+      (MdStyle.bullets, Icons.format_list_bulleted, tr('Bulleted list', 'Маркированный список')),
+      (MdStyle.quote, Icons.format_quote, tr('Quote', 'Цитата')),
+    ],
+    [
+      (MdStyle.code, Icons.code, tr('Code (Ctrl+Shift+C)', 'Код (Ctrl+Shift+C)')),
+      (MdStyle.codeBlock, Icons.integration_instructions_outlined, tr('Code block', 'Блок кода')),
+    ],
+  ];
+
+  void _apply(MdStyle s) {
+    controller.value = applyMd(controller.value, s);
+    focusNode?.requestFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final groups = _groups;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (var g = 0; g < groups.length; g++) ...[
+            if (g > 0) Container(width: 1, height: 16, margin: const EdgeInsets.symmetric(horizontal: 6), color: HmColors.border),
+            for (final (style, icon, label) in groups[g]) HmIconButton(icon: icon, label: label, dense: true, onPressed: () => _apply(style)),
+          ],
+        ],
+      ),
+    );
   }
 }
 

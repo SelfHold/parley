@@ -13,24 +13,36 @@ import (
 )
 
 // LinkHost is the host of demo links: https://<LinkHost>/<chat id> opens a
-// chat, /+<code> invites to a new group (/+request: joining sends a
+// chat (/<chat id>/<message id>: at that message), /+<code> invites to a new group (/+request: joining sends a
 // request), like Telegram's t.me links.
 const LinkHost = "demo.parley.invalid"
 
 // parseLink returns the chat id or the invite code of a demo link.
 func parseLink(raw string) (chat, invite string, ok bool) {
+	chat, _, invite, ok = parseMsgLink(raw)
+	return chat, invite, ok
+}
+
+// parseMsgLink also returns the message id a chat link names.
+func parseMsgLink(raw string) (chat, msg, invite string, ok bool) {
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" || u.Host != LinkHost {
-		return "", "", false
+		return "", "", "", false
 	}
 	p := strings.Trim(u.Path, "/")
-	if p == "" || strings.Contains(p, "/") {
-		return "", "", false
+	if c, m, two := strings.Cut(p, "/"); two {
+		if c == "" || m == "" || strings.Contains(m, "/") || strings.HasPrefix(c, "+") {
+			return "", "", "", false
+		}
+		return c, m, "", true
+	}
+	if p == "" {
+		return "", "", "", false
 	}
 	if code, ok := strings.CutPrefix(p, "+"); ok {
-		return "", code, code != ""
+		return "", "", code, code != ""
 	}
-	return p, "", true
+	return p, "", "", true
 }
 
 func (c *session) OwnsLink(raw string) bool {
@@ -39,7 +51,7 @@ func (c *session) OwnsLink(raw string) bool {
 }
 
 func (c *session) Link(_ context.Context, raw string) (model.LinkTarget, error) {
-	chat, invite, ok := parseLink(raw)
+	chat, msg, invite, ok := parseMsgLink(raw)
 	if !ok {
 		return model.LinkTarget{}, fmt.Errorf("fake: %w", provider.ErrBadLink)
 	}
@@ -51,7 +63,7 @@ func (c *session) Link(_ context.Context, raw string) (model.LinkTarget, error) 
 	}
 	if ch := u.chats[chat]; ch != nil {
 		x := ch.Chat
-		return model.LinkTarget{Chat: &x}, nil
+		return model.LinkTarget{Chat: &x, MessageID: msg}, nil
 	}
 	if invite == "" {
 		return model.LinkTarget{}, fmt.Errorf("fake: %w (no chat %q)", provider.ErrBadLink, chat)

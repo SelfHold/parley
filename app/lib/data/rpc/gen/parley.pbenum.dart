@@ -67,6 +67,19 @@ class Capability extends $pb.ProtobufEnum {
       Capability._(22, _omitEnumNames ? '' : 'CAPABILITY_LINKS');
   static const Capability CAPABILITY_POLLS =
       Capability._(23, _omitEnumNames ? '' : 'CAPABILITY_POLLS');
+  static const Capability CAPABILITY_DIRECT =
+      Capability._(24, _omitEnumNames ? '' : 'CAPABILITY_DIRECT');
+  static const Capability CAPABILITY_GET_MESSAGE =
+      Capability._(25, _omitEnumNames ? '' : 'CAPABILITY_GET_MESSAGE');
+
+  /// The composer's Markdown (bold, lists, code) shows as styles: the app
+  /// offers its formatting bar.
+  static const Capability CAPABILITY_FORMAT =
+      Capability._(26, _omitEnumNames ? '' : 'CAPABILITY_FORMAT');
+  static const Capability CAPABILITY_CONTACTS =
+      Capability._(27, _omitEnumNames ? '' : 'CAPABILITY_CONTACTS');
+  static const Capability CAPABILITY_EDIT_CONTACTS =
+      Capability._(28, _omitEnumNames ? '' : 'CAPABILITY_EDIT_CONTACTS');
 
   static const $core.List<Capability> values = <Capability>[
     CAPABILITY_UNSPECIFIED,
@@ -93,10 +106,15 @@ class Capability extends $pb.ProtobufEnum {
     CAPABILITY_READERS,
     CAPABILITY_LINKS,
     CAPABILITY_POLLS,
+    CAPABILITY_DIRECT,
+    CAPABILITY_GET_MESSAGE,
+    CAPABILITY_FORMAT,
+    CAPABILITY_CONTACTS,
+    CAPABILITY_EDIT_CONTACTS,
   ];
 
   static final $core.List<Capability?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 23);
+      $pb.ProtobufEnum.$_initByValueList(values, 28);
   static Capability? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -631,6 +649,8 @@ class Event_Kind extends $pb.ProtobufEnum {
       Event_Kind._(22, _omitEnumNames ? '' : 'KIND_CALENDAR');
   static const Event_Kind KIND_SHARD =
       Event_Kind._(23, _omitEnumNames ? '' : 'KIND_SHARD');
+  static const Event_Kind KIND_CONTACTS =
+      Event_Kind._(24, _omitEnumNames ? '' : 'KIND_CONTACTS');
 
   static const $core.List<Event_Kind> values = <Event_Kind>[
     KIND_UNSPECIFIED,
@@ -650,10 +670,11 @@ class Event_Kind extends $pb.ProtobufEnum {
     KIND_MAIL,
     KIND_CALENDAR,
     KIND_SHARD,
+    KIND_CONTACTS,
   ];
 
   static final $core.List<Event_Kind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 23);
+      $pb.ProtobufEnum.$_initByValueList(values, 24);
   static Event_Kind? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

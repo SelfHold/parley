@@ -42,7 +42,7 @@ func (s *Service) JoinLink(ctx context.Context, r *pb.LinkRequest) (*pb.LinkTarg
 func linkTargetToPB(t *model.LinkTarget) *pb.LinkTarget {
 	out := &pb.LinkTarget{
 		Title: t.Title, About: t.About, AvatarUrl: t.Avatar, Kind: pb.ChatKind(t.Kind),
-		Members: int32(t.Members), Request: t.Request,
+		Members: int32(t.Members), Request: t.Request, MessageId: t.MessageID,
 	}
 	if t.Chat != nil {
 		out.Chat = chatToPB(t.Chat)

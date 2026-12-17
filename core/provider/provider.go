@@ -46,9 +46,15 @@ const (
 	CapReceipts    Capability = 19 // Receipts
 	CapViewers     Capability = 20 // Viewers
 	// Viewers.TellsReads: who read a message (or how many saw a post).
-	CapReaders Capability = 21
-	CapLinks   Capability = 22 // Links
-	CapPolls   Capability = 23 // Voter
+	CapReaders    Capability = 21
+	CapLinks      Capability = 22 // Links
+	CapPolls      Capability = 23 // Voter
+	CapDirect     Capability = 24 // Directs
+	CapGetMessage Capability = 25 // MessageGetter
+	CapFormat     Capability = 26 // Formatter
+
+	CapContacts     Capability = 27 // Contacts
+	CapEditContacts Capability = 28 // ContactEditor
 )
 
 var (
@@ -315,6 +321,33 @@ type Mentioner interface {
 // person, group or channel (bio, members, links).
 type Profiles interface {
 	Profile(ctx context.Context, chatID string) (model.Profile, error)
+}
+
+// Directs is implemented by sessions that find the direct chat with a
+// person they know by a User.ID (a message's sender, a member): to show the
+// person's profile and write to them.
+type Directs interface {
+	// DirectChat returns the direct chat with userID as the chat list
+	// shows it; one never written to yet comes with what is known of the
+	// person (Unread -1 when unknown). An ID that is not a person (a bot
+	// the messenger cannot write to, a channel posting) fails with
+	// ErrUnsupported.
+	DirectChat(ctx context.Context, userID string) (model.Chat, error)
+}
+
+// Formatter is implemented by sessions whose messenger shows styles the
+// composer writes as Markdown (bold, lists, code...): they turn it into
+// the messenger's own styles, or pass it on as typed to one that renders
+// it. The app offers its formatting bar only for them.
+type Formatter interface {
+	SendsFormatting()
+}
+
+// MessageGetter is implemented by sessions that fetch one message of a
+// chat by its id: the original of a reply that is not loaded.
+type MessageGetter interface {
+	// Message returns the message, or an error when it is gone.
+	Message(ctx context.Context, chatID, id string) (model.Message, error)
 }
 
 // ChatFolders is implemented by sessions whose messenger sorts chats into

@@ -38,6 +38,19 @@ void main() {
     expect(find.text('Copy selection'), findsNothing);
   });
 
+  testWidgets("a tap on the sender's name opens their profile; a long press still opens the menu", (tester) async {
+    var opened = 0;
+    await tester.pumpWidget(host(MessageTile(message: msg(), quoted: null, showSender: true, gap: false, onReply: () {}, onSender: () => opened++)));
+    await tester.tap(find.text('Ann'));
+    // A double tap on the bubble replies: a single tap waits it out.
+    await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
+    expect(opened, 1);
+    await tester.longPress(find.text('Ann'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reply'), findsOneWidget);
+    expect(opened, 1);
+  });
+
   testWidgets('a right click on selected text offers to copy and quote it', (tester) async {
     String? quoted;
     await tester.pumpWidget(host(MessageTile(message: msg(), quoted: null, showSender: false, gap: false, onReply: () {}, onQuote: (q) => quoted = q)));
@@ -117,6 +130,21 @@ void main() {
     expect(find.text('the fragment'), findsOneWidget);
   });
 
+  testWidgets('a tap on the quote shows the original, on the forward header its source', (tester) async {
+    var quote = 0, source = 0;
+    final m = msg()
+      ..forwarded = true
+      ..forwardedFrom = 'Carl'
+      ..replyToId = '0';
+    await tester.pumpWidget(
+      host(MessageTile(message: m, quoted: null, showSender: false, gap: false, onQuoteTap: () => quote++, onForwardTap: () => source++)),
+    );
+    await tester.tap(find.text('an earlier message'));
+    await tester.tap(find.text('Forwarded from Carl'));
+    await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
+    expect((quote, source), (1, 1));
+  });
+
   testWidgets('a group message shows the sender avatar with presence to the left', (tester) async {
     await tester.pumpWidget(
       host(
@@ -137,5 +165,27 @@ void main() {
     final avatar = tester.getTopLeft(find.byType(HmAvatar));
     final name = tester.getTopLeft(find.text('Ann'));
     expect(avatar.dx, lessThan(name.dx));
+  });
+
+  testWidgets("a right click on an attachment opens the menu with that file's actions", (tester) async {
+    final m = msg(text: '')
+      ..attachments.add(pb.Attachment(kind: pb.AttachmentKind.ATTACHMENT_KIND_FILE, name: 'setup.exe', ref: 'm:c:1', size: Int64(6 << 20)));
+    await tester.pumpWidget(host(MessageTile(message: m, quoted: null, showSender: true, gap: false, onReply: () {}, onForward: () {})));
+    await tester.tap(find.text('setup.exe'), buttons: kSecondaryMouseButton, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    for (final s in ['Open', 'Save to Downloads', 'Forward file', 'Reply', 'Forward']) {
+      expect(find.text(s), findsOneWidget, reason: s);
+    }
+    // Not the per-file list of the message menu.
+    expect(find.textContaining('· setup.exe'), findsNothing);
+  });
+
+  testWidgets('a right click off the attachments keeps the message menu', (tester) async {
+    final m = msg()..attachments.add(pb.Attachment(kind: pb.AttachmentKind.ATTACHMENT_KIND_FILE, name: 'setup.exe', ref: 'm:c:1'));
+    await tester.pumpWidget(host(MessageTile(message: m, quoted: null, showSender: true, gap: false, onReply: () {}, onForward: () {})));
+    await tester.tap(find.text('Ann'), buttons: kSecondaryMouseButton, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(find.text('Forward file'), findsNothing);
+    expect(find.textContaining('Save to Downloads · setup.exe'), findsOneWidget);
   });
 }

@@ -33,6 +33,9 @@ type fakeGoogle struct {
 	history  string
 	patched  []patch  // calendar events
 	deleted  []string // calendar event ids
+
+	noContacts bool             // the account has not granted the contacts scope
+	people     []map[string]any // contact writes: method, path and body
 }
 
 type patch struct {
@@ -170,6 +173,8 @@ func (f *fakeGoogle) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.created = append(f.created, g)
 		g.ID = "new"
 		js(g)
+	case strings.HasPrefix(p, "/people/"):
+		f.contacts(w, r, js)
 	default:
 		f.t.Errorf("unexpected %s %s", r.Method, r.URL)
 		w.WriteHeader(http.StatusNotFound)
@@ -198,6 +203,7 @@ func setup(t *testing.T) (*Provider, *fakeGoogle) {
 	t.Cleanup(srv.Close)
 	p := New()
 	p.AuthURL, p.TokenURL, p.API = srv.URL+"/auth", srv.URL+"/token", srv.URL+"/"
+	p.People = srv.URL + "/people/"
 	return p, f
 }
 
@@ -460,5 +466,108 @@ func TestRecurringCalendar(t *testing.T) {
 	defer f.mu.Unlock()
 	if !slices.Equal(f.deleted, []string{"e1", "s"}) {
 		t.Fatalf("deleted %v", f.deleted)
+	}
+}
+
+func (f *fakeGoogle) contacts(w http.ResponseWriter, r *http.Request, js func(any)) {
+	if f.noContacts {
+		w.WriteHeader(http.StatusForbidden)
+		js(map[string]any{"error": map[string]any{"message": "Request had insufficient authentication scopes."}})
+		return
+	}
+	p := strings.TrimPrefix(r.URL.Path, "/people")
+	var body map[string]any
+	if r.Body != nil {
+		json.NewDecoder(r.Body).Decode(&body)
+	}
+	switch {
+	case p == "/v1/people/me/connections" && r.URL.Query().Get("pageToken") == "":
+		js(map[string]any{"nextPageToken": "p2", "connections": []map[string]any{{
+			"resourceName": "people/c1", "names": []map[string]any{{"givenName": "Anna", "familyName": "Petrova"}},
+			"phoneNumbers":   []map[string]any{{"value": "+7 916 123-45-67", "type": "mobile", "formattedType": "Mobile"}},
+			"emailAddresses": []map[string]any{{"value": "anna@example.com"}},
+			"organizations":  []map[string]any{{"name": "Example Ltd", "title": "CTO"}},
+			"photos":         []map[string]any{{"url": "https://lh3.googleusercontent.com/a", "default": false}},
+		}}})
+	case p == "/v1/people/me/connections":
+		js(map[string]any{"connections": []map[string]any{{
+			"resourceName": "people/c2", "emailAddresses": []map[string]any{{"value": "x@example.org"}},
+			"photos": []map[string]any{{"url": "https://lh3.googleusercontent.com/default", "default": true}},
+		}}})
+	case p == "/v1/people:createContact" && r.Method == http.MethodPost:
+		f.people = append(f.people, map[string]any{"method": "create", "body": body})
+		body["resourceName"] = "people/c9"
+		js(body)
+	case p == "/v1/people/c1" && r.Method == http.MethodGet:
+		js(map[string]any{"resourceName": "people/c1", "etag": "E1", "organizations": []map[string]any{{"name": "Example Ltd", "title": "CTO"}}})
+	case p == "/v1/people/c1:updateContact" && r.Method == http.MethodPatch:
+		f.people = append(f.people, map[string]any{"method": "update", "query": r.URL.Query().Get("updatePersonFields"), "body": body})
+		body["resourceName"] = "people/c1"
+		js(body)
+	case p == "/v1/people/c1:deleteContact" && r.Method == http.MethodDelete:
+		f.people = append(f.people, map[string]any{"method": "delete"})
+		js(map[string]any{})
+	default:
+		f.t.Errorf("unexpected %s %s", r.Method, r.URL)
+		w.WriteHeader(http.StatusNotFound)
+	}
+}
+
+func TestContacts(t *testing.T) {
+	p, f := setup(t)
+	s, _, cancel := open(t, p)
+	defer cancel()
+	ctx := context.Background()
+	cs, err := s.Contacts(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cs) != 2 {
+		t.Fatalf("contacts %+v", cs)
+	}
+	a := cs[0]
+	if a.ID != "people/c1" || a.FirstName != "Anna" || a.LastName != "Petrova" || a.Org != "Example Ltd" ||
+		len(a.Phones) != 1 || a.Phones[0].Label != "Mobile" || a.Avatar != "photo:https://lh3.googleusercontent.com/a" {
+		t.Fatalf("first %+v", a)
+	}
+	if cs[1].Avatar != "" || cs[1].Emails[0].Value != "x@example.org" {
+		t.Fatalf("second %+v", cs[1])
+	}
+
+	got, err := s.SaveContact(ctx, model.Contact{FirstName: "New", Emails: []model.ContactValue{{Value: "n@example.com", Label: "Work"}}})
+	if err != nil || got.ID != "people/c9" || got.FirstName != "New" {
+		t.Fatalf("create %+v %v", got, err)
+	}
+	a.Org = "Other Ltd"
+	if _, err := s.SaveContact(ctx, a); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteContact(ctx, "people/c1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteContact(ctx, "people/../x"); err == nil {
+		t.Fatal("a bad id was sent")
+	}
+	f.mu.Lock()
+	writes := f.people
+	f.mu.Unlock()
+	if len(writes) != 3 || writes[0]["method"] != "create" || writes[1]["method"] != "update" || writes[2]["method"] != "delete" {
+		t.Fatalf("writes %+v", writes)
+	}
+	create := writes[0]["body"].(map[string]any)
+	if em := create["emailAddresses"].([]any)[0].(map[string]any); em["type"] != "work" {
+		t.Fatalf("create body %+v", create)
+	}
+	upd := writes[1]["body"].(map[string]any)
+	org := upd["organizations"].([]any)[0].(map[string]any)
+	if upd["etag"] != "E1" || org["name"] != "Other Ltd" || org["title"] != "CTO" || !strings.Contains(writes[1]["query"].(string), "organizations") {
+		t.Fatalf("update body %+v", upd)
+	}
+
+	f.mu.Lock()
+	f.noContacts = true
+	f.mu.Unlock()
+	if _, err := s.Contacts(ctx); err == nil || !strings.Contains(err.Error(), "sign in to the account again") {
+		t.Fatalf("missing scope: %v", err)
 	}
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -322,7 +323,17 @@ class _SeenTracker {
   final ScrollController _scroll;
   final _probes = <_SeenProbeState>{};
   final anchorKey = GlobalKey();
+
+  /// On the message a jump goes to ([ChatState.jump]).
+  final jumpKey = GlobalKey();
   final viewportKey = GlobalKey();
+
+  /// The last jump done ([ChatState.jumpRev]).
+  int _jumpedRev = 0;
+
+  /// A jump waits for its message to be laid out: until then every item
+  /// is built.
+  bool get jumping => _cubit.state.jump != null && _cubit.state.jumpRev != _jumpedRev;
   bool _scheduled = false;
   bool _disposed = false;
 
@@ -351,6 +362,17 @@ class _SeenTracker {
 
   void _afterFrame() {
     if (!_scroll.hasClients) return;
+    if (jumping) {
+      final ro = jumpKey.currentContext?.findRenderObject();
+      if (ro == null || !ro.attached) return; // the next build brings it
+      final p = _scroll.position;
+      final to = RenderAbstractViewport.of(ro).getOffsetToReveal(ro, 0.5).offset;
+      _jumpedRev = _cubit.state.jumpRev;
+      userScrolled = true; // stays there: no move to the first unread
+      p.jumpTo(to.clamp(p.minScrollExtent, p.maxScrollExtent));
+      schedule();
+      return;
+    }
     if (placing) {
       final ctx = anchorKey.currentContext;
       final ro = ctx?.findRenderObject();
@@ -480,6 +502,13 @@ class _Messages extends StatelessWidget {
     // An album is one item; newest first, as the list is reversed; a day
     // note above each day.
     final groups = groupAlbums(s.messages);
+    // A reply's original, fetched when it is older than what is loaded.
+    pb.Message? quoted(String id) {
+      final q = s.quoted(id);
+      if (q == null) unawaited(cubit.wantQuote(id));
+      return q;
+    }
+
     final msgs = [for (final g in groups) g.message];
     bool unread(int i) => s.firstUnread != null && groups[i].has(s.firstUnread!);
     final entries = <Object>[];
@@ -506,7 +535,8 @@ class _Messages extends StatelessWidget {
         : const <String>{};
     bool online(pb.User u) => s.online.contains(u.id) || directOnline.contains(u.id);
     final placing = seen.placing;
-    if (placing) seen.schedule();
+    final jumping = seen.jumping;
+    if (placing || jumping) seen.schedule();
     final list = NotificationListener<UserScrollNotification>(
       onNotification: (_) {
         seen.userScrolled = true;
@@ -520,7 +550,7 @@ class _Messages extends StatelessWidget {
           reverse: true,
           // Until the list is at the first unread message, every item is built
           // so that the line can be found (one page: 50 messages).
-          cacheExtent: placing ? 100000 : null,
+          cacheExtent: placing || jumping ? 100000 : null,
           padding: EdgeInsets.symmetric(horizontal: hm.mobile ? 12 : 24, vertical: 12),
           itemCount: entries.length,
           itemBuilder: (context, n) {
@@ -543,9 +573,12 @@ class _Messages extends StatelessWidget {
             final first = prev == null || prev.service || prev.sender.id != m.sender.id || !sameDay(fromMs(prev.timeMs), fromMs(m.timeMs));
             final parts = groups[i].parts;
             final read = readMark(receipts, groups[i].newest, peerRead);
+            final sender = direct ? null : senderOpener(context, deleter, m);
             final tile = MessageTile(
               message: m,
-              quoted: m.replyToId.isEmpty ? null : s.byId(m.replyToId),
+              quoted: m.replyToId.isEmpty ? null : quoted(m.replyToId),
+              onQuoteTap: m.replyToId.isEmpty ? null : () => _jumpTo(cubit, m.replyToId),
+              onForwardTap: m.forwardedLink.isEmpty ? null : () => openLink(Uri.parse(m.forwardedLink)),
               showSender: !direct && !m.outgoing && first,
               gap: first,
               onReply: () => cubit.reply(m),
@@ -566,15 +599,27 @@ class _Messages extends StatelessWidget {
                   : null,
               threadOpen: openThread?.thread == m.thread.id && openThread?.chat == m.chatId,
               // The avatar by the first message of a run; the rest keep its room.
+              onSender: sender,
               leading: !group || m.outgoing
                   ? null
                   : first
-                  ? MediaAvatar(account: m.accountId, photo: m.sender.avatarUrl, label: senderName(m), size: _avatarSize, online: online(m.sender))
+                  ? _Tappable(
+                      onTap: s.selected.isNotEmpty ? null : sender,
+                      child: MediaAvatar(account: m.accountId, photo: m.sender.avatarUrl, label: senderName(m), size: _avatarSize, online: online(m.sender)),
+                    )
                   : const SizedBox(width: _avatarSize),
             );
             // The first unread message is the top one when it starts the list.
             final top = i == 0 && unread(i);
-            final body = top ? KeyedSubtree(key: seen.anchorKey, child: tile) : tile;
+            Widget body = top ? KeyedSubtree(key: seen.anchorKey, child: tile) : tile;
+            if (s.jump != null && jumping && groups[i].has(s.jump!)) body = KeyedSubtree(key: seen.jumpKey, child: body);
+            // The message a jump went to lights up for a moment.
+            final flash = s.flash != null && groups[i].has(s.flash!);
+            body = AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              color: flash ? HmColors.tint(HmColors.accent, 0.14) : HmColors.tint(HmColors.accent, 0),
+              child: body,
+            );
             // Seeing an album reads all of it.
             final newest = groups[i].newest;
             return m.outgoing ? body : _SeenProbe(key: ValueKey(newest.id), tracker: seen, message: newest, child: body);
@@ -583,6 +628,16 @@ class _Messages extends StatelessWidget {
       ),
     );
     return PhotoGallery(messages: s.messages, child: list);
+  }
+}
+
+/// Scrolls to message [id] (the original of a reply), loading older pages.
+Future<void> _jumpTo(ChatCubit cubit, String id) async {
+  if (!await cubit.jumpTo(id)) {
+    Toasts.error(
+      tr('Message not found', 'Сообщение не найдено'),
+      tr('It may have been deleted, or it is too far back.', 'Возможно, оно удалено или слишком далеко в истории.'),
+    );
   }
 }
 
@@ -610,6 +665,23 @@ final bool _inlineSelect = !(Platform.isAndroid || Platform.isIOS);
 /// Sender avatars beside group messages.
 const double _avatarSize = 32;
 
+/// A sender's name or avatar that opens their profile (null [onTap]: as is).
+class _Tappable extends StatelessWidget {
+  const _Tappable({required this.child, required this.onTap});
+
+  final Widget child;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (onTap == null) return child;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: child),
+    );
+  }
+}
+
 /// One message: sender, quote, text, attachments, reactions and the
 /// thread under it. Used by the chat and by the thread pane.
 class MessageTile extends StatefulWidget {
@@ -619,6 +691,8 @@ class MessageTile extends StatefulWidget {
     required this.quoted,
     required this.showSender,
     required this.gap,
+    this.onQuoteTap,
+    this.onForwardTap,
     this.onReply,
     this.onEdit,
     this.onDelete,
@@ -636,10 +710,17 @@ class MessageTile extends StatefulWidget {
     this.leading,
     this.read,
     this.viewers,
+    this.onSender,
   });
 
   final pb.Message message;
   final pb.Message? quoted;
+
+  /// Shows the message this one replies to (null: the quote is text).
+  final VoidCallback? onQuoteTap;
+
+  /// Opens the original of a forwarded message (null: not reachable).
+  final VoidCallback? onForwardTap;
   final bool showSender;
   final bool gap; // a new sender: a little more room above
   final VoidCallback? onReply;
@@ -685,6 +766,9 @@ class MessageTile extends StatefulWidget {
   /// Left of the bubble: the sender's avatar in group chats (null: none).
   final Widget? leading;
 
+  /// Opens the sender's profile from their name (null: the name is text).
+  final VoidCallback? onSender;
+
   /// The other side read it (null: no mark).
   final bool? read;
 
@@ -710,9 +794,17 @@ class _MessageTileState extends State<MessageTile> {
   /// The bubble: the message menu opened without a pointer sits next to it.
   final _bubbleKey = GlobalKey();
 
+  /// The attachment the pointer went down on, as it reports it, and as the
+  /// message took it for this press (null: the pointer was off them).
+  pb.Attachment? _pointerMedia;
+  pb.Attachment? _downMedia;
+
   /// The message menu at [at] (the pointer, global coordinates), or next to
   /// the bubble without one. Add items to [items] in menu order.
-  Future<void> _menu(BuildContext context, {String selection = '', Offset? at}) async {
+  ///
+  /// On an attachment ([media]) its own actions come first: open, copy or
+  /// share, save, forward it alone.
+  Future<void> _menu(BuildContext context, {String selection = '', Offset? at, pb.Attachment? media}) async {
     final replies = m.hasThread() ? m.thread.replies : 0;
     final sel = m.deleted ? '' : selection.trim();
     // A mention of a person by id (tg://user) is no address to copy.
@@ -720,7 +812,27 @@ class _MessageTileState extends State<MessageTile> {
         ? const <TextLink>[]
         : formattedLinks(m.text, m.format).where((l) => !(l.uri.scheme == 'tg' && l.uri.host == 'user')).take(3).toList();
     final live = !m.deleted;
+    final a = live && media != null && media.ref.isNotEmpty ? media : null;
+    final image = a?.kind == pb.AttachmentKind.ATTACHMENT_KIND_IMAGE;
+    final video = a?.kind == pb.AttachmentKind.ATTACHMENT_KIND_VIDEO;
     final items = <HmMenuItem<String>>[
+      if (a != null) ...[
+        HmMenuItem(value: 'mOpen', label: video ? tr('Play', 'Воспроизвести') : tr('Open', 'Открыть')),
+        if (image || video) HmMenuItem(value: 'mOpenApp', label: tr('Open in another app', 'Открыть в другом приложении')),
+        if (canCopyFiles) HmMenuItem(value: 'mCopy', label: image ? tr('Copy image', 'Копировать изображение') : tr('Copy file', 'Копировать файл')),
+        if (canShareFiles) HmMenuItem(value: 'mShare', label: tr('Share…', 'Поделиться…')),
+        HmMenuItem(value: 'mSave', label: tr('Save to Downloads', 'Сохранить в «Загрузки»')),
+        if (canAskSavePath) HmMenuItem(value: 'mSaveAs', label: tr('Save as…', 'Сохранить как…')),
+        if (widget.onForward != null)
+          HmMenuItem(
+            value: 'mForward',
+            label: image
+                ? tr('Forward image', 'Переслать изображение')
+                : video
+                ? tr('Forward video', 'Переслать видео')
+                : tr('Forward file', 'Переслать файл'),
+          ),
+      ],
       if (sel.isNotEmpty) ...[
         HmMenuItem(value: 'copySel', label: tr('Copy selection', 'Копировать выделенное')),
         if (widget.onQuote != null) HmMenuItem(value: 'quote', label: tr('Quote', 'Цитировать')),
@@ -740,15 +852,31 @@ class _MessageTileState extends State<MessageTile> {
       if (live && widget.onForward != null) HmMenuItem(value: 'forward', label: tr('Forward', 'Переслать')),
       if (widget.onSelect != null) HmMenuItem(value: 'select', label: tr('Select', 'Выбрать')),
       if (live && widget.onDelete != null) HmMenuItem(value: 'delete', label: tr('Delete', 'Удалить')),
-      for (final (i, a) in m.attachments.indexed)
-        if (a.ref.isNotEmpty) ...[
-          HmMenuItem(value: 'save$i', label: '${tr('Save to Downloads', 'Сохранить в «Загрузки»')} · ${attachmentText(a).$1}'),
-          if (canAskSavePath) HmMenuItem(value: 'saveAs$i', label: '${tr('Save as…', 'Сохранить как…')} · ${attachmentText(a).$1}'),
-        ],
+      // Off an attachment: each one's saving (on one, its actions are above).
+      if (a == null)
+        for (final (i, x) in m.attachments.indexed)
+          if (x.ref.isNotEmpty) ...[
+            HmMenuItem(value: 'save$i', label: '${tr('Save to Downloads', 'Сохранить в «Загрузки»')} · ${attachmentText(x).$1}'),
+            if (canAskSavePath) HmMenuItem(value: 'saveAs$i', label: '${tr('Save as…', 'Сохранить как…')} · ${attachmentText(x).$1}'),
+          ],
     ];
     final v = await showContextMenu<String>(context, title: tr('Message', 'Сообщение'), items: items, position: at, anchor: _bubbleKey.currentContext);
     if (!context.mounted) return;
     switch (v) {
+      case 'mOpen':
+        await openAttachmentHere(context, m.accountId, a!);
+      case 'mOpenApp':
+        await openAttachment(context, m.accountId, a!);
+      case 'mCopy':
+        await copyAttachment(context, m.accountId, a!);
+      case 'mShare':
+        await shareAttachment(context, m.accountId, a!);
+      case 'mSave':
+        await saveAttachment(context, m.accountId, a!);
+      case 'mSaveAs':
+        await saveAttachment(context, m.accountId, a!, ask: true);
+      case 'mForward':
+        await forwardMessages(context, widget.parts ?? [m], only: a, native: widget.forwardNative);
       case 'copySel':
         await _copy(sel);
       case 'quote':
@@ -847,33 +975,42 @@ class _MessageTileState extends State<MessageTile> {
           if (widget.showSender)
             Padding(
               padding: const EdgeInsets.only(bottom: 2),
-              child: Text(senderName(m), style: HmText.jb(11, weight: 600, color: HmColors.accent)),
+              child: _Tappable(
+                onTap: widget.selecting ? null : widget.onSender,
+                child: Text(senderName(m), style: HmText.jb(11, weight: 600, color: HmColors.accent)),
+              ),
             ),
           if (m.forwarded && !m.deleted)
             Padding(
               padding: const EdgeInsets.only(bottom: 2),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.shortcut, size: 13, color: HmColors.muted),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
-                      m.forwardedFrom.isNotEmpty ? '${tr('Forwarded from', 'Переслано от')} ${m.forwardedFrom}' : tr('Forwarded', 'Переслано'),
-                      style: HmText.jb(11, color: HmColors.muted),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+              child: _Tappable(
+                onTap: widget.selecting ? null : widget.onForwardTap,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.shortcut, size: 13, color: HmColors.muted),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        m.forwardedFrom.isNotEmpty ? '${tr('Forwarded from', 'Переслано от')} ${m.forwardedFrom}' : tr('Forwarded', 'Переслано'),
+                        style: HmText.jb(11, color: widget.onForwardTap != null ? HmColors.accent : HmColors.muted),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           if (m.replyToId.isNotEmpty)
-            HmQuote(
-              title: quoted != null ? senderName(quoted) : tr('Reply', 'Ответ'),
-              text: m.quote.isNotEmpty
-                  ? m.quote.replaceAll(RegExp(r'\s+'), ' ')
-                  : (quoted != null ? messagePreview(quoted) : tr('an earlier message', 'более раннее сообщение')),
+            _Tappable(
+              onTap: widget.selecting ? null : widget.onQuoteTap,
+              child: HmQuote(
+                title: quoted != null ? senderName(quoted) : tr('Reply', 'Ответ'),
+                text: m.quote.isNotEmpty
+                    ? m.quote.replaceAll(RegExp(r'\s+'), ' ')
+                    : (quoted != null ? messagePreview(quoted) : tr('an earlier message', 'более раннее сообщение')),
+              ),
             ),
           if (m.deleted)
             Text(tr('Message deleted', 'Сообщение удалено'), style: HmText.small.copyWith(fontStyle: FontStyle.italic))
@@ -979,16 +1116,19 @@ class _MessageTileState extends State<MessageTile> {
           // Before the text's own handling of the click, which may drop the
           // selection: the menu gets what was selected.
           onPointerDown: (e) {
+            // An attachment under the pointer said so first (AttachmentPointer).
+            _downMedia = _pointerMedia;
+            _pointerMedia = null;
             if (widget.selecting || e.kind != PointerDeviceKind.mouse || e.buttons & kSecondaryMouseButton == 0) return;
             final sel = _selection;
-            _menu(context, selection: sel, at: e.position);
+            _menu(context, selection: sel, at: e.position, media: _downMedia);
           },
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onLongPress: widget.selecting ? widget.onSelect : null,
-            onLongPressStart: widget.selecting ? null : (d) => _menu(context, at: d.globalPosition),
+            onLongPressStart: widget.selecting ? null : (d) => _menu(context, at: d.globalPosition, media: _downMedia),
             onDoubleTap: widget.selecting || m.deleted || widget.onReply == null ? null : widget.onReply,
-            child: body,
+            child: AttachmentPointer(onDown: (a) => _pointerMedia = a, child: body),
           ),
         ),
       ),
@@ -1097,6 +1237,9 @@ class _ComposerState extends State<_Composer> {
   static final _drafts = <ChatKey, String>{};
   static final _draftFiles = <ChatKey, List<LocalFile>>{};
 
+  /// The formatting bar is open (for all chats, while the app runs).
+  static bool _formatBar = false;
+
   late final _text = TextEditingController(text: _drafts[widget.chat]);
   late final _files = PendingFiles(_draftFiles[widget.chat] ?? const []);
   final _focus = FocusNode();
@@ -1190,8 +1333,16 @@ class _ComposerState extends State<_Composer> {
   Future<void> _sendFiles(String text, List<LocalFile> files) async {
     final chat = widget.chat;
     setState(() => _sending = true);
+    _files.upload.value = (done: 0, total: _files.bytes);
     try {
-      await _cubit.send(text, files: files, mentions: _mentions?.mentionsIn(text) ?? const []);
+      await _cubit.send(
+        text,
+        files: files,
+        mentions: _mentions?.mentionsIn(text) ?? const [],
+        onProgress: (done, total) {
+          if (mounted) _files.upload.value = (done: done, total: total);
+        },
+      );
       _mentions?.sent();
       if (!mounted) {
         // The chat was left meanwhile: its draft is what was sent.
@@ -1204,7 +1355,10 @@ class _ComposerState extends State<_Composer> {
     } catch (e) {
       Toasts.error(tr('Not sent', 'Не отправлено'), errorText(e));
     } finally {
-      if (mounted) setState(() => _sending = false);
+      if (mounted) {
+        _files.upload.value = null;
+        setState(() => _sending = false);
+      }
     }
   }
 
@@ -1215,6 +1369,9 @@ class _ComposerState extends State<_Composer> {
     final editing = context.select<ChatCubit, pb.Message?>((c) => c.state.editing);
     final files = editing == null && context.select<MessengerCubit, bool>((c) => canSendFiles(c.state.account(widget.chat.account)));
     final quote = context.select<ChatCubit, String?>((c) => c.state.quote);
+    final formatting = context.select<MessengerCubit, bool>(
+      (c) => (c.state.account(widget.chat.account)?.capabilities ?? const []).contains(pb.Capability.CAPABILITY_FORMAT),
+    );
     return MultiBlocListener(
       listeners: [
         BlocListener<ChatCubit, ChatState>(
@@ -1247,10 +1404,24 @@ class _ComposerState extends State<_Composer> {
               ),
             if (files) PendingFilesStrip(files: _files, enabled: !_sending),
             if (_mentions != null) MentionList(picker: _mentions!),
+            if (formatting && _formatBar)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: HmFormatBar(controller: _text, focusNode: _focus),
+              ),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 if (files) ...[AttachButton(files: _files, enabled: !_sending), const SizedBox(width: 8)],
+                if (formatting) ...[
+                  HmIconButton(
+                    icon: Icons.text_format,
+                    label: _formatBar ? tr('Hide formatting', 'Скрыть форматирование') : tr('Text style', 'Стиль текста'),
+                    color: _formatBar ? HmColors.accent : null,
+                    onPressed: () => setState(() => _formatBar = !_formatBar),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 Expanded(
                   child: CallbackShortcuts(
                     bindings: {
@@ -1264,6 +1435,7 @@ class _ComposerState extends State<_Composer> {
                       focusNode: _focus,
                       onSend: _send,
                       onKey: _mentions?.onKey,
+                      formatting: formatting,
                       onPaste: files ? () => attachFromClipboard(_files) : null,
                       onInsertContent: files ? (c) => attachInserted(_files, c) : null,
                       placeholder: hm.mobile

@@ -63,7 +63,7 @@ class LinkOpener {
     final found = await Future.wait(owners.map((a) => _resolve(a, url)));
     final chat = found.where((r) => r.target?.hasChat() ?? false).firstOrNull;
     if (chat != null) {
-      _show(chat.target!.chat);
+      _show(chat.target!.chat, message: chat.target!.messageId);
       return true;
     }
     final joinable = found.where((r) => r.target != null).toList();
@@ -200,9 +200,10 @@ class LinkOpener {
     }
   }
 
-  /// Opens a chat in the chat list.
-  void _show(pb.Chat c) {
+  /// Opens a chat in the chat list, at [message] when a link names one.
+  void _show(pb.Chat c, {String message = ''}) {
     _messenger.upsertChat(c);
+    if (message.isNotEmpty) _messenger.showMessage(chatKey(c), message);
     AppShell.requests.add(Section.chats);
     final context = _nav.currentContext;
     if (context != null && context.mounted) {

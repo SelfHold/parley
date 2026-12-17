@@ -227,12 +227,7 @@ Future<bool> deleteMessages(BuildContext context, pb.Account? account, pb.Chat? 
     ),
     actions: (ctx) => [
       HmButton(tr('Cancel', 'Отмена'), variant: HmVariant.neutral, onPressed: () => Navigator.pop(ctx)),
-      if (forMe)
-        HmButton(
-          tr('Only for me', 'Только у себя'),
-          variant: forAll ? HmVariant.neutral : HmVariant.red,
-          onPressed: () => Navigator.pop(ctx, 'me'),
-        ),
+      if (forMe) HmButton(tr('Only for me', 'Только у себя'), variant: forAll ? HmVariant.neutral : HmVariant.red, onPressed: () => Navigator.pop(ctx, 'me')),
       if (forAll) HmButton(tr('For everyone', 'У всех'), variant: HmVariant.red, onPressed: () => Navigator.pop(ctx, 'all')),
     ],
   );

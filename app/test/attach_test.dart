@@ -75,4 +75,20 @@ void main() {
     expect(files.add([LocalFile('more', '', Uint8List(11))]), isFalse);
     expect(files.value.length, 1);
   });
+
+  testWidgets('the strip tells how far the files are while they are sent', (tester) async {
+    final files = PendingFiles([LocalFile('big.bin', '', Uint8List(4 << 20))]);
+    await tester.pumpWidget(host(SizedBox(width: 400, child: PendingFilesStrip(files: files, enabled: false))));
+    expect(find.byType(HmProgress), findsNothing);
+    files.upload.value = (done: 1 << 20, total: 4 << 20);
+    await tester.pump();
+    expect(find.text('Uploading 1.0 MB of 4.0 MB · 25%'), findsOneWidget);
+    expect(tester.widget<HmProgress>(find.byType(HmProgress)).value, 0.25);
+    files.upload.value = (done: 4 << 20, total: 4 << 20);
+    await tester.pump();
+    expect(find.text('Sending…'), findsOneWidget);
+    files.upload.value = null;
+    await tester.pump();
+    expect(find.byType(HmProgress), findsNothing);
+  });
 }

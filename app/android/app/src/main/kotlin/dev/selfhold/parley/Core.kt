@@ -27,6 +27,8 @@ object Core {
         val socket = File(app.filesDir, "parley.sock").absolutePath
         Shard.init(app)
         Mobilebind.setShard(Shard)
+        // The phone book, when the user turned it on and still allows it.
+        PhoneBook.attach(app)
         val token = Mobilebind.start(dir.absolutePath, app.cacheDir.absolutePath, socket)
         Mobilebind.setListener(object : Listener {
             override fun onEvent(kind: Long, json: String?) {

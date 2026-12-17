@@ -15,4 +15,6 @@ type LinkTarget struct {
 	// Request: joining sends a request that the chat's admins approve.
 	// After a join, Request without Chat means the request was sent.
 	Request bool
+	// MessageID: the link names a message of Chat, to show it there.
+	MessageID string
 }

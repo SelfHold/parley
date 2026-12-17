@@ -48,7 +48,9 @@ const (
 	Parley_Chats_FullMethodName              = "/selfhold.parley.v1.Parley/Chats"
 	Parley_RefreshChats_FullMethodName       = "/selfhold.parley.v1.Parley/RefreshChats"
 	Parley_History_FullMethodName            = "/selfhold.parley.v1.Parley/History"
+	Parley_GetMessage_FullMethodName         = "/selfhold.parley.v1.Parley/GetMessage"
 	Parley_Send_FullMethodName               = "/selfhold.parley.v1.Parley/Send"
+	Parley_SendFiles_FullMethodName          = "/selfhold.parley.v1.Parley/SendFiles"
 	Parley_Forward_FullMethodName            = "/selfhold.parley.v1.Parley/Forward"
 	Parley_MarkRead_FullMethodName           = "/selfhold.parley.v1.Parley/MarkRead"
 	Parley_Thread_FullMethodName             = "/selfhold.parley.v1.Parley/Thread"
@@ -61,7 +63,9 @@ const (
 	Parley_LinkPreview_FullMethodName        = "/selfhold.parley.v1.Parley/LinkPreview"
 	Parley_Members_FullMethodName            = "/selfhold.parley.v1.Parley/Members"
 	Parley_Media_FullMethodName              = "/selfhold.parley.v1.Parley/Media"
+	Parley_MediaDownload_FullMethodName      = "/selfhold.parley.v1.Parley/MediaDownload"
 	Parley_Profile_FullMethodName            = "/selfhold.parley.v1.Parley/Profile"
+	Parley_DirectChat_FullMethodName         = "/selfhold.parley.v1.Parley/DirectChat"
 	Parley_ManageChat_FullMethodName         = "/selfhold.parley.v1.Parley/ManageChat"
 	Parley_ChatFolders_FullMethodName        = "/selfhold.parley.v1.Parley/ChatFolders"
 	Parley_LinkAccounts_FullMethodName       = "/selfhold.parley.v1.Parley/LinkAccounts"
@@ -84,6 +88,10 @@ const (
 	Parley_Events_FullMethodName             = "/selfhold.parley.v1.Parley/Events"
 	Parley_SaveEvent_FullMethodName          = "/selfhold.parley.v1.Parley/SaveEvent"
 	Parley_DeleteEvent_FullMethodName        = "/selfhold.parley.v1.Parley/DeleteEvent"
+	Parley_Contacts_FullMethodName           = "/selfhold.parley.v1.Parley/Contacts"
+	Parley_SaveContact_FullMethodName        = "/selfhold.parley.v1.Parley/SaveContact"
+	Parley_CreateContact_FullMethodName      = "/selfhold.parley.v1.Parley/CreateContact"
+	Parley_DeleteContact_FullMethodName      = "/selfhold.parley.v1.Parley/DeleteContact"
 	Parley_Watch_FullMethodName              = "/selfhold.parley.v1.Parley/Watch"
 	Parley_Logs_FullMethodName               = "/selfhold.parley.v1.Parley/Logs"
 	Parley_ClearLogs_FullMethodName          = "/selfhold.parley.v1.Parley/ClearLogs"
@@ -171,7 +179,15 @@ type ParleyClient interface {
 	// Messages of one chat, newest first, before before_id (latest when
 	// empty). Missing ones are fetched from the provider and cached.
 	History(ctx context.Context, in *HistoryRequest, opts ...grpc.CallOption) (*HistoryReply, error)
+	// One message of a chat, from the cache or the messenger
+	// (CAPABILITY_GET_MESSAGE): the original of a reply not loaded yet.
+	GetMessage(ctx context.Context, in *GetMessageRequest, opts ...grpc.CallOption) (*Message, error)
 	Send(ctx context.Context, in *SendRequest, opts ...grpc.CallOption) (*Message, error)
+	// Send with files, telling how far their upload is: progress messages
+	// while the files go up (done of total bytes, total being all the files
+	// together), then one with last set and the message (as Send returns it).
+	// Cancelling the call stops the upload; files already sent stay sent.
+	SendFiles(ctx context.Context, in *SendRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[SendProgress], error)
 	Forward(ctx context.Context, in *ForwardRequest, opts ...grpc.CallOption) (*ForwardReply, error)
 	MarkRead(ctx context.Context, in *MarkReadRequest, opts ...grpc.CallOption) (*Empty, error)
 	// Replies of a thread (Slack thread, Telegram channel comments), newest
@@ -208,9 +224,19 @@ type ParleyClient interface {
 	// Content of a media ref: an avatar (User/Chat.avatar_url) or an
 	// attachment (Attachment.ref, .thumb). Cached in the core.
 	Media(ctx context.Context, in *MediaRequest, opts ...grpc.CallOption) (*MediaReply, error)
+	// Media with progress, for files the user downloads: progress messages
+	// (data empty) while it arrives, then the content in parts; the last
+	// message has done == total and last set. Cancelling the call stops the
+	// download. prefetch is not used here.
+	MediaDownload(ctx context.Context, in *MediaRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[MediaChunk], error)
 	// What a chat is: the person of a direct chat, a group or a channel
 	// (CAPABILITY_PROFILES). Not cached.
 	Profile(ctx context.Context, in *ProfileRequest, opts ...grpc.CallOption) (*ChatProfile, error)
+	// The direct chat with a person by User.id (a message's sender, a
+	// member): to show their profile and write to them (CAPABILITY_DIRECT).
+	// A KIND_CHAT follows; the chat is new to the list when it was not
+	// there. UNIMPLEMENTED: the id is not a person one can write to.
+	DirectChat(ctx context.Context, in *DirectChatRequest, opts ...grpc.CallOption) (*Chat, error)
 	// Mutes, pins, archives or leaves a chat (Account.chat_actions,
 	// CAPABILITY_MANAGE_CHATS) and returns it as it is now; a KIND_CHAT (or,
 	// after leaving, KIND_CHAT_REMOVED) follows. Leaving: groups and
@@ -264,6 +290,20 @@ type ParleyClient interface {
 	Events(ctx context.Context, in *EventsRequest, opts ...grpc.CallOption) (*EventsReply, error)
 	SaveEvent(ctx context.Context, in *CalendarEvent, opts ...grpc.CallOption) (*CalendarEvent, error)
 	DeleteEvent(ctx context.Context, in *DeleteEventRequest, opts ...grpc.CallOption) (*Empty, error)
+	// Contacts (CAPABILITY_CONTACTS): the address books of all accounts
+	// and, on Android when the user allows it, the phone book (account id
+	// "phone"), joined into people that share a phone number or an e-mail
+	// address. Not cached on disk. With the phone book attached, the people
+	// only the accounts know are also kept in it, as Parley's own entries.
+	Contacts(ctx context.Context, in *AccountsRequest, opts ...grpc.CallOption) (*ContactsReply, error)
+	// Saves a change of one contact (CAPABILITY_EDIT_CONTACTS; the phone
+	// book when ContactSource.editable) and returns it as stored.
+	SaveContact(ctx context.Context, in *Contact, opts ...grpc.CallOption) (*Contact, error)
+	// Creates the contact in each of account_ids: where it is to be kept.
+	// Each place keeps what its ContactRules allow; one failing does not
+	// undo the others.
+	CreateContact(ctx context.Context, in *CreateContactRequest, opts ...grpc.CallOption) (*CreateContactReply, error)
+	DeleteContact(ctx context.Context, in *DeleteContactRequest, opts ...grpc.CallOption) (*Empty, error)
 	Watch(ctx context.Context, in *Empty, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Event], error)
 	// Recent core events (connection failures, sync errors).
 	Logs(ctx context.Context, in *LogsRequest, opts ...grpc.CallOption) (*LogsReply, error)
@@ -568,6 +608,16 @@ func (c *parleyClient) History(ctx context.Context, in *HistoryRequest, opts ...
 	return out, nil
 }
 
+func (c *parleyClient) GetMessage(ctx context.Context, in *GetMessageRequest, opts ...grpc.CallOption) (*Message, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Message)
+	err := c.cc.Invoke(ctx, Parley_GetMessage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *parleyClient) Send(ctx context.Context, in *SendRequest, opts ...grpc.CallOption) (*Message, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Message)
@@ -577,6 +627,25 @@ func (c *parleyClient) Send(ctx context.Context, in *SendRequest, opts ...grpc.C
 	}
 	return out, nil
 }
+
+func (c *parleyClient) SendFiles(ctx context.Context, in *SendRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[SendProgress], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &Parley_ServiceDesc.Streams[0], Parley_SendFiles_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[SendRequest, SendProgress]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type Parley_SendFilesClient = grpc.ServerStreamingClient[SendProgress]
 
 func (c *parleyClient) Forward(ctx context.Context, in *ForwardRequest, opts ...grpc.CallOption) (*ForwardReply, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
@@ -698,10 +767,39 @@ func (c *parleyClient) Media(ctx context.Context, in *MediaRequest, opts ...grpc
 	return out, nil
 }
 
+func (c *parleyClient) MediaDownload(ctx context.Context, in *MediaRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[MediaChunk], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &Parley_ServiceDesc.Streams[1], Parley_MediaDownload_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[MediaRequest, MediaChunk]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type Parley_MediaDownloadClient = grpc.ServerStreamingClient[MediaChunk]
+
 func (c *parleyClient) Profile(ctx context.Context, in *ProfileRequest, opts ...grpc.CallOption) (*ChatProfile, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ChatProfile)
 	err := c.cc.Invoke(ctx, Parley_Profile_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *parleyClient) DirectChat(ctx context.Context, in *DirectChatRequest, opts ...grpc.CallOption) (*Chat, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Chat)
+	err := c.cc.Invoke(ctx, Parley_DirectChat_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -928,9 +1026,49 @@ func (c *parleyClient) DeleteEvent(ctx context.Context, in *DeleteEventRequest, 
 	return out, nil
 }
 
+func (c *parleyClient) Contacts(ctx context.Context, in *AccountsRequest, opts ...grpc.CallOption) (*ContactsReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ContactsReply)
+	err := c.cc.Invoke(ctx, Parley_Contacts_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *parleyClient) SaveContact(ctx context.Context, in *Contact, opts ...grpc.CallOption) (*Contact, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Contact)
+	err := c.cc.Invoke(ctx, Parley_SaveContact_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *parleyClient) CreateContact(ctx context.Context, in *CreateContactRequest, opts ...grpc.CallOption) (*CreateContactReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateContactReply)
+	err := c.cc.Invoke(ctx, Parley_CreateContact_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *parleyClient) DeleteContact(ctx context.Context, in *DeleteContactRequest, opts ...grpc.CallOption) (*Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Empty)
+	err := c.cc.Invoke(ctx, Parley_DeleteContact_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *parleyClient) Watch(ctx context.Context, in *Empty, opts ...grpc.CallOption) (grpc.ServerStreamingClient[Event], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &Parley_ServiceDesc.Streams[0], Parley_Watch_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &Parley_ServiceDesc.Streams[2], Parley_Watch_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -1049,7 +1187,15 @@ type ParleyServer interface {
 	// Messages of one chat, newest first, before before_id (latest when
 	// empty). Missing ones are fetched from the provider and cached.
 	History(context.Context, *HistoryRequest) (*HistoryReply, error)
+	// One message of a chat, from the cache or the messenger
+	// (CAPABILITY_GET_MESSAGE): the original of a reply not loaded yet.
+	GetMessage(context.Context, *GetMessageRequest) (*Message, error)
 	Send(context.Context, *SendRequest) (*Message, error)
+	// Send with files, telling how far their upload is: progress messages
+	// while the files go up (done of total bytes, total being all the files
+	// together), then one with last set and the message (as Send returns it).
+	// Cancelling the call stops the upload; files already sent stay sent.
+	SendFiles(*SendRequest, grpc.ServerStreamingServer[SendProgress]) error
 	Forward(context.Context, *ForwardRequest) (*ForwardReply, error)
 	MarkRead(context.Context, *MarkReadRequest) (*Empty, error)
 	// Replies of a thread (Slack thread, Telegram channel comments), newest
@@ -1086,9 +1232,19 @@ type ParleyServer interface {
 	// Content of a media ref: an avatar (User/Chat.avatar_url) or an
 	// attachment (Attachment.ref, .thumb). Cached in the core.
 	Media(context.Context, *MediaRequest) (*MediaReply, error)
+	// Media with progress, for files the user downloads: progress messages
+	// (data empty) while it arrives, then the content in parts; the last
+	// message has done == total and last set. Cancelling the call stops the
+	// download. prefetch is not used here.
+	MediaDownload(*MediaRequest, grpc.ServerStreamingServer[MediaChunk]) error
 	// What a chat is: the person of a direct chat, a group or a channel
 	// (CAPABILITY_PROFILES). Not cached.
 	Profile(context.Context, *ProfileRequest) (*ChatProfile, error)
+	// The direct chat with a person by User.id (a message's sender, a
+	// member): to show their profile and write to them (CAPABILITY_DIRECT).
+	// A KIND_CHAT follows; the chat is new to the list when it was not
+	// there. UNIMPLEMENTED: the id is not a person one can write to.
+	DirectChat(context.Context, *DirectChatRequest) (*Chat, error)
 	// Mutes, pins, archives or leaves a chat (Account.chat_actions,
 	// CAPABILITY_MANAGE_CHATS) and returns it as it is now; a KIND_CHAT (or,
 	// after leaving, KIND_CHAT_REMOVED) follows. Leaving: groups and
@@ -1142,6 +1298,20 @@ type ParleyServer interface {
 	Events(context.Context, *EventsRequest) (*EventsReply, error)
 	SaveEvent(context.Context, *CalendarEvent) (*CalendarEvent, error)
 	DeleteEvent(context.Context, *DeleteEventRequest) (*Empty, error)
+	// Contacts (CAPABILITY_CONTACTS): the address books of all accounts
+	// and, on Android when the user allows it, the phone book (account id
+	// "phone"), joined into people that share a phone number or an e-mail
+	// address. Not cached on disk. With the phone book attached, the people
+	// only the accounts know are also kept in it, as Parley's own entries.
+	Contacts(context.Context, *AccountsRequest) (*ContactsReply, error)
+	// Saves a change of one contact (CAPABILITY_EDIT_CONTACTS; the phone
+	// book when ContactSource.editable) and returns it as stored.
+	SaveContact(context.Context, *Contact) (*Contact, error)
+	// Creates the contact in each of account_ids: where it is to be kept.
+	// Each place keeps what its ContactRules allow; one failing does not
+	// undo the others.
+	CreateContact(context.Context, *CreateContactRequest) (*CreateContactReply, error)
+	DeleteContact(context.Context, *DeleteContactRequest) (*Empty, error)
 	Watch(*Empty, grpc.ServerStreamingServer[Event]) error
 	// Recent core events (connection failures, sync errors).
 	Logs(context.Context, *LogsRequest) (*LogsReply, error)
@@ -1243,8 +1413,14 @@ func (UnimplementedParleyServer) RefreshChats(context.Context, *ChatsRequest) (*
 func (UnimplementedParleyServer) History(context.Context, *HistoryRequest) (*HistoryReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method History not implemented")
 }
+func (UnimplementedParleyServer) GetMessage(context.Context, *GetMessageRequest) (*Message, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetMessage not implemented")
+}
 func (UnimplementedParleyServer) Send(context.Context, *SendRequest) (*Message, error) {
 	return nil, status.Error(codes.Unimplemented, "method Send not implemented")
+}
+func (UnimplementedParleyServer) SendFiles(*SendRequest, grpc.ServerStreamingServer[SendProgress]) error {
+	return status.Error(codes.Unimplemented, "method SendFiles not implemented")
 }
 func (UnimplementedParleyServer) Forward(context.Context, *ForwardRequest) (*ForwardReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method Forward not implemented")
@@ -1282,8 +1458,14 @@ func (UnimplementedParleyServer) Members(context.Context, *MembersRequest) (*Mem
 func (UnimplementedParleyServer) Media(context.Context, *MediaRequest) (*MediaReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method Media not implemented")
 }
+func (UnimplementedParleyServer) MediaDownload(*MediaRequest, grpc.ServerStreamingServer[MediaChunk]) error {
+	return status.Error(codes.Unimplemented, "method MediaDownload not implemented")
+}
 func (UnimplementedParleyServer) Profile(context.Context, *ProfileRequest) (*ChatProfile, error) {
 	return nil, status.Error(codes.Unimplemented, "method Profile not implemented")
+}
+func (UnimplementedParleyServer) DirectChat(context.Context, *DirectChatRequest) (*Chat, error) {
+	return nil, status.Error(codes.Unimplemented, "method DirectChat not implemented")
 }
 func (UnimplementedParleyServer) ManageChat(context.Context, *ManageChatRequest) (*Chat, error) {
 	return nil, status.Error(codes.Unimplemented, "method ManageChat not implemented")
@@ -1350,6 +1532,18 @@ func (UnimplementedParleyServer) SaveEvent(context.Context, *CalendarEvent) (*Ca
 }
 func (UnimplementedParleyServer) DeleteEvent(context.Context, *DeleteEventRequest) (*Empty, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteEvent not implemented")
+}
+func (UnimplementedParleyServer) Contacts(context.Context, *AccountsRequest) (*ContactsReply, error) {
+	return nil, status.Error(codes.Unimplemented, "method Contacts not implemented")
+}
+func (UnimplementedParleyServer) SaveContact(context.Context, *Contact) (*Contact, error) {
+	return nil, status.Error(codes.Unimplemented, "method SaveContact not implemented")
+}
+func (UnimplementedParleyServer) CreateContact(context.Context, *CreateContactRequest) (*CreateContactReply, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateContact not implemented")
+}
+func (UnimplementedParleyServer) DeleteContact(context.Context, *DeleteContactRequest) (*Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteContact not implemented")
 }
 func (UnimplementedParleyServer) Watch(*Empty, grpc.ServerStreamingServer[Event]) error {
 	return status.Error(codes.Unimplemented, "method Watch not implemented")
@@ -1903,6 +2097,24 @@ func _Parley_History_Handler(srv interface{}, ctx context.Context, dec func(inte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Parley_GetMessage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetMessageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ParleyServer).GetMessage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Parley_GetMessage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ParleyServer).GetMessage(ctx, req.(*GetMessageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Parley_Send_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(SendRequest)
 	if err := dec(in); err != nil {
@@ -1920,6 +2132,17 @@ func _Parley_Send_Handler(srv interface{}, ctx context.Context, dec func(interfa
 	}
 	return interceptor(ctx, in, info, handler)
 }
+
+func _Parley_SendFiles_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(SendRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(ParleyServer).SendFiles(m, &grpc.GenericServerStream[SendRequest, SendProgress]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type Parley_SendFilesServer = grpc.ServerStreamingServer[SendProgress]
 
 func _Parley_Forward_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ForwardRequest)
@@ -2137,6 +2360,17 @@ func _Parley_Media_Handler(srv interface{}, ctx context.Context, dec func(interf
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Parley_MediaDownload_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(MediaRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(ParleyServer).MediaDownload(m, &grpc.GenericServerStream[MediaRequest, MediaChunk]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type Parley_MediaDownloadServer = grpc.ServerStreamingServer[MediaChunk]
+
 func _Parley_Profile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ProfileRequest)
 	if err := dec(in); err != nil {
@@ -2151,6 +2385,24 @@ func _Parley_Profile_Handler(srv interface{}, ctx context.Context, dec func(inte
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ParleyServer).Profile(ctx, req.(*ProfileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Parley_DirectChat_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DirectChatRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ParleyServer).DirectChat(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Parley_DirectChat_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ParleyServer).DirectChat(ctx, req.(*DirectChatRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -2551,6 +2803,78 @@ func _Parley_DeleteEvent_Handler(srv interface{}, ctx context.Context, dec func(
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Parley_Contacts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AccountsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ParleyServer).Contacts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Parley_Contacts_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ParleyServer).Contacts(ctx, req.(*AccountsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Parley_SaveContact_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Contact)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ParleyServer).SaveContact(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Parley_SaveContact_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ParleyServer).SaveContact(ctx, req.(*Contact))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Parley_CreateContact_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateContactRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ParleyServer).CreateContact(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Parley_CreateContact_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ParleyServer).CreateContact(ctx, req.(*CreateContactRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Parley_DeleteContact_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteContactRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ParleyServer).DeleteContact(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Parley_DeleteContact_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ParleyServer).DeleteContact(ctx, req.(*DeleteContactRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Parley_Watch_Handler(srv interface{}, stream grpc.ServerStream) error {
 	m := new(Empty)
 	if err := stream.RecvMsg(m); err != nil {
@@ -2722,6 +3046,10 @@ var Parley_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _Parley_History_Handler,
 		},
 		{
+			MethodName: "GetMessage",
+			Handler:    _Parley_GetMessage_Handler,
+		},
+		{
 			MethodName: "Send",
 			Handler:    _Parley_Send_Handler,
 		},
@@ -2776,6 +3104,10 @@ var Parley_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Profile",
 			Handler:    _Parley_Profile_Handler,
+		},
+		{
+			MethodName: "DirectChat",
+			Handler:    _Parley_DirectChat_Handler,
 		},
 		{
 			MethodName: "ManageChat",
@@ -2866,6 +3198,22 @@ var Parley_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _Parley_DeleteEvent_Handler,
 		},
 		{
+			MethodName: "Contacts",
+			Handler:    _Parley_Contacts_Handler,
+		},
+		{
+			MethodName: "SaveContact",
+			Handler:    _Parley_SaveContact_Handler,
+		},
+		{
+			MethodName: "CreateContact",
+			Handler:    _Parley_CreateContact_Handler,
+		},
+		{
+			MethodName: "DeleteContact",
+			Handler:    _Parley_DeleteContact_Handler,
+		},
+		{
 			MethodName: "Logs",
 			Handler:    _Parley_Logs_Handler,
 		},
@@ -2875,6 +3223,16 @@ var Parley_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams: []grpc.StreamDesc{
+		{
+			StreamName:    "SendFiles",
+			Handler:       _Parley_SendFiles_Handler,
+			ServerStreams: true,
+		},
+		{
+			StreamName:    "MediaDownload",
+			Handler:       _Parley_MediaDownload_Handler,
+			ServerStreams: true,
+		},
 		{
 			StreamName:    "Watch",
 			Handler:       _Parley_Watch_Handler,

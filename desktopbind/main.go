@@ -25,15 +25,20 @@ import (
 	"path/filepath"
 	"runtime/pprof"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unsafe"
 
 	"github.com/SelfHold/parley/core/embed"
+	"github.com/SelfHold/parley/core/eventlog"
 )
 
 var (
 	mu   sync.Mutex
 	core *embed.Core
+	// The running core's log, for ParleyLog; not behind mu, which
+	// ParleyStop holds for seconds.
+	events atomic.Pointer[eventlog.Log]
 )
 
 type reply struct {
@@ -77,6 +82,7 @@ func start() reply {
 		return reply{Error: err.Error()}
 	}
 	core = c
+	events.Store(c.Service.Log)
 	return reply{Address: c.Address, Token: c.Token}
 }
 
@@ -98,6 +104,7 @@ func ParleyStop() {
 	}
 	c := core
 	core = nil
+	events.Store(nil)
 	done := make(chan struct{})
 	go func() { c.Stop(); close(done) }()
 	select {
@@ -116,6 +123,17 @@ func dumpStacks(path string) {
 	defer f.Close()
 	fmt.Fprintf(f, "core did not stop in %s, %s\n\n", stopWait, time.Now().Format(time.RFC3339))
 	pprof.Lookup("goroutine").WriteTo(f, 1)
+}
+
+// ParleyLog adds a line from the app (level "info", "warn" or "error") to
+// the core's log and parley.log. Safe from any thread; without a core of
+// this process it drops the line.
+//
+//export ParleyLog
+func ParleyLog(level, source, msg *C.char) {
+	if l := events.Load(); l != nil {
+		l.Add(C.GoString(level), C.GoString(source), "", C.GoString(msg))
+	}
 }
 
 // ParleyFree frees a string returned by ParleyStart.

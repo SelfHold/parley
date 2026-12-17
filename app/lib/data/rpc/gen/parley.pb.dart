@@ -3304,6 +3304,7 @@ class Message extends $pb.GeneratedMessage {
     $core.String? markdown,
     $fixnum.Int64? seq,
     Poll? poll,
+    $core.String? forwardedLink,
   }) {
     final result = Message._();
     if (accountId != null) result.accountId = accountId;
@@ -3330,6 +3331,7 @@ class Message extends $pb.GeneratedMessage {
     if (markdown != null) result.markdown = markdown;
     if (seq != null) result.seq = seq;
     if (poll != null) result.poll = poll;
+    if (forwardedLink != null) result.forwardedLink = forwardedLink;
     return result;
   }
 
@@ -3377,6 +3379,7 @@ class Message extends $pb.GeneratedMessage {
     ..aInt64(23, _omitFieldNames ? '' : 'seq')
     ..aOM<Poll>(24, _omitFieldNames ? '' : 'poll',
         subBuilder: Poll.$_createMessage)
+    ..aOS(25, _omitFieldNames ? '' : 'forwardedLink')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3615,6 +3618,17 @@ class Message extends $pb.GeneratedMessage {
   void clearPoll() => $_clearField(24);
   @$pb.TagNumber(24)
   Poll ensurePoll() => $_ensure(23);
+
+  /// A forwarded message: the messenger's link to the original (OpenLink;
+  /// the target names the message). Empty: unknown or not reachable.
+  @$pb.TagNumber(25)
+  $core.String get forwardedLink => $_getSZ(24);
+  @$pb.TagNumber(25)
+  set forwardedLink($core.String value) => $_setString(24, value);
+  @$pb.TagNumber(25)
+  $core.bool hasForwardedLink() => $_has(24);
+  @$pb.TagNumber(25)
+  void clearForwardedLink() => $_clearField(25);
 }
 
 /// A styled part of a text, in UTF-16 units. Spans may nest and overlap.
@@ -5308,6 +5322,7 @@ class LinkTarget extends $pb.GeneratedMessage {
     ChatKind? kind,
     $core.int? members,
     $core.bool? request,
+    $core.String? messageId,
   }) {
     final result = LinkTarget._();
     if (chat != null) result.chat = chat;
@@ -5317,6 +5332,7 @@ class LinkTarget extends $pb.GeneratedMessage {
     if (kind != null) result.kind = kind;
     if (members != null) result.members = members;
     if (request != null) result.request = request;
+    if (messageId != null) result.messageId = messageId;
     return result;
   }
 
@@ -5343,6 +5359,7 @@ class LinkTarget extends $pb.GeneratedMessage {
         enumValues: ChatKind.values)
     ..aI(6, _omitFieldNames ? '' : 'members')
     ..aOB(7, _omitFieldNames ? '' : 'request')
+    ..aOS(8, _omitFieldNames ? '' : 'messageId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5431,6 +5448,16 @@ class LinkTarget extends $pb.GeneratedMessage {
   $core.bool hasRequest() => $_has(6);
   @$pb.TagNumber(7)
   void clearRequest() => $_clearField(7);
+
+  /// The link names a message of chat: the app shows the chat there.
+  @$pb.TagNumber(8)
+  $core.String get messageId => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set messageId($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasMessageId() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearMessageId() => $_clearField(8);
 }
 
 class ProfileRequest extends $pb.GeneratedMessage {
@@ -5501,6 +5528,76 @@ class ProfileRequest extends $pb.GeneratedMessage {
   $core.bool hasChatId() => $_has(1);
   @$pb.TagNumber(2)
   void clearChatId() => $_clearField(2);
+}
+
+class DirectChatRequest extends $pb.GeneratedMessage {
+  factory DirectChatRequest({
+    $core.String? accountId,
+    $core.String? userId,
+  }) {
+    final result = DirectChatRequest._();
+    if (accountId != null) result.accountId = accountId;
+    if (userId != null) result.userId = userId;
+    return result;
+  }
+
+  DirectChatRequest._();
+
+  factory DirectChatRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DirectChatRequest()..mergeFromBuffer(data, registry);
+  factory DirectChatRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DirectChatRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DirectChatRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.parley.v1'),
+      createEmptyInstance: DirectChatRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'accountId')
+    ..aOS(2, _omitFieldNames ? '' : 'userId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DirectChatRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DirectChatRequest copyWith(void Function(DirectChatRequest) updates) =>
+      super.copyWith((message) => updates(message as DirectChatRequest))
+          as DirectChatRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use DirectChatRequest() / DirectChatRequest.new instead')
+  static DirectChatRequest create() => DirectChatRequest._();
+  static $pb.GeneratedMessage $_createMessage() => DirectChatRequest._();
+  @$core.override
+  DirectChatRequest createEmptyInstance() => DirectChatRequest._();
+  @$core.pragma('dart2js:noInline')
+  static DirectChatRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<DirectChatRequest>(
+          DirectChatRequest.$_createMessage);
+  static DirectChatRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get accountId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set accountId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAccountId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAccountId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get userId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set userId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasUserId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearUserId() => $_clearField(2);
 }
 
 class ChatProfile extends $pb.GeneratedMessage {
@@ -5865,6 +5962,111 @@ class MediaReply extends $pb.GeneratedMessage {
   void clearMime() => $_clearField(2);
 }
 
+class MediaChunk extends $pb.GeneratedMessage {
+  factory MediaChunk({
+    $fixnum.Int64? done,
+    $fixnum.Int64? total,
+    $core.List<$core.int>? data,
+    $core.String? mime,
+    $core.bool? last,
+  }) {
+    final result = MediaChunk._();
+    if (done != null) result.done = done;
+    if (total != null) result.total = total;
+    if (data != null) result.data = data;
+    if (mime != null) result.mime = mime;
+    if (last != null) result.last = last;
+    return result;
+  }
+
+  MediaChunk._();
+
+  factory MediaChunk.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MediaChunk()..mergeFromBuffer(data, registry);
+  factory MediaChunk.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MediaChunk()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MediaChunk',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.parley.v1'),
+      createEmptyInstance: MediaChunk.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'done')
+    ..aInt64(2, _omitFieldNames ? '' : 'total')
+    ..a<$core.List<$core.int>>(
+        3, _omitFieldNames ? '' : 'data', $pb.PbFieldType.OY)
+    ..aOS(4, _omitFieldNames ? '' : 'mime')
+    ..aOB(5, _omitFieldNames ? '' : 'last')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MediaChunk clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MediaChunk copyWith(void Function(MediaChunk) updates) =>
+      super.copyWith((message) => updates(message as MediaChunk)) as MediaChunk;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MediaChunk() / MediaChunk.new instead')
+  static MediaChunk create() => MediaChunk._();
+  static $pb.GeneratedMessage $_createMessage() => MediaChunk._();
+  @$core.override
+  MediaChunk createEmptyInstance() => MediaChunk._();
+  @$core.pragma('dart2js:noInline')
+  static MediaChunk getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MediaChunk>(MediaChunk.$_createMessage);
+  static MediaChunk? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get done => $_getI64(0);
+  @$pb.TagNumber(1)
+  set done($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasDone() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearDone() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get total => $_getI64(1);
+  @$pb.TagNumber(2)
+  set total($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTotal() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTotal() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.List<$core.int> get data => $_getN(2);
+  @$pb.TagNumber(3)
+  set data($core.List<$core.int> value) => $_setBytes(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasData() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearData() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get mime => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set mime($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasMime() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearMime() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get last => $_getBF(4);
+  @$pb.TagNumber(5)
+  set last($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasLast() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearLast() => $_clearField(5);
+}
+
 class HistoryRequest extends $pb.GeneratedMessage {
   factory HistoryRequest({
     $core.String? accountId,
@@ -5971,6 +6173,88 @@ class HistoryRequest extends $pb.GeneratedMessage {
   $core.bool hasCachedOnly() => $_has(4);
   @$pb.TagNumber(5)
   void clearCachedOnly() => $_clearField(5);
+}
+
+class GetMessageRequest extends $pb.GeneratedMessage {
+  factory GetMessageRequest({
+    $core.String? accountId,
+    $core.String? chatId,
+    $core.String? id,
+  }) {
+    final result = GetMessageRequest._();
+    if (accountId != null) result.accountId = accountId;
+    if (chatId != null) result.chatId = chatId;
+    if (id != null) result.id = id;
+    return result;
+  }
+
+  GetMessageRequest._();
+
+  factory GetMessageRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetMessageRequest()..mergeFromBuffer(data, registry);
+  factory GetMessageRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetMessageRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetMessageRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.parley.v1'),
+      createEmptyInstance: GetMessageRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'accountId')
+    ..aOS(2, _omitFieldNames ? '' : 'chatId')
+    ..aOS(3, _omitFieldNames ? '' : 'id')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetMessageRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetMessageRequest copyWith(void Function(GetMessageRequest) updates) =>
+      super.copyWith((message) => updates(message as GetMessageRequest))
+          as GetMessageRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetMessageRequest() / GetMessageRequest.new instead')
+  static GetMessageRequest create() => GetMessageRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetMessageRequest._();
+  @$core.override
+  GetMessageRequest createEmptyInstance() => GetMessageRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetMessageRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetMessageRequest>(
+          GetMessageRequest.$_createMessage);
+  static GetMessageRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get accountId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set accountId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAccountId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAccountId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get chatId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set chatId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasChatId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearChatId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get id => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set id($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearId() => $_clearField(3);
 }
 
 class HistoryReply extends $pb.GeneratedMessage {
@@ -6177,6 +6461,103 @@ class SendRequest extends $pb.GeneratedMessage {
   /// messenger turns into its mentions.
   @$pb.TagNumber(8)
   $pb.PbList<Mention> get mentions => $_getList(7);
+}
+
+class SendProgress extends $pb.GeneratedMessage {
+  factory SendProgress({
+    $fixnum.Int64? done,
+    $fixnum.Int64? total,
+    $core.bool? last,
+    Message? message,
+  }) {
+    final result = SendProgress._();
+    if (done != null) result.done = done;
+    if (total != null) result.total = total;
+    if (last != null) result.last = last;
+    if (message != null) result.message = message;
+    return result;
+  }
+
+  SendProgress._();
+
+  factory SendProgress.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SendProgress()..mergeFromBuffer(data, registry);
+  factory SendProgress.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SendProgress()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SendProgress',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.parley.v1'),
+      createEmptyInstance: SendProgress.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'done')
+    ..aInt64(2, _omitFieldNames ? '' : 'total')
+    ..aOB(3, _omitFieldNames ? '' : 'last')
+    ..aOM<Message>(4, _omitFieldNames ? '' : 'message',
+        subBuilder: Message.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SendProgress clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SendProgress copyWith(void Function(SendProgress) updates) =>
+      super.copyWith((message) => updates(message as SendProgress))
+          as SendProgress;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SendProgress() / SendProgress.new instead')
+  static SendProgress create() => SendProgress._();
+  static $pb.GeneratedMessage $_createMessage() => SendProgress._();
+  @$core.override
+  SendProgress createEmptyInstance() => SendProgress._();
+  @$core.pragma('dart2js:noInline')
+  static SendProgress getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SendProgress>(
+          SendProgress.$_createMessage);
+  static SendProgress? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get done => $_getI64(0);
+  @$pb.TagNumber(1)
+  set done($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasDone() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearDone() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get total => $_getI64(1);
+  @$pb.TagNumber(2)
+  set total($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTotal() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTotal() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get last => $_getBF(2);
+  @$pb.TagNumber(3)
+  set last($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasLast() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearLast() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  Message get message => $_getN(3);
+  @$pb.TagNumber(4)
+  set message(Message value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasMessage() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearMessage() => $_clearField(4);
+  @$pb.TagNumber(4)
+  Message ensureMessage() => $_ensure(3);
 }
 
 class OutFile extends $pb.GeneratedMessage {
@@ -10009,6 +10390,805 @@ class DeleteEventRequest extends $pb.GeneratedMessage {
   $core.bool hasScope() => $_has(3);
   @$pb.TagNumber(4)
   void clearScope() => $_clearField(4);
+}
+
+class ContactValue extends $pb.GeneratedMessage {
+  factory ContactValue({
+    $core.String? value,
+    $core.String? label,
+  }) {
+    final result = ContactValue._();
+    if (value != null) result.value = value;
+    if (label != null) result.label = label;
+    return result;
+  }
+
+  ContactValue._();
+
+  factory ContactValue.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ContactValue()..mergeFromBuffer(data, registry);
+  factory ContactValue.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ContactValue()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ContactValue',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.parley.v1'),
+      createEmptyInstance: ContactValue.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'value')
+    ..aOS(2, _omitFieldNames ? '' : 'label')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ContactValue clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ContactValue copyWith(void Function(ContactValue) updates) =>
+      super.copyWith((message) => updates(message as ContactValue))
+          as ContactValue;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ContactValue() / ContactValue.new instead')
+  static ContactValue create() => ContactValue._();
+  static $pb.GeneratedMessage $_createMessage() => ContactValue._();
+  @$core.override
+  ContactValue createEmptyInstance() => ContactValue._();
+  @$core.pragma('dart2js:noInline')
+  static ContactValue getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ContactValue>(
+          ContactValue.$_createMessage);
+  static ContactValue? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get value => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set value($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasValue() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearValue() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get label => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set label($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLabel() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLabel() => $_clearField(2);
+}
+
+/// One entry of one address book.
+class Contact extends $pb.GeneratedMessage {
+  factory Contact({
+    $core.String? accountId,
+    $core.String? id,
+    $core.String? firstName,
+    $core.String? lastName,
+    $core.Iterable<ContactValue>? phones,
+    $core.Iterable<ContactValue>? emails,
+    $core.String? org,
+    $core.String? avatar,
+    $core.String? userId,
+    $core.String? username,
+  }) {
+    final result = Contact._();
+    if (accountId != null) result.accountId = accountId;
+    if (id != null) result.id = id;
+    if (firstName != null) result.firstName = firstName;
+    if (lastName != null) result.lastName = lastName;
+    if (phones != null) result.phones.addAll(phones);
+    if (emails != null) result.emails.addAll(emails);
+    if (org != null) result.org = org;
+    if (avatar != null) result.avatar = avatar;
+    if (userId != null) result.userId = userId;
+    if (username != null) result.username = username;
+    return result;
+  }
+
+  Contact._();
+
+  factory Contact.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Contact()..mergeFromBuffer(data, registry);
+  factory Contact.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Contact()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Contact',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.parley.v1'),
+      createEmptyInstance: Contact.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'accountId')
+    ..aOS(2, _omitFieldNames ? '' : 'id')
+    ..aOS(3, _omitFieldNames ? '' : 'firstName')
+    ..aOS(4, _omitFieldNames ? '' : 'lastName')
+    ..pPM<ContactValue>(5, _omitFieldNames ? '' : 'phones',
+        subBuilder: ContactValue.$_createMessage)
+    ..pPM<ContactValue>(6, _omitFieldNames ? '' : 'emails',
+        subBuilder: ContactValue.$_createMessage)
+    ..aOS(7, _omitFieldNames ? '' : 'org')
+    ..aOS(8, _omitFieldNames ? '' : 'avatar')
+    ..aOS(9, _omitFieldNames ? '' : 'userId')
+    ..aOS(10, _omitFieldNames ? '' : 'username')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Contact clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Contact copyWith(void Function(Contact) updates) =>
+      super.copyWith((message) => updates(message as Contact)) as Contact;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Contact() / Contact.new instead')
+  static Contact create() => Contact._();
+  static $pb.GeneratedMessage $_createMessage() => Contact._();
+  @$core.override
+  Contact createEmptyInstance() => Contact._();
+  @$core.pragma('dart2js:noInline')
+  static Contact getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<Contact>(Contact.$_createMessage);
+  static Contact? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get accountId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set accountId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAccountId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAccountId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get id => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set id($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get firstName => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set firstName($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasFirstName() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearFirstName() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get lastName => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set lastName($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasLastName() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearLastName() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $pb.PbList<ContactValue> get phones => $_getList(4);
+
+  @$pb.TagNumber(6)
+  $pb.PbList<ContactValue> get emails => $_getList(5);
+
+  @$pb.TagNumber(7)
+  $core.String get org => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set org($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasOrg() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearOrg() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get avatar => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set avatar($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasAvatar() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearAvatar() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.String get userId => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set userId($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasUserId() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearUserId() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.String get username => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set username($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasUsername() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearUsername() => $_clearField(10);
+}
+
+/// One human: the contacts of every source that share a phone number or an
+/// e-mail address.
+class Person extends $pb.GeneratedMessage {
+  factory Person({
+    $core.String? id,
+    $core.String? name,
+    $core.Iterable<ContactValue>? phones,
+    $core.Iterable<ContactValue>? emails,
+    $core.String? org,
+    $core.String? avatar,
+    $core.String? avatarAccount,
+    $core.Iterable<Contact>? contacts,
+  }) {
+    final result = Person._();
+    if (id != null) result.id = id;
+    if (name != null) result.name = name;
+    if (phones != null) result.phones.addAll(phones);
+    if (emails != null) result.emails.addAll(emails);
+    if (org != null) result.org = org;
+    if (avatar != null) result.avatar = avatar;
+    if (avatarAccount != null) result.avatarAccount = avatarAccount;
+    if (contacts != null) result.contacts.addAll(contacts);
+    return result;
+  }
+
+  Person._();
+
+  factory Person.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Person()..mergeFromBuffer(data, registry);
+  factory Person.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Person()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Person',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.parley.v1'),
+      createEmptyInstance: Person.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..pPM<ContactValue>(3, _omitFieldNames ? '' : 'phones',
+        subBuilder: ContactValue.$_createMessage)
+    ..pPM<ContactValue>(4, _omitFieldNames ? '' : 'emails',
+        subBuilder: ContactValue.$_createMessage)
+    ..aOS(5, _omitFieldNames ? '' : 'org')
+    ..aOS(6, _omitFieldNames ? '' : 'avatar')
+    ..aOS(7, _omitFieldNames ? '' : 'avatarAccount')
+    ..pPM<Contact>(8, _omitFieldNames ? '' : 'contacts',
+        subBuilder: Contact.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Person clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Person copyWith(void Function(Person) updates) =>
+      super.copyWith((message) => updates(message as Person)) as Person;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Person() / Person.new instead')
+  static Person create() => Person._();
+  static $pb.GeneratedMessage $_createMessage() => Person._();
+  @$core.override
+  Person createEmptyInstance() => Person._();
+  @$core.pragma('dart2js:noInline')
+  static Person getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<Person>(Person.$_createMessage);
+  static Person? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $pb.PbList<ContactValue> get phones => $_getList(2);
+
+  @$pb.TagNumber(4)
+  $pb.PbList<ContactValue> get emails => $_getList(3);
+
+  @$pb.TagNumber(5)
+  $core.String get org => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set org($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasOrg() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearOrg() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get avatar => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set avatar($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasAvatar() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearAvatar() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get avatarAccount => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set avatarAccount($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasAvatarAccount() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearAvatarAccount() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $pb.PbList<Contact> get contacts => $_getList(7);
+}
+
+/// What an address book keeps of a contact.
+class ContactRules extends $pb.GeneratedMessage {
+  factory ContactRules({
+    $core.bool? needsPhone,
+    $core.bool? onePhone,
+    $core.bool? noEmails,
+    $core.bool? noOrg,
+  }) {
+    final result = ContactRules._();
+    if (needsPhone != null) result.needsPhone = needsPhone;
+    if (onePhone != null) result.onePhone = onePhone;
+    if (noEmails != null) result.noEmails = noEmails;
+    if (noOrg != null) result.noOrg = noOrg;
+    return result;
+  }
+
+  ContactRules._();
+
+  factory ContactRules.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ContactRules()..mergeFromBuffer(data, registry);
+  factory ContactRules.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ContactRules()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ContactRules',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.parley.v1'),
+      createEmptyInstance: ContactRules.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'needsPhone')
+    ..aOB(2, _omitFieldNames ? '' : 'onePhone')
+    ..aOB(3, _omitFieldNames ? '' : 'noEmails')
+    ..aOB(4, _omitFieldNames ? '' : 'noOrg')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ContactRules clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ContactRules copyWith(void Function(ContactRules) updates) =>
+      super.copyWith((message) => updates(message as ContactRules))
+          as ContactRules;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ContactRules() / ContactRules.new instead')
+  static ContactRules create() => ContactRules._();
+  static $pb.GeneratedMessage $_createMessage() => ContactRules._();
+  @$core.override
+  ContactRules createEmptyInstance() => ContactRules._();
+  @$core.pragma('dart2js:noInline')
+  static ContactRules getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ContactRules>(
+          ContactRules.$_createMessage);
+  static ContactRules? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get needsPhone => $_getBF(0);
+  @$pb.TagNumber(1)
+  set needsPhone($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNeedsPhone() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNeedsPhone() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get onePhone => $_getBF(1);
+  @$pb.TagNumber(2)
+  set onePhone($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasOnePhone() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearOnePhone() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get noEmails => $_getBF(2);
+  @$pb.TagNumber(3)
+  set noEmails($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNoEmails() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNoEmails() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get noOrg => $_getBF(3);
+  @$pb.TagNumber(4)
+  set noOrg($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasNoOrg() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearNoOrg() => $_clearField(4);
+}
+
+/// A place contacts come from and can be saved to.
+class ContactSource extends $pb.GeneratedMessage {
+  factory ContactSource({
+    $core.String? accountId,
+    $core.bool? editable,
+    ContactRules? rules,
+  }) {
+    final result = ContactSource._();
+    if (accountId != null) result.accountId = accountId;
+    if (editable != null) result.editable = editable;
+    if (rules != null) result.rules = rules;
+    return result;
+  }
+
+  ContactSource._();
+
+  factory ContactSource.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ContactSource()..mergeFromBuffer(data, registry);
+  factory ContactSource.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ContactSource()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ContactSource',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.parley.v1'),
+      createEmptyInstance: ContactSource.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'accountId')
+    ..aOB(2, _omitFieldNames ? '' : 'editable')
+    ..aOM<ContactRules>(3, _omitFieldNames ? '' : 'rules',
+        subBuilder: ContactRules.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ContactSource clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ContactSource copyWith(void Function(ContactSource) updates) =>
+      super.copyWith((message) => updates(message as ContactSource))
+          as ContactSource;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ContactSource() / ContactSource.new instead')
+  static ContactSource create() => ContactSource._();
+  static $pb.GeneratedMessage $_createMessage() => ContactSource._();
+  @$core.override
+  ContactSource createEmptyInstance() => ContactSource._();
+  @$core.pragma('dart2js:noInline')
+  static ContactSource getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ContactSource>(
+          ContactSource.$_createMessage);
+  static ContactSource? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get accountId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set accountId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAccountId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAccountId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get editable => $_getBF(1);
+  @$pb.TagNumber(2)
+  set editable($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasEditable() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearEditable() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  ContactRules get rules => $_getN(2);
+  @$pb.TagNumber(3)
+  set rules(ContactRules value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRules() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRules() => $_clearField(3);
+  @$pb.TagNumber(3)
+  ContactRules ensureRules() => $_ensure(2);
+}
+
+class ContactsReply extends $pb.GeneratedMessage {
+  factory ContactsReply({
+    $core.Iterable<Person>? people,
+    $core.Iterable<AccountError>? failed,
+    $core.Iterable<ContactSource>? sources,
+  }) {
+    final result = ContactsReply._();
+    if (people != null) result.people.addAll(people);
+    if (failed != null) result.failed.addAll(failed);
+    if (sources != null) result.sources.addAll(sources);
+    return result;
+  }
+
+  ContactsReply._();
+
+  factory ContactsReply.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ContactsReply()..mergeFromBuffer(data, registry);
+  factory ContactsReply.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ContactsReply()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ContactsReply',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.parley.v1'),
+      createEmptyInstance: ContactsReply.$_createMessage)
+    ..pPM<Person>(1, _omitFieldNames ? '' : 'people',
+        subBuilder: Person.$_createMessage)
+    ..pPM<AccountError>(2, _omitFieldNames ? '' : 'failed',
+        subBuilder: AccountError.$_createMessage)
+    ..pPM<ContactSource>(3, _omitFieldNames ? '' : 'sources',
+        subBuilder: ContactSource.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ContactsReply clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ContactsReply copyWith(void Function(ContactsReply) updates) =>
+      super.copyWith((message) => updates(message as ContactsReply))
+          as ContactsReply;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ContactsReply() / ContactsReply.new instead')
+  static ContactsReply create() => ContactsReply._();
+  static $pb.GeneratedMessage $_createMessage() => ContactsReply._();
+  @$core.override
+  ContactsReply createEmptyInstance() => ContactsReply._();
+  @$core.pragma('dart2js:noInline')
+  static ContactsReply getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ContactsReply>(
+          ContactsReply.$_createMessage);
+  static ContactsReply? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<Person> get people => $_getList(0);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<AccountError> get failed => $_getList(1);
+
+  @$pb.TagNumber(3)
+  $pb.PbList<ContactSource> get sources => $_getList(2);
+}
+
+class CreateContactRequest extends $pb.GeneratedMessage {
+  factory CreateContactRequest({
+    Contact? contact,
+    $core.Iterable<$core.String>? accountIds,
+  }) {
+    final result = CreateContactRequest._();
+    if (contact != null) result.contact = contact;
+    if (accountIds != null) result.accountIds.addAll(accountIds);
+    return result;
+  }
+
+  CreateContactRequest._();
+
+  factory CreateContactRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CreateContactRequest()..mergeFromBuffer(data, registry);
+  factory CreateContactRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CreateContactRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CreateContactRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.parley.v1'),
+      createEmptyInstance: CreateContactRequest.$_createMessage)
+    ..aOM<Contact>(1, _omitFieldNames ? '' : 'contact',
+        subBuilder: Contact.$_createMessage)
+    ..pPS(2, _omitFieldNames ? '' : 'accountIds')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CreateContactRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CreateContactRequest copyWith(void Function(CreateContactRequest) updates) =>
+      super.copyWith((message) => updates(message as CreateContactRequest))
+          as CreateContactRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CreateContactRequest() / CreateContactRequest.new instead')
+  static CreateContactRequest create() => CreateContactRequest._();
+  static $pb.GeneratedMessage $_createMessage() => CreateContactRequest._();
+  @$core.override
+  CreateContactRequest createEmptyInstance() => CreateContactRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CreateContactRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CreateContactRequest>(
+          CreateContactRequest.$_createMessage);
+  static CreateContactRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Contact get contact => $_getN(0);
+  @$pb.TagNumber(1)
+  set contact(Contact value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasContact() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearContact() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Contact ensureContact() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<$core.String> get accountIds => $_getList(1);
+}
+
+class CreateContactReply extends $pb.GeneratedMessage {
+  factory CreateContactReply({
+    $core.Iterable<Contact>? saved,
+    $core.Iterable<AccountError>? failed,
+  }) {
+    final result = CreateContactReply._();
+    if (saved != null) result.saved.addAll(saved);
+    if (failed != null) result.failed.addAll(failed);
+    return result;
+  }
+
+  CreateContactReply._();
+
+  factory CreateContactReply.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CreateContactReply()..mergeFromBuffer(data, registry);
+  factory CreateContactReply.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CreateContactReply()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CreateContactReply',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.parley.v1'),
+      createEmptyInstance: CreateContactReply.$_createMessage)
+    ..pPM<Contact>(1, _omitFieldNames ? '' : 'saved',
+        subBuilder: Contact.$_createMessage)
+    ..pPM<AccountError>(2, _omitFieldNames ? '' : 'failed',
+        subBuilder: AccountError.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CreateContactReply clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CreateContactReply copyWith(void Function(CreateContactReply) updates) =>
+      super.copyWith((message) => updates(message as CreateContactReply))
+          as CreateContactReply;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CreateContactReply() / CreateContactReply.new instead')
+  static CreateContactReply create() => CreateContactReply._();
+  static $pb.GeneratedMessage $_createMessage() => CreateContactReply._();
+  @$core.override
+  CreateContactReply createEmptyInstance() => CreateContactReply._();
+  @$core.pragma('dart2js:noInline')
+  static CreateContactReply getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CreateContactReply>(
+          CreateContactReply.$_createMessage);
+  static CreateContactReply? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<Contact> get saved => $_getList(0);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<AccountError> get failed => $_getList(1);
+}
+
+class DeleteContactRequest extends $pb.GeneratedMessage {
+  factory DeleteContactRequest({
+    $core.String? accountId,
+    $core.String? id,
+  }) {
+    final result = DeleteContactRequest._();
+    if (accountId != null) result.accountId = accountId;
+    if (id != null) result.id = id;
+    return result;
+  }
+
+  DeleteContactRequest._();
+
+  factory DeleteContactRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteContactRequest()..mergeFromBuffer(data, registry);
+  factory DeleteContactRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteContactRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeleteContactRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.parley.v1'),
+      createEmptyInstance: DeleteContactRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'accountId')
+    ..aOS(2, _omitFieldNames ? '' : 'id')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteContactRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteContactRequest copyWith(void Function(DeleteContactRequest) updates) =>
+      super.copyWith((message) => updates(message as DeleteContactRequest))
+          as DeleteContactRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DeleteContactRequest() / DeleteContactRequest.new instead')
+  static DeleteContactRequest create() => DeleteContactRequest._();
+  static $pb.GeneratedMessage $_createMessage() => DeleteContactRequest._();
+  @$core.override
+  DeleteContactRequest createEmptyInstance() => DeleteContactRequest._();
+  @$core.pragma('dart2js:noInline')
+  static DeleteContactRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeleteContactRequest>(
+          DeleteContactRequest.$_createMessage);
+  static DeleteContactRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get accountId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set accountId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAccountId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAccountId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get id => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set id($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearId() => $_clearField(2);
 }
 
 const $core.bool _omitFieldNames =

@@ -74,7 +74,7 @@ add_custom_target(parley_core
   USES_TERMINAL
 )
 add_dependencies(${BINARY_NAME} parley_core)
-foreach(sym ParleyStart ParleyStop ParleyFree ParleyNotify ParleyNotifyClose ParleyNotifyClicks)
+foreach(sym ParleyStart ParleyStop ParleyFree ParleyLog ParleyNotify ParleyNotifyClose ParleyNotifyClicks)
   target_link_options(${BINARY_NAME} PRIVATE "LINKER:-u,${sym}" "LINKER:--export-dynamic-symbol=${sym}")
 endforeach()
 target_link_libraries(${BINARY_NAME} PRIVATE "${PARLEY_CORE}" Threads::Threads)

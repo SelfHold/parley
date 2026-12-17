@@ -16,16 +16,18 @@ func TestParseLink(t *testing.T) {
 	}{
 		{"tg://join?invite=c2upKlDxBKRhNDZi", tgLink{invite: "c2upKlDxBKRhNDZi"}, true},
 		{"tg:join?invite=c2upKlDxBKRhNDZi", tgLink{invite: "c2upKlDxBKRhNDZi"}, true},
-		{"tg://resolve?domain=durov&post=12", tgLink{name: "durov"}, true},
-		{"tg://privatepost?channel=1234&post=5", tgLink{channel: 1234}, true},
+		{"tg://resolve?domain=durov&post=12", tgLink{name: "durov", post: 12}, true},
+		{"tg://privatepost?channel=1234&post=5", tgLink{channel: 1234, post: 5}, true},
 		{"tg://user?id=777", tgLink{user: 777}, true},
 		{"tg://user?id=x", tgLink{}, false},
 		{"https://t.me/+c2upKlDxBKRhNDZi", tgLink{invite: "c2upKlDxBKRhNDZi"}, true},
 		{"https://t.me/joinchat/c2upKlDxBKRhNDZi", tgLink{invite: "c2upKlDxBKRhNDZi"}, true},
 		{"https://telegram.me/durov", tgLink{name: "durov"}, true},
-		{"http://www.t.me/durov/42?single", tgLink{name: "durov"}, true},
+		{"http://www.t.me/durov/42?single", tgLink{name: "durov", post: 42}, true},
 		{"https://t.me/s/durov", tgLink{name: "durov"}, true},
-		{"https://t.me/c/1234/56", tgLink{channel: 1234}, true},
+		{"https://t.me/c/1234/56", tgLink{channel: 1234, post: 56}, true},
+		{"https://t.me/c/1234/7/56", tgLink{channel: 1234, post: 56}, true}, // in a topic
+		{"https://t.me/c/1234", tgLink{channel: 1234}, true},
 		{"https://t.me/+79991234567", tgLink{}, false},     // a phone number
 		{"https://t.me/addstickers/Pack", tgLink{}, false}, // a sticker set
 		{"https://t.me/share/url?url=x", tgLink{}, false},

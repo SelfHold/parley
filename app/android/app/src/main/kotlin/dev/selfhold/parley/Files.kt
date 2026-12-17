@@ -3,18 +3,20 @@ package dev.selfhold.parley
 import android.app.Activity
 import android.content.ClipboardManager
 import android.content.ContentValues
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import androidx.core.content.FileProvider
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.util.concurrent.Executor
 
 // "dev.selfhold.parley/files" (lib/data/local_files.dart): files on the clipboard,
-// and saving a file into the shared Downloads.
+// saving a file into the shared Downloads, and offering one to other apps.
 class Files(private val activity: Activity, private val worker: Executor) : MethodChannel.MethodCallHandler {
     // What one message may carry (the core's hub.MaxUpload).
     private val maxUpload = 100L shl 20
@@ -28,7 +30,27 @@ class Files(private val activity: Activity, private val worker: Executor) : Meth
                 val data = call.argument<ByteArray>("data") ?: ByteArray(0)
                 run(result) { saveDownload(name, mime, data) }
             }
+            "share" -> share(call, result)
             else -> result.notImplemented()
+        }
+    }
+
+    // The system's share sheet for a file the app wrote to its cache
+    // (MediaStore.toFile, under parley-open: res/xml/shared_files.xml).
+    private fun share(call: MethodCall, result: MethodChannel.Result) {
+        val path = call.argument<String>("path") ?: return result.error("files", "no path", null)
+        val mime = call.argument<String>("mime")?.takeIf { it.isNotEmpty() } ?: "application/octet-stream"
+        try {
+            val uri = FileProvider.getUriForFile(activity, activity.packageName + ".shared", File(path))
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = mime
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            activity.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            result.success(true)
+        } catch (t: Throwable) {
+            result.error("files", t.message, null)
         }
     }
 

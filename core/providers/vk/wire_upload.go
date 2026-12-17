@@ -19,6 +19,7 @@ import (
 	"strings"
 
 	"github.com/SelfHold/parley/core/model"
+	"github.com/SelfHold/parley/core/provider"
 )
 
 // uploadImage uploads one image and returns its "photo<owner>_<id>" ref.
@@ -144,10 +145,12 @@ func (s *server) uploadTo(ctx context.Context, uploadURL, field, name string, da
 	if err := mw.Close(); err != nil {
 		return nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, uploadURL, &body)
+	size := int64(body.Len())
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, uploadURL, provider.UploadReader(ctx, &body))
 	if err != nil {
 		return nil, err
 	}
+	req.ContentLength = size
 	req.Header.Set("Content-Type", mw.FormDataContentType())
 	req.Header.Set("User-Agent", userAgent)
 	resp, err := s.http.Do(req)

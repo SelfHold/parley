@@ -107,11 +107,21 @@ class _LinkPreviewCardState extends State<LinkPreviewCard> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (p.siteName.isNotEmpty)
-                  Text(p.siteName, style: HmText.jb(11, weight: 600, color: HmColors.accent), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(
+                    p.siteName,
+                    style: HmText.jb(11, weight: 600, color: HmColors.accent),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 if (p.title.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: Text(p.title, style: HmText.jb(13, weight: 600, color: HmColors.text), maxLines: 2, overflow: TextOverflow.ellipsis),
+                    child: Text(
+                      p.title,
+                      style: HmText.jb(13, weight: 600, color: HmColors.text),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 if (p.description.isNotEmpty)
                   Padding(

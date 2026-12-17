@@ -1016,7 +1016,26 @@ func (s *session) ManageChat(ctx context.Context, chatID string, action model.Ch
 	return nil
 }
 
-// LogOut ends the server session.
+var _ provider.Directs = (*session)(nil)
+
+// DirectChat is the dialog with a person: in VK Teams its id is the
+// person's id (an e-mail or a number).
+func (s *session) DirectChat(_ context.Context, userID string) (model.Chat, error) {
+	if userID == "" || isGroup(userID) {
+		return model.Chat{}, fmt.Errorf("vk teams: %w (%s is not a person)", provider.ErrUnsupported, userID)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if d := s.dialogs[userID]; d != nil {
+		return s.chatOf(d), nil
+	}
+	title := s.people[userID]
+	if title == "" {
+		title = userID
+	}
+	return model.Chat{ID: userID, Kind: model.ChatDirect, Title: title, Avatar: avatarRef(userID), Unread: -1}, nil
+}
+
 func (s *session) Profile(ctx context.Context, chatID string) (model.Profile, error) {
 	aimsid, err := s.live()
 	if err != nil {
@@ -1083,3 +1102,8 @@ func (s *session) LogOut(ctx context.Context) error {
 
 // TellsReads: VK Teams tells only who reacted.
 func (s *session) TellsReads() bool { return false }
+
+var _ provider.Formatter = (*session)(nil)
+
+// SendsFormatting: VK Teams renders the marks as typed.
+func (*session) SendsFormatting() {}

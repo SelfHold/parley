@@ -120,6 +120,8 @@ type Hub struct {
 
 	mail mailCache // folder and calendar lists (mail.go)
 
+	contacts contactCache // address books and the phone book (contacts.go)
+
 	// notified: thread messages already notified about (a thread
 	// message comes again when edited); cleared when it grows large.
 	notified map[string]struct{}
@@ -212,6 +214,7 @@ func (h *Hub) Close() {
 	}
 	h.mu.Unlock()
 	h.cancel()
+	h.stopContacts()
 	h.wg.Wait()
 }
 
@@ -615,6 +618,8 @@ func (h *Hub) apply(acct string, ev model.Event) {
 		}
 	case model.EvMailNew, model.EvMailChanged, model.EvCalendarChanged:
 		h.applyMail(acct, ev)
+	case model.EvContactsChanged:
+		h.contactsChanged(acct)
 	case model.EvPresence:
 		if ev.Chat != nil && ev.Chat.ID != "" {
 			h.applyPresence(acct, ev.Chat.ID, ev.Online, ev.LastSeen)
@@ -964,6 +969,15 @@ func (h *Hub) Account(id string) (AccountInfo, bool) {
 			if _, ok := r.sess.(provider.Links); ok {
 				info.Caps = append(info.Caps, provider.CapLinks)
 			}
+			if _, ok := r.sess.(provider.Directs); ok {
+				info.Caps = append(info.Caps, provider.CapDirect)
+			}
+			if _, ok := r.sess.(provider.MessageGetter); ok {
+				info.Caps = append(info.Caps, provider.CapGetMessage)
+			}
+			if _, ok := r.sess.(provider.Formatter); ok {
+				info.Caps = append(info.Caps, provider.CapFormat)
+			}
 			if _, ok := r.sess.(provider.Receipts); ok {
 				info.Caps = append(info.Caps, provider.CapReceipts)
 			}
@@ -978,6 +992,12 @@ func (h *Hub) Account(id string) (AccountInfo, bool) {
 			}
 			if _, ok := r.sess.(provider.Calendars); ok && !slices.Contains(info.Caps, provider.CapCalendar) {
 				info.Caps = append(info.Caps, provider.CapCalendar)
+			}
+			if _, ok := r.sess.(provider.Contacts); ok {
+				info.Caps = append(info.Caps, provider.CapContacts)
+			}
+			if _, ok := r.sess.(provider.ContactEditor); ok {
+				info.Caps = append(info.Caps, provider.CapEditContacts)
 			}
 		}
 	}
@@ -1105,6 +1125,30 @@ func (h *Hub) History(ctx context.Context, acct, chat, beforeID string, limit in
 	return append(cached, page...), more, nil
 }
 
+// Message returns one message of a chat: from the cache, else from the
+// messenger (MessageGetter), e.g. the original of a reply that is older
+// than what the app has loaded. It is not put into the cache: the cache
+// keeps contiguous runs only.
+func (h *Hub) Message(ctx context.Context, acct, chat, id string) (model.Message, error) {
+	if m, ok, err := h.st.Message(acct, chat, id); err == nil && ok {
+		return m, nil
+	}
+	m, _, err := h.messenger(acct)
+	if err != nil {
+		return model.Message{}, err
+	}
+	g, ok := m.(provider.MessageGetter)
+	if !ok {
+		return model.Message{}, provider.ErrUnsupported
+	}
+	out, err := g.Message(ctx, chat, id)
+	if err != nil {
+		return model.Message{}, err
+	}
+	out.AccountID, out.ChatID = acct, chat
+	return out, nil
+}
+
 // CachedHistory returns the latest cached messages of a chat, newest
 // first, without asking the messenger: possibly with gaps, to show at once
 // while History brings the real page.
@@ -1170,6 +1214,14 @@ func (h *Hub) syncHead(ctx context.Context, acct, chat string, limit int) {
 
 // Send sends a text message and records it.
 func (h *Hub) Send(ctx context.Context, acct, chat string, out model.Outgoing) (model.Message, error) {
+	return h.SendProgress(ctx, acct, chat, out, nil)
+}
+
+// SendProgress is Send telling progress, when out has files, how many bytes
+// of them (done of total) the messenger has been sent so far: from the
+// goroutines of the upload, never after it returns. done only grows and
+// stops at total, which it reaches once the files are uploaded.
+func (h *Hub) SendProgress(ctx context.Context, acct, chat string, out model.Outgoing, progress func(done, total int64)) (model.Message, error) {
 	m, _, err := h.messenger(acct)
 	if err != nil {
 		return model.Message{}, err
@@ -1180,7 +1232,7 @@ func (h *Hub) Send(ctx context.Context, acct, chat string, out model.Outgoing) (
 		}
 	}
 	if len(out.Files) > 0 {
-		return h.sendFiles(ctx, acct, chat, m, out)
+		return h.sendFiles(ctx, acct, chat, m, out, progress)
 	}
 	msg, err := m.Send(ctx, chat, out)
 	if err != nil {
@@ -1195,7 +1247,7 @@ const MaxUpload = 100 << 20
 
 // sendFiles sends a message with files and returns the last message that
 // appeared (a zero Message when the messenger does not echo them).
-func (h *Hub) sendFiles(ctx context.Context, acct, chat string, m provider.Messenger, out model.Outgoing) (model.Message, error) {
+func (h *Hub) sendFiles(ctx context.Context, acct, chat string, m provider.Messenger, out model.Outgoing, progress func(done, total int64)) (model.Message, error) {
 	fs, ok := m.(provider.FileSender)
 	if !ok {
 		return model.Message{}, provider.ErrUnsupported
@@ -1213,10 +1265,16 @@ func (h *Hub) sendFiles(ctx context.Context, acct, chat string, m provider.Messe
 		return model.Message{}, provider.ErrTooLarge
 	}
 	out.Files = files
+	var up *uploadProgress
+	if progress != nil {
+		up = &uploadProgress{total: int64(total), report: progress}
+		ctx = provider.WithUploadProgress(ctx, up.add)
+	}
 	msgs, err := fs.SendFiles(ctx, chat, out)
 	if err != nil {
 		return model.Message{}, err
 	}
+	up.finish()
 	h.logf(eventlog.Info, "chat", acct, "sent %d file(s)", len(files))
 	var last model.Message
 	for i := range msgs {
@@ -1334,18 +1392,27 @@ func (h *Hub) Media(ctx context.Context, acct, ref string, limit int64) ([]byte,
 		}
 		return data, mime, nil
 	}
-	h.mu.Lock()
-	r := h.runs[acct]
-	h.mu.Unlock()
-	if r == nil {
-		return nil, "", ErrNoAccount
-	}
-	if r.sess == nil {
-		return nil, "", provider.ErrOffline
-	}
-	md, ok := r.sess.(provider.Media)
-	if !ok {
-		return nil, "", provider.ErrUnsupported
+	var md provider.Media
+	if acct == model.PhoneBook {
+		pb := h.phoneBook()
+		if pb == nil {
+			return nil, "", provider.ErrOffline
+		}
+		md = pb
+	} else {
+		h.mu.Lock()
+		r := h.runs[acct]
+		h.mu.Unlock()
+		if r == nil {
+			return nil, "", ErrNoAccount
+		}
+		if r.sess == nil {
+			return nil, "", provider.ErrOffline
+		}
+		var ok bool
+		if md, ok = r.sess.(provider.Media); !ok {
+			return nil, "", provider.ErrUnsupported
+		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()

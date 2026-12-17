@@ -28,8 +28,9 @@ List<pb.Address>? parseAddresses(String s) {
 
 String formatAddresses(Iterable<pb.Address> l) => l.map((a) => a.name.isEmpty ? a.email : '${a.name} <${a.email}>').join(', ');
 
-/// Opens the composer: a new message, a reply (to all) or a forward.
-Future<void> showCompose(BuildContext context, {pb.Mail? reply, bool all = false, pb.Mail? forward}) {
+/// Opens the composer: a new message (to [to], when given), a reply (to
+/// all) or a forward.
+Future<void> showCompose(BuildContext context, {pb.Mail? reply, bool all = false, pb.Mail? forward, List<pb.Address>? to}) {
   final mail = context.read<MailCubit>();
   final m = context.read<MessengerCubit>().state;
   return showHmModal<void>(
@@ -42,19 +43,20 @@ Future<void> showCompose(BuildContext context, {pb.Mail? reply, bool all = false
     size: HmModalSize.lg,
     body: (ctx) => BlocProvider.value(
       value: mail,
-      child: _Compose(accounts: m.accounts.where(hasMail).toList(), view: mail.state.view, reply: reply, all: all, forward: forward),
+      child: _Compose(accounts: m.accounts.where(hasMail).toList(), view: mail.state.view, reply: reply, all: all, forward: forward, to: to),
     ),
   );
 }
 
 class _Compose extends StatefulWidget {
-  const _Compose({required this.accounts, required this.view, this.reply, this.all = false, this.forward});
+  const _Compose({required this.accounts, required this.view, this.reply, this.all = false, this.forward, this.to});
 
   final List<pb.Account> accounts;
   final MailView view;
   final pb.Mail? reply;
   final bool all;
   final pb.Mail? forward;
+  final List<pb.Address>? to;
 
   @override
   State<_Compose> createState() => _ComposeState();
@@ -93,6 +95,7 @@ class _ComposeState extends State<_Compose> {
       final quoted = r.text.split('\n').map((l) => '> $l').join('\n');
       _text.text = '\n\n${formatStamp(r.timeMs)}, ${addressName(r.from)} ${tr('wrote', 'пишет')}:\n$quoted';
     }
+    if (widget.to case final to?) _to.text = formatAddresses(to);
     final f = widget.forward;
     if (f != null) {
       _subject.text = f.subject.toLowerCase().startsWith('fwd:') ? f.subject : 'Fwd: ${f.subject}';

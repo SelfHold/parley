@@ -7,6 +7,7 @@ import 'package:window_manager/window_manager.dart';
 import '../../data/rpc/native_core.dart';
 import '../i18n.dart';
 import '../settings/app_settings.dart';
+import 'ui_watch.dart';
 
 /// Desktop window chrome: frameless window drawn by the app (the header is
 /// the title bar), and a tray icon so closing can keep the app (and with it
@@ -76,6 +77,7 @@ class DesktopWindow with WindowListener, TrayListener {
   Future<void> quit() async {
     // Gone at once; the core may take a few seconds to disconnect.
     await windowManager.hide();
+    UiWatch.set('window', 'quitting');
     NativeCore.stop();
     if (_tray) await trayManager.destroy();
     await windowManager.setPreventClose(false);
@@ -87,6 +89,7 @@ class DesktopWindow with WindowListener, TrayListener {
     if (_tray && AppSettings.instance.closeToTray) {
       await windowManager.hide();
       focused.value = false;
+      UiWatch.set('window', 'in tray');
     } else {
       await quit();
     }
@@ -106,13 +109,22 @@ class DesktopWindow with WindowListener, TrayListener {
   void onWindowClose() => close();
 
   @override
-  void onWindowFocus() => focused.value = true;
+  void onWindowFocus() {
+    focused.value = true;
+    UiWatch.set('window', 'focused');
+  }
 
   @override
-  void onWindowBlur() => focused.value = false;
+  void onWindowBlur() {
+    focused.value = false;
+    UiWatch.set('window', 'unfocused');
+  }
 
   @override
-  void onWindowMinimize() => focused.value = false;
+  void onWindowMinimize() {
+    focused.value = false;
+    UiWatch.set('window', 'minimized');
+  }
 
   @override
   void onTrayIconMouseDown() => show();

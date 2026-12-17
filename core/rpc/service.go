@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -63,6 +65,7 @@ type Service struct {
 	st    *store.Store
 	h     *hub.Hub
 	unsub func()
+	phone provider.PhoneBook // the device's phone book (contacts.go)
 
 	subMu sync.Mutex
 	subs  map[*subscriber]struct{}
@@ -280,6 +283,9 @@ func (s *Service) open(v *vault.Vault) (*pb.State, error) {
 	v.OnWrite(s.syncKick)
 	defer s.syncKick()
 	s.unsub = h.Subscribe(func(ev hub.Event) { s.publish(eventToPB(ev)) })
+	if s.phone != nil {
+		h.SetPhoneBook(s.phone)
+	}
 	h.Start()
 	s.Log.Add(eventlog.Info, "vault", "", "unlocked")
 	s.publish(&pb.Event{Kind: pb.Event_KIND_STATE})
@@ -752,6 +758,52 @@ func (s *Service) Send(ctx context.Context, r *pb.SendRequest) (*pb.Message, err
 	return messageToPB(&m), nil
 }
 
+func (s *Service) SendFiles(r *pb.SendRequest, stream grpc.ServerStreamingServer[pb.SendProgress]) error {
+	h, err := s.hub()
+	if err != nil {
+		return err
+	}
+	if r.Text == "" && len(r.Files) == 0 {
+		return status.Error(codes.InvalidArgument, "empty message")
+	}
+	var done, total atomic.Int64
+	report := func(d, t int64) {
+		total.Store(t)
+		done.Store(d)
+	}
+	// As in MediaDownload: the provider reports from its upload goroutines,
+	// one goroutine sends what changed, and stops before the reply.
+	stop, stopped := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(stopped)
+		t := time.NewTicker(mediaTick)
+		defer t.Stop()
+		var sent int64 = -1
+		for {
+			select {
+			case <-stop:
+				return
+			case <-t.C:
+			}
+			d := done.Load()
+			if d == sent || total.Load() == 0 {
+				continue
+			}
+			if stream.Send(&pb.SendProgress{Done: d, Total: total.Load()}) != nil {
+				return
+			}
+			sent = d
+		}
+	}()
+	m, err := h.SendProgress(stream.Context(), r.AccountId, r.ChatId, outgoing(r), report)
+	close(stop)
+	<-stopped
+	if err != nil {
+		return toStatus(err)
+	}
+	return stream.Send(&pb.SendProgress{Done: total.Load(), Total: total.Load(), Last: true, Message: messageToPB(&m)})
+}
+
 func (s *Service) Forward(ctx context.Context, r *pb.ForwardRequest) (*pb.ForwardReply, error) {
 	h, err := s.hub()
 	if err != nil {
@@ -865,6 +917,30 @@ func (s *Service) Profile(ctx context.Context, r *pb.ProfileRequest) (*pb.ChatPr
 	return profileToPB(&p), nil
 }
 
+func (s *Service) DirectChat(ctx context.Context, r *pb.DirectChatRequest) (*pb.Chat, error) {
+	h, err := s.hub()
+	if err != nil {
+		return nil, err
+	}
+	c, err := h.DirectChat(ctx, r.AccountId, r.UserId)
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	return chatToPB(&c), nil
+}
+
+func (s *Service) GetMessage(ctx context.Context, r *pb.GetMessageRequest) (*pb.Message, error) {
+	h, err := s.hub()
+	if err != nil {
+		return nil, err
+	}
+	m, err := h.Message(ctx, r.AccountId, r.ChatId, r.Id)
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	return messageToPB(&m), nil
+}
+
 func (s *Service) Thread(ctx context.Context, r *pb.ThreadRequest) (*pb.HistoryReply, error) {
 	h, err := s.hub()
 	if err != nil {
@@ -937,6 +1013,69 @@ func (s *Service) Media(ctx context.Context, r *pb.MediaRequest) (*pb.MediaReply
 		return &pb.MediaReply{Mime: mime}, nil
 	}
 	return &pb.MediaReply{Data: data, Mime: mime}, nil
+}
+
+// mediaPart is the size of the content parts of MediaDownload.
+const mediaPart = 1 << 20
+
+// mediaTick is how often MediaDownload reports progress at most.
+var mediaTick = 100 * time.Millisecond
+
+func (s *Service) MediaDownload(r *pb.MediaRequest, stream grpc.ServerStreamingServer[pb.MediaChunk]) error {
+	h, err := s.hub()
+	if err != nil {
+		return err
+	}
+	ctx := stream.Context()
+	var done, total atomic.Int64
+	ctx = provider.WithProgress(ctx, func(d, t int64) {
+		done.Store(d)
+		total.Store(t)
+	})
+	// The provider reports from wherever it downloads; one goroutine sends
+	// what changed, and stops before the content goes out.
+	stop, stopped := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(stopped)
+		t := time.NewTicker(mediaTick)
+		defer t.Stop()
+		var sentDone, sentTotal int64 = -1, -1
+		for {
+			select {
+			case <-stop:
+				return
+			case <-t.C:
+			}
+			d, tt := done.Load(), total.Load()
+			if d == sentDone && tt == sentTotal {
+				continue
+			}
+			if stream.Send(&pb.MediaChunk{Done: d, Total: tt}) != nil {
+				return
+			}
+			sentDone, sentTotal = d, tt
+		}
+	}()
+	data, mime, err := h.Media(ctx, r.AccountId, r.Ref, r.MaxBytes)
+	close(stop)
+	<-stopped
+	if err != nil {
+		return toStatus(err)
+	}
+	n := int64(len(data))
+	for off := 0; ; off += mediaPart {
+		end := min(off+mediaPart, len(data))
+		c := &pb.MediaChunk{Done: n, Total: n, Data: data[off:end], Last: end == len(data)}
+		if off == 0 {
+			c.Mime = mime
+		}
+		if err := stream.Send(c); err != nil {
+			return err
+		}
+		if c.Last {
+			return nil
+		}
+	}
 }
 
 func (s *Service) StartCall(ctx context.Context, r *pb.StartCallRequest) (*pb.Call, error) {

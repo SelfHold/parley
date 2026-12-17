@@ -68,6 +68,99 @@ class HmServiceNote extends StatelessWidget {
   );
 }
 
+/// What a [HmDownloadButton] shows.
+enum HmDownload {
+  /// Not here yet: an arrow down; a tap downloads.
+  idle,
+
+  /// Arriving: a ring of the progress with a cross; a tap cancels.
+  running,
+
+  /// Here: the file's own icon; a tap opens.
+  done,
+}
+
+/// The round button of a file that is downloaded on demand: an arrow,
+/// then a ring filling up with a cross to cancel, then the file's icon.
+class HmDownloadButton extends StatelessWidget {
+  const HmDownloadButton({
+    super.key,
+    required this.state,
+    this.progress,
+    this.doneIcon = Icons.insert_drive_file_outlined,
+    this.size = 36,
+    this.overlay = false,
+    this.onTap,
+  });
+
+  final HmDownload state;
+
+  /// 0..1 while [HmDownload.running]; null: not known yet (spins).
+  final double? progress;
+  final IconData doneIcon;
+  final double size;
+
+  /// Over a picture: a dark see-through disc.
+  final bool overlay;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = switch (state) {
+      HmDownload.idle => Icons.arrow_downward,
+      HmDownload.running => Icons.close,
+      HmDownload.done => doneIcon,
+    };
+    final label = switch (state) {
+      HmDownload.idle => tr('Download', 'Скачать'),
+      HmDownload.running => tr('Cancel download', 'Отменить загрузку'),
+      HmDownload.done => tr('Open', 'Открыть'),
+    };
+    final disc = Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: overlay ? HmColors.bg.withValues(alpha: 0.7) : HmColors.tint(HmColors.accent, HmColors.subtle),
+        border: Border.all(color: HmColors.tint(HmColors.accent, HmColors.ring)),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (state == HmDownload.running)
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.all(2),
+                child: progress == null
+                    ? const CircularProgressIndicator(strokeWidth: 2, color: HmColors.accent)
+                    : TweenAnimationBuilder<double>(
+                        tween: Tween(end: progress!.clamp(0.0, 1.0)),
+                        duration: const Duration(milliseconds: 200),
+                        builder: (context, v, _) => CircularProgressIndicator(
+                          value: v,
+                          strokeWidth: 2,
+                          color: HmColors.accent,
+                          backgroundColor: HmColors.tint(HmColors.accent, HmColors.subtle),
+                        ),
+                      ),
+              ),
+            ),
+          Icon(icon, size: size * 0.5, color: HmColors.accent),
+        ],
+      ),
+    );
+    if (onTap == null) return disc;
+    return Tooltip(
+      message: label,
+      waitDuration: const Duration(milliseconds: 500),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: disc),
+      ),
+    );
+  }
+}
+
 /// An attachment inside a bubble: kind icon, name and size.
 class HmAttachment extends StatelessWidget {
   const HmAttachment({super.key, required this.icon, required this.name, this.detail, this.leading, this.trailing});
@@ -162,6 +255,7 @@ class HmPhoto extends StatelessWidget {
     this.badge,
     this.plain = false,
     this.download = false,
+    this.center,
     this.onTap,
   });
 
@@ -188,6 +282,10 @@ class HmPhoto extends StatelessWidget {
   /// Not loaded until a tap ([onTap] loads it): a download sign instead of
   /// the spinner.
   final bool download;
+
+  /// In the middle instead of the download sign, play button or spinner:
+  /// a [HmDownloadButton] with its own taps.
+  final Widget? center;
   final VoidCallback? onTap;
 
   Size _size() {
@@ -215,6 +313,8 @@ class HmPhoto extends StatelessWidget {
         filterQuality: FilterQuality.medium,
         errorBuilder: (_, _, _) => const Center(child: Icon(Icons.broken_image_outlined, color: HmColors.muted)),
       );
+    } else if (center != null) {
+      body = const SizedBox.shrink();
     } else {
       body = Center(
         child: download
@@ -243,7 +343,9 @@ class HmPhoto extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             body,
-            if (play && !download)
+            if (center != null)
+              Center(child: center)
+            else if (play && !download)
               Center(
                 child: Container(
                   width: 44,
@@ -390,6 +492,7 @@ class HmAudio extends StatelessWidget {
     required this.time,
     required this.onToggle,
     this.loading = false,
+    this.progress,
     this.onSeek,
     this.voice = false,
     this.width = 280,
@@ -397,7 +500,11 @@ class HmAudio extends StatelessWidget {
 
   final String title;
   final bool playing;
+
+  /// The file is downloading: a ring of [progress] (null: unknown) with a
+  /// cross, and [onToggle] cancels.
   final bool loading;
+  final double? progress;
 
   /// 0..1 of the length.
   final double position;
@@ -424,7 +531,10 @@ class HmAudio extends StatelessWidget {
           SizedBox.square(
             dimension: 36,
             child: loading
-                ? const Padding(padding: EdgeInsets.all(9), child: CircularProgressIndicator(strokeWidth: 2))
+                ? Padding(
+                    padding: const EdgeInsets.all(3),
+                    child: HmDownloadButton(state: HmDownload.running, progress: progress, size: 30, onTap: onToggle),
+                  )
                 : IconButton(
                     padding: EdgeInsets.zero,
                     tooltip: playing ? tr('Pause', 'Пауза') : tr('Play', 'Слушать'),
