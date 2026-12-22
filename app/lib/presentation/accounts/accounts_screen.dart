@@ -52,17 +52,12 @@ class AccountsScreen extends StatelessWidget {
           children: [
             HmStatCard(label: tr('Accounts', 'Аккаунтов'), value: '${m.accounts.length}', accent: HmAccent.total),
             HmStatCard(label: tr('Online', 'В сети'), value: '$online', accent: HmAccent.ok),
-            HmStatCard(
-              label: tr('Need sign-in', 'Нужен вход'),
-              value: '$needLogin',
-              accent: needLogin == 0 ? HmAccent.paused : HmAccent.error,
-            ),
+            HmStatCard(label: tr('Need sign-in', 'Нужен вход'), value: '$needLogin', accent: needLogin == 0 ? HmAccent.paused : HmAccent.error),
           ],
         ),
         if (m.error != null) HmBanner(m.error!, tone: HmTone.error),
         if (m.loading && m.accounts.isEmpty) const SizedBox(height: 160, child: HmLoading()),
-        if (!m.loading && m.accounts.isEmpty)
-          HmEmptyState(tr('No accounts yet', 'Аккаунтов пока нет'), icon: Icons.manage_accounts_outlined),
+        if (!m.loading && m.accounts.isEmpty) HmEmptyState(tr('No accounts yet', 'Аккаунтов пока нет'), icon: Icons.manage_accounts_outlined),
         for (final t in types)
           if (m.accounts.any((a) => a.provider == t))
             Column(
@@ -227,18 +222,8 @@ class _AccountCard extends StatelessWidget {
                 kind: HmAction.success,
                 onPressed: () => _setEnabled(context, true),
               ),
-        HmActionButton(
-          icon: Icons.receipt_long_outlined,
-          label: tr('Log', 'Журнал'),
-          kind: HmAction.neutral,
-          onPressed: () => AppShell.openLog(context, a.id),
-        ),
-        HmActionButton(
-          icon: Icons.delete_outline,
-          label: tr('Remove', 'Удалить'),
-          kind: HmAction.delete,
-          onPressed: () => _remove(context),
-        ),
+        HmActionButton(icon: Icons.receipt_long_outlined, label: tr('Log', 'Журнал'), kind: HmAction.neutral, onPressed: () => AppShell.openLog(context, a.id)),
+        HmActionButton(icon: Icons.delete_outline, label: tr('Remove', 'Удалить'), kind: HmAction.delete, onPressed: () => _remove(context)),
       ],
     );
     return HmCard(

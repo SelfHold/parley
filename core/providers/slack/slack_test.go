@@ -506,3 +506,36 @@ func TestViewersOf(t *testing.T) {
 		t.Errorf("names = %v", vs[0].Reactions)
 	}
 }
+
+func TestSessionWebSignIn(t *testing.T) {
+	p := New()
+	l, err := p.Login(context.Background(), methodSession, &provider.Account{Params: map[string]string{"workspace_url": "https://acme.slack.com/"}}, provider.Env{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := l.Next(context.Background(), nil)
+	if err != nil || st.Web == nil {
+		t.Fatalf("first step: %+v %v", st, err)
+	}
+	if st.Web.URL != "https://acme.slack.com/" || st.Web.Script == "" || st.Web.CookieURL == "" {
+		t.Fatalf("web sign-in: %+v", st.Web)
+	}
+	// What the page gives must land in the step's fields.
+	keys := map[string]bool{}
+	for _, f := range st.Fields {
+		keys[f.Key] = true
+	}
+	for name, key := range st.Web.Cookies {
+		if !keys[key] {
+			t.Fatalf("cookie %s goes to unknown field %q", name, key)
+		}
+	}
+	for _, key := range []string{"token", "workspace"} {
+		if !keys[key] || !strings.Contains(st.Web.Script, key+":") {
+			t.Fatalf("script does not give field %q", key)
+		}
+	}
+	if w := webSignIn(""); w.URL != "https://slack.com/signin" {
+		t.Fatalf("no workspace: %+v", w)
+	}
+}

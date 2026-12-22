@@ -1,8 +1,8 @@
 # Parley
 
-One client for **Telegram**, **Slack**, **VK Teams** and **VK**, plus **mail, calendars and
-contacts** (Google, Mail.ru / VK WorkSpace, your own IMAP/SMTP/CalDAV servers). Any number of
-accounts per provider. All chats are in one list, all inboxes in one mailbox, all calendars in one
+One client for **Telegram**, **Slack**, **Discord**, **VK Teams** and **VK**, plus **mail,
+calendars and contacts** (Google, Mail.ru / VK WorkSpace, your own IMAP/SMTP/CalDAV servers). Any
+number of accounts per provider. All chats are in one list, all inboxes in one mailbox, all calendars in one
 month view, all contacts in one address book; every chat, message and event knows its account.
 
 Parley was formerly called MegaChat.
@@ -13,7 +13,7 @@ sync between devices through [Shard](https://github.com/SelfHold/shard) (optiona
 
 ## Status
 
-A personal project at an early stage (version 0.6.0). It is used daily by its author, but expect
+A personal project at an early stage (version 0.7.0). It is used daily by its author, but expect
 rough edges, missing features and protocol details that are not verified against every server
 (see the caveats below). There are no releases yet: build from source.
 
@@ -34,23 +34,23 @@ composer, link previews (optional), playing audio, voice and video in the app, d
 notifications. What else a chat
 offers depends on the messenger; the app shows a feature only when the account supports it:
 
-| | Telegram | Slack | VK Teams | VK |
-|---|---|---|---|---|
-| Edit own / delete messages (others' only "for me", unless the messenger lets more) | yes / yes (also "for me" outside channels; others' for everyone in direct chats and as admin) | yes / yes (for everyone only) | yes / yes (also "for me") | yes / yes (also "for me") |
-| Send files and pictures | yes (albums) | yes | yes | yes |
-| Reactions | yes | yes | yes | yes |
-| Polls and quizzes: results, voting | yes | – | – | – |
-| Forward (inside one account) | yes | yes (as a permalink) | yes | yes |
-| Threads / channel comments | yes | yes | yes | – |
-| Forum topics | yes | – | – | – |
-| Mentions with "@" | yes | yes | yes | yes |
-| Chat info (profile, members) | yes | yes | yes | yes |
-| Chat folders | yes | yes (sidebar sections, browser session only) | – | – |
-| Mute / pin / archive / leave | yes | leave | mute, archive, leave | yes |
-| Presence (online dot) | yes | yes (browser session) | yes | yes |
-| Last seen | yes (roughly when the person hides it) | only while Parley runs (browser session) | yes | yes |
-| Read marks on own messages | yes | – | yes | yes |
-| 1:1 audio and video calls | yes (WebRTC, end-to-end encrypted) | – | – | – |
+| | Telegram | Slack | Discord | VK Teams | VK |
+|---|---|---|---|---|---|
+| Edit own / delete messages (others' only "for me", unless the messenger lets more) | yes / yes (also "for me" outside channels; others' for everyone in direct chats and as admin) | yes / yes (for everyone only) | yes / yes (for everyone only; others' with Manage Messages) | yes / yes (also "for me") | yes / yes (also "for me") |
+| Send files and pictures | yes (albums) | yes | yes (up to 10 per message) | yes | yes |
+| Reactions | yes | yes | yes | yes | yes |
+| Polls and quizzes: results, voting | yes | – | – | – | – |
+| Forward (inside one account) | yes | yes (as a permalink) | – (as text) | yes | yes |
+| Threads / channel comments | yes | yes | – | yes | – |
+| Forum topics | yes | – | – | – | – |
+| Mentions with "@" | yes | yes | yes (DM members and recent authors; a bot with the Server Members intent searches the server) | yes | yes |
+| Chat info (profile, members) | yes | yes | – | yes | yes |
+| Chat folders | yes | yes (sidebar sections, browser session only) | yes (one per server) | – | – |
+| Mute / pin / archive / leave | yes | leave | – (mutes are shown, browser session) | mute, archive, leave | yes |
+| Presence (online dot) | yes | yes (browser session) | yes (direct chats) | yes | yes |
+| Last seen | yes (roughly when the person hides it) | only while Parley runs (browser session) | only while Parley runs | yes | yes |
+| Read marks on own messages | yes | – | – | yes | yes |
+| 1:1 audio and video calls | yes (WebRTC, end-to-end encrypted) | – | – | – | – |
 
 Group calls are planned. Forwarding to another account, or forwarding a thread reply or a text
 fragment, sends the text ("Forwarded from …").
@@ -60,8 +60,10 @@ fragment, sends the text ("Forwarded from …").
 | | Sign-in | Live events | Notes |
 |---|---|---|---|
 | Telegram | QR code scanned in Telegram on the phone (Settings → Devices → Link Desktop Device), or phone → code; then the cloud password if set | MTProto updates with gap recovery | needs app credentials from [my.telegram.org](https://my.telegram.org): build with `TG_APP_ID` / `TG_APP_HASH`, otherwise the sign-in asks for them |
-| Slack: browser session | workspace + `xoxc-` token + `d` cookie from the web client | RTM websocket | works in any workspace without admin approval; unofficial |
+| Slack: browser session | sign in on Slack's page inside the app (Android, macOS), or workspace + `xoxc-` token + `d` cookie from the web client | RTM websocket | works in any workspace without admin approval; unofficial |
 | Slack: OAuth app | your app's client id/secret, approval in the browser | Socket Mode with an `xapp-` token; without one, the 20 most active chats are polled | redirect to `http://localhost:53682/slack/callback`, or paste the address you land on |
+| Discord: browser session | sign in on Discord's page inside the app (Android, macOS), or the token of the web client (DevTools → Network → `Authorization` of any `discord.com/api` request) | gateway websocket (resumed after a drop) | your own account: DMs, group DMs, servers; unread counts from the session; unofficial, see the caveat below |
+| Discord: bot | a bot token of your own application (discord.com/developers), Message Content Intent on | gateway websocket | official; only the servers the bot was invited to and the DMs people send it; no read marks |
 | VK Teams: login/password | server, login, password, client key | `fetchEvents` long-poll | the password is used once; a token renews sessions |
 | VK Teams: web session | the address of a `fetchEvents` request of the web client (DevTools → Network) | `fetchEvents` long-poll | ends when the web session ends |
 | VK | QR code scanned in VK on the phone | long-poll | see the caveat below |
@@ -71,6 +73,11 @@ implementation follows what VK WorkSpace client logs show and the ICQ/AIM WIM de
 Teams descends from. All wire details are in `core/providers/vkteams/wire.go`; several features
 (threads, forwarding, quotes, files, edits) are marked unverified there. The server host and API
 version can be set per account (on-premises installations).
+
+**Discord caveat:** Discord does not allow third-party clients on user accounts and may disable an
+account that uses one. The browser session talks to Discord as its web client does; what only a
+user account gets (read states, mute settings, the gateway's READY of a user) is not documented and
+is marked unverified in `core/providers/discord/wire.go`. Use it at your own risk, or sign in a bot.
 
 **VK caveat:** VK's messages API is open only to its own applications. The VK provider signs in
 and talks to the API as the official VK Messenger desktop client does (`core/providers/vk/wire.go`).
@@ -82,6 +89,7 @@ sign-in stops working until the provider is updated. Use it at your own risk.
 | | Sign-in | Mail | Calendar | Live changes |
 |---|---|---|---|---|
 | Google | OAuth in the browser (loopback redirect + PKCE); refresh token in the vault | Gmail API (labels as folders, All mail as archive) | Google Calendar API | Gmail history every minute, calendars every 3 minutes |
+| Google, app password | address + **app password** (myaccount.google.com/apppasswords, needs 2-Step Verification) | IMAP `imap.gmail.com:993`, SMTP `smtp.gmail.com:465` | CalDAV `apidata.googleusercontent.com` (discovered) | as Mail.ru |
 | Mail.ru / VK WorkSpace | address + **app password** (mailbox settings → Security → passwords for external apps) | IMAP `imap.mail.ru:993`, SMTP `smtp.mail.ru:465` | CalDAV `calendar.mail.ru` (discovered) | inbox counters every minute, calendar ETags every 5 minutes |
 | Own servers (on-premises VK WorkSpace, any other) | address, password, IMAP/SMTP hosts, optional CalDAV URL | IMAP/SMTP (993/465 TLS, 587 STARTTLS) | CalDAV | same |
 
@@ -95,7 +103,8 @@ sign-in stops working until the provider is updated. Use it at your own risk.
   and following / the whole series), in Google Calendar and CalDAV.
 - Google needs an OAuth client of type "Desktop app" with the Gmail API, the Calendar API and
   the People API enabled (for an unverified app, add yourself as a test user): build with `GOOGLE_CLIENT_ID` /
-  `GOOGLE_CLIENT_SECRET`, otherwise the sign-in asks for them.
+  `GOOGLE_CLIENT_SECRET`, otherwise the sign-in asks for them. Without one, sign in with an app
+  password instead.
 - **Mail.ru caveat:** the CalDAV address, and that Mail.ru keeps a copy of SMTP-sent mail in
   Sent, follow Mail.ru's help pages; the tests run against local IMAP, SMTP and CalDAV servers,
   not the live service.
@@ -105,6 +114,7 @@ sign-in stops working until the provider is updated. Use it at your own risk.
 | | Read | Edit | Joined by |
 |---|---|---|---|
 | Google | People API: names, phone numbers, addresses, organization, photo | create, change, delete | phone number or e-mail address |
+| Google, app password | CardDAV: names, phone numbers, e-mail addresses, organization | create, change, delete | phone number or e-mail address |
 | Telegram | the account's contacts: names, phone number (when shown), username, photo | create (found by phone number), rename, delete | phone number |
 | Phone book (Android) | the device's contacts (`ContactsContract`) | create, change, delete | phone number or e-mail address |
 
@@ -162,6 +172,7 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability.
             │
    core/rpc ── core/hub ── core/provider ── providers/telegram (MTProto, gotd/td)
                   │                     ├── providers/slack    (Web API + RTM / Socket Mode / polling)
+                  │                     ├── providers/discord  (REST v10 + gateway, user or bot)
                   │                     ├── providers/vkteams  (WIM/RAPI client protocol)
                   │                     ├── providers/vk       (VK API as the official client)
                   │                     ├── providers/google   (Gmail + Calendar REST, OAuth)
@@ -199,7 +210,7 @@ Prerequisites:
 
 ```bash
 make build-linux                                             # builds/linux/parley: the app with the core in it
-make build-linux TG_APP_ID=123 TG_APP_HASH=abc               # with built-in Telegram app credentials
+make build-linux TG_APP_ID=123 TG_APP_HASH=abc               # with built-in Telegram app credentials (or put them in .env)
 make build-linux GOOGLE_CLIENT_ID=… GOOGLE_CLIENT_SECRET=…   # with a built-in Google OAuth client
 make package-linux                                           # deb, rpm and Arch packages in builds/packages
 make package-linux PKG=archlinux                             # one format: deb, rpm or archlinux

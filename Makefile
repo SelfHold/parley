@@ -3,7 +3,7 @@
 # Every build output lands in builds/ at the repo root.
 BIN := builds
 SHA := $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
-VERSION := 0.6.0
+VERSION := 0.7.0
 # One stamp per make run: the app and the core built together share it (the
 # app's CMake build runs `make core-lib` with PARLEY_BUILD_ID set).
 STAMP := $(shell date +%m%d.%H%M%S)
@@ -12,6 +12,9 @@ DEFINES := --dart-define=APP_VERSION=$(VERSION) --dart-define=BUILD_SHA=$(SHA) -
 # Telegram app credentials (my.telegram.org): make TG_APP_ID=... TG_APP_HASH=...
 # Without them the Telegram sign-in asks for them. Likewise the Google OAuth
 # client (a "Desktop app" client): make GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=...
+# They can also live in .env (gitignored, NAME=value lines), which every make
+# run reads, the core-lib one the app's CMake build starts included.
+-include .env
 GO_LDFLAGS = -X github.com/SelfHold/parley/core/rpc.Version=$(VERSION) -X github.com/SelfHold/parley/core/rpc.Build=$(BUILD_ID) \
 	-X github.com/SelfHold/parley/core/providers/telegram.AppVersion=$(VERSION) \
 	-X github.com/SelfHold/parley/core/providers/telegram.DefaultAppID=$(TG_APP_ID) \

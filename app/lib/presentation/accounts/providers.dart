@@ -10,6 +10,7 @@ import '../common/hm.dart';
 IconData providerIcon(String type) => switch (type) {
   'telegram' => Icons.send_outlined,
   'slack' => Icons.tag,
+  'discord' => Icons.sports_esports_outlined,
   'vkteams' => Icons.forum_outlined,
   'vk' => Icons.people_outline,
   'google' => Icons.alternate_email,
@@ -20,6 +21,7 @@ IconData providerIcon(String type) => switch (type) {
 Color providerColor(String type) => switch (type) {
   'telegram' => HmColors.active,
   'slack' => HmColors.purpleLight,
+  'discord' => HmColors.purple,
   'vkteams' => HmColors.accent,
   'vk' => HmColors.active,
   'google' => HmColors.ok,
@@ -27,12 +29,12 @@ Color providerColor(String type) => switch (type) {
   _ => HmColors.muted,
 };
 
-String providerName(String type, pb.ProviderInfo? info) =>
-    info?.name.isNotEmpty ?? false
+String providerName(String type, pb.ProviderInfo? info) => info?.name.isNotEmpty ?? false
     ? info!.name
     : switch (type) {
         'telegram' => 'Telegram',
         'slack' => 'Slack',
+        'discord' => 'Discord',
         'vkteams' => 'VK Teams',
         'vk' => 'VK',
         'google' => 'Google',
@@ -41,8 +43,7 @@ String providerName(String type, pb.ProviderInfo? info) =>
       };
 
 /// The provider marker in the corner of an avatar.
-Widget providerMarker(String type, {String? tooltip}) =>
-    HmMarker(icon: providerIcon(type), color: providerColor(type), tooltip: tooltip);
+Widget providerMarker(String type, {String? tooltip}) => HmMarker(icon: providerIcon(type), color: providerColor(type), tooltip: tooltip);
 
 /// The label and tone of an account's status.
 (String, HmTone) accountStatus(pb.Account a) => switch (a.status) {

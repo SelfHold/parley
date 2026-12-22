@@ -113,15 +113,49 @@ func (l *sessionLogin) step(errMsg string) provider.Step {
 	ws := strings.TrimSuffix(strings.TrimPrefix(l.prev["workspace_url"], "https://"), "/")
 	return provider.Step{
 		Title: "Slack — browser session",
-		Message: "Open the workspace in a browser and sign in. In the developer tools: the token is in " +
+		Message: "Sign in on Slack's page, or open the workspace in a browser and sign in. In the developer tools: the token is in " +
 			"Application → Local Storage → localConfig_v2 (teams → token, starts with xoxc-); " +
 			"the cookie is Application → Cookies → \"d\" (starts with xoxd-).",
 		Error: errMsg,
+		Web:   webSignIn(l.prev["workspace_url"]),
 		Fields: []provider.Field{
 			{Key: "workspace", Label: "Workspace", Help: "acme, acme.slack.com or its URL", Default: ws},
 			{Key: "token", Label: "Token (xoxc-…)", Secret: true},
 			{Key: "cookie", Label: "Cookie d (xoxd-…)", Secret: true},
 		},
+	}
+}
+
+// webUserAgent is a desktop browser's: on a phone's, Slack sends the web
+// client to the app store instead of opening it.
+const webUserAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36"
+
+// webScript reads the token of the open workspace (or the last active one)
+// from the web client's local storage on app.slack.com.
+const webScript = `(function () {
+  try {
+    var c = JSON.parse(localStorage.getItem("localConfig_v2") || "null");
+    if (!c || !c.teams) return null;
+    var m = location.pathname.match(/\/client\/([A-Z0-9]+)/);
+    var id = m && c.teams[m[1]] ? m[1] : c.lastActiveTeamId;
+    var t = c.teams[id] || c.teams[Object.keys(c.teams)[0]];
+    if (!t || !t.token || t.token.indexOf("xoxc-") !== 0 || !t.url) return null;
+    return JSON.stringify({ token: t.token, workspace: t.url });
+  } catch (e) {
+    return null;
+  }
+})()`
+
+// webSignIn signs in on Slack's own page: the "d" cookie and the web
+// client's token are what the fields ask for.
+func webSignIn(workspace string) *provider.WebSignIn {
+	start := "https://slack.com/signin"
+	if workspace != "" {
+		start = workspace
+	}
+	return &provider.WebSignIn{
+		URL: start, UserAgent: webUserAgent, CookieURL: "https://app.slack.com/",
+		Cookies: map[string]string{"d": "cookie"}, Script: webScript,
 	}
 }
 

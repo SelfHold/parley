@@ -108,9 +108,27 @@ type Step struct {
 	// QR is a text to show as a QR code to scan with another device
 	// (Telegram's "Link Desktop Device"). Like OpenURL, Next may then
 	// finish by itself when called with no values.
-	QR     string
+	QR string
+	// Web offers to sign in on the service's own page inside the app,
+	// where the app can show one, instead of filling Fields by hand.
+	Web    *WebSignIn
 	Done   bool
 	Result *Credentials // set when Done
+}
+
+// WebSignIn is a sign-in on a web page shown inside the app. The app opens
+// URL, and once every cookie of Cookies is set for CookieURL and Script
+// returns values, it answers the step with them as field values (over
+// the Fields' defaults), as if the user had typed them.
+type WebSignIn struct {
+	URL       string
+	UserAgent string // empty: the web view's own
+	CookieURL string
+	Cookies   map[string]string // cookie name -> Field key
+	// Script is JavaScript the app runs on the page now and then. It
+	// returns a JSON object of Field key -> value as a string, or null
+	// while the values are not there yet.
+	Script string
 }
 
 // Credentials are what a finished login produces.

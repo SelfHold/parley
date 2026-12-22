@@ -1,7 +1,7 @@
 name: parley
 description: Parley — one client for VK Teams, Slack and Telegram, several accounts each.
 publish_to: 'none'
-version: 0.6.0+8
+version: 0.7.0+9
 
 environment:
   sdk: ^3.11.3
@@ -31,6 +31,7 @@ dependencies:
   flutter_webrtc: ^1.6.3
   file_selector: ^1.1.0
   flutter_widget_from_html_core: ^0.17.4
+  webview_flutter: ^4.14.1
 
 # media_kit_video's wakelock_plus pulls in win32; see packages/wakelock_plus.
 # media_kit 1.2.6 with mpv's Lua scripts off (load-scripts=no): on Linux a

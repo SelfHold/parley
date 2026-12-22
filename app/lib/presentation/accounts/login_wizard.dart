@@ -15,6 +15,7 @@ import '../../data/rpc/gen/parley.pbgrpc.dart' as pb;
 import '../common/hm.dart';
 import '../core/messenger_cubit.dart';
 import 'providers.dart';
+import 'web_sign_in.dart';
 
 /// Adds an account, or signs [relogin] in again: provider, auth method,
 /// then the steps the core asks for. Returns the account when done.
@@ -102,8 +103,7 @@ class _WizardState extends State<_Wizard> {
     }
   }
 
-  void _start(pb.ProviderInfo p, String method) =>
-      _call(() => _api.startLogin(pb.StartLoginRequest(provider: p.type, method: method)));
+  void _start(pb.ProviderInfo p, String method) => _call(() => _api.startLogin(pb.StartLoginRequest(provider: p.type, method: method)));
 
   Future<void> _call(Future<pb.LoginStepReply> Function() rpc) async {
     final gen = ++_gen;
@@ -127,7 +127,8 @@ class _WizardState extends State<_Wizard> {
     // A poll answer while the user types (the same step again) keeps the
     // fields as they are: new controllers would drop the focus and the text.
     final prev = _step;
-    final same = !retry &&
+    final same =
+        !retry &&
         !r.done &&
         prev != null &&
         !prev.done &&
@@ -200,6 +201,15 @@ class _WizardState extends State<_Wizard> {
     setState(() {});
     if (_fieldErrors.isNotEmpty) return;
     final values = {for (final f in step.fields) f.key: f.secret ? _fields[f.key]!.text : _fields[f.key]!.text.trim()};
+    _call(() => _api.loginStep(pb.LoginStepRequest(loginId: _loginId, values: values.entries)));
+  }
+
+  /// Signs in on the service's page inside the app and answers the step
+  /// with what it collected, over the fields as they are.
+  Future<void> _webSignIn(pb.LoginStepReply step) async {
+    final got = await showWebSignIn(context, step.web, step.title);
+    if (got == null || !mounted || _step != step || _busy) return;
+    final values = {for (final f in step.fields) f.key: _fields[f.key]!.text.trim(), ...got};
     _call(() => _api.loginStep(pb.LoginStepRequest(loginId: _loginId, values: values.entries)));
   }
 
@@ -277,9 +287,7 @@ class _WizardState extends State<_Wizard> {
         ),
       const SizedBox(height: 16),
       _Actions(
-        children: [
-          HmButton(tr('Back', 'Назад'), variant: HmVariant.neutral, onPressed: () => setState(() => _provider = null)),
-        ],
+        children: [HmButton(tr('Back', 'Назад'), variant: HmVariant.neutral, onPressed: () => setState(() => _provider = null))],
       ),
     ],
   );
@@ -306,12 +314,7 @@ class _WizardState extends State<_Wizard> {
                   children: [
                     const SizedBox.square(dimension: 16, child: HmSpinner()),
                     const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        tr('Waiting for the sign-in in the browser…', 'Ждём входа в браузере…'),
-                        style: HmText.bodyStrong,
-                      ),
-                    ),
+                    Expanded(child: Text(tr('Waiting for the sign-in in the browser…', 'Ждём входа в браузере…'), style: HmText.bodyStrong)),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -338,6 +341,20 @@ class _WizardState extends State<_Wizard> {
           ),
           gap,
         ],
+        if (step.hasWeb() && webSignInSupported) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: HmButton(
+              tr('Sign in on the page', 'Войти на странице'),
+              icon: Icons.login,
+              expand: hm.mobile,
+              onPressed: _busy ? null : () => _webSignIn(step),
+            ),
+          ),
+          gap,
+          Text(tr('or enter by hand:', 'или введите вручную:'), style: HmText.small),
+          gap,
+        ],
         for (final f in step.fields) ...[
           HmTextField(
             label: f.label.isEmpty ? f.key : f.label,
@@ -348,7 +365,7 @@ class _WizardState extends State<_Wizard> {
             hint: f.help.isEmpty ? null : f.help,
             error: _fieldErrors[f.key],
             identifier: true,
-            autofocus: f == step.fields.first,
+            autofocus: f == step.fields.first && !(step.hasWeb() && webSignInSupported),
             onSubmitted: f.multiline ? null : (_) => _submit(),
           ),
           gap,
@@ -412,14 +429,7 @@ class _WizardState extends State<_Wizard> {
         ),
         const SizedBox(height: 16),
         _Actions(
-          children: [
-            HmButton(
-              tr('Done', 'Готово'),
-              variant: HmVariant.primary,
-              expand: Hm.of(context).mobile,
-              onPressed: () => Navigator.of(context).pop(a),
-            ),
-          ],
+          children: [HmButton(tr('Done', 'Готово'), variant: HmVariant.primary, expand: Hm.of(context).mobile, onPressed: () => Navigator.of(context).pop(a))],
         ),
       ],
     );

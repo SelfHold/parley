@@ -3,6 +3,7 @@ package all
 
 import (
 	"github.com/SelfHold/parley/core/provider"
+	"github.com/SelfHold/parley/core/providers/discord"
 	"github.com/SelfHold/parley/core/providers/fake"
 	"github.com/SelfHold/parley/core/providers/google"
 	"github.com/SelfHold/parley/core/providers/mailru"
@@ -15,7 +16,7 @@ import (
 // Registry returns the providers; demo adds the in-memory "fake" one for
 // working on the app without real accounts.
 func Registry(demo bool) *provider.Registry {
-	r := provider.NewRegistry(telegram.New(), slack.New(), vk.New(), vkteams.New(), google.New(), mailru.New())
+	r := provider.NewRegistry(telegram.New(), slack.New(), discord.New(), vk.New(), vkteams.New(), google.New(), mailru.New())
 	if demo {
 		f := fake.New()
 		f.Special = true

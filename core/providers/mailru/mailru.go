@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -86,6 +87,8 @@ type config struct {
 	IMAP, SMTP      string // host:port
 	CalDAV          string // base URL; empty: no calendar
 	CalHome         string // calendar home set, found at sign-in
+	CardDAV         string // base URL; empty: no contacts
+	CardBook        string // address book path, found at sign-in
 	SentCopy        bool   // append sent mail to Sent (the server does not)
 }
 
@@ -93,6 +96,7 @@ func configOf(p map[string]string) config {
 	return config{
 		Email: p["email"], Password: p["password"], IMAP: p["imap"], SMTP: p["smtp"],
 		CalDAV: p["caldav"], CalHome: p["caldav_home"], SentCopy: p["sent_copy"] == "1",
+		CardDAV: p["carddav"], CardBook: p["carddav_book"],
 	}
 }
 
@@ -100,6 +104,9 @@ func (c config) params(method string) map[string]string {
 	p := map[string]string{
 		"method": method, "email": c.Email, "password": c.Password, "imap": c.IMAP, "smtp": c.SMTP,
 		"caldav": c.CalDAV, "caldav_home": c.CalHome,
+	}
+	if c.CardDAV != "" {
+		p["carddav"], p["carddav_book"] = c.CardDAV, c.CardBook
 	}
 	if c.SentCopy {
 		p["sent_copy"] = "1"
@@ -249,16 +256,86 @@ func (p *Provider) Open(acct provider.Account, env provider.Env) (provider.Sessi
 	if cfg.CalDAV == "" && acct.Params["method"] == methodPassword {
 		cfg.CalDAV = defaultCalDAV
 	}
+	logf := func(f string, a ...any) { env.Logf("warn", f, a...) }
 	s := &session{p: p, cfg: cfg, env: env}
+	var card *cardClient
+	if cfg.CardDAV != "" {
+		var err error
+		if card, err = newCardClient(hc, cfg, logf); err != nil {
+			return nil, err
+		}
+	}
 	if cfg.CalDAV == "" {
+		if card != nil {
+			return cardSession{s, card}, nil
+		}
 		return s, nil
 	}
-	cal, err := newCalClient(hc, cfg, func(f string, a ...any) { env.Logf("warn", f, a...) })
+	cal, err := newCalClient(hc, cfg, logf)
 	if err != nil {
 		return nil, err
 	}
 	s.cal = cal
+	if card != nil {
+		return calCardSession{calSession{s}, card}, nil
+	}
 	return calSession{s}, nil
+}
+
+// cardSession and calCardSession add the address book to a session whose
+// account has one.
+type (
+	cardSession struct {
+		*session
+		*cardClient
+	}
+	calCardSession struct {
+		calSession
+		*cardClient
+	}
+)
+
+// Servers are the fixed servers of another provider's mailbox that signs
+// in with an address and an app password (Google). The DAV addresses are
+// tried in order; "{email}" in them stands for the address.
+type Servers struct {
+	IMAP, SMTP      string // host:port
+	CalDAV, CardDAV []string
+}
+
+// SignIn checks the address and password against srv and returns the
+// account's params for Open, with method as their "method". A password
+// the IMAP server refuses wraps provider.ErrAuth. A calendar or address
+// book the servers do not serve is left out and reported to logf.
+func (p *Provider) SignIn(ctx context.Context, hc *http.Client, method, email, password string, srv Servers, logf func(string, ...any)) (map[string]string, error) {
+	c := config{Email: email, Password: password, IMAP: srv.IMAP, SMTP: srv.SMTP}
+	cl, err := p.dialIMAP(c)
+	if err != nil {
+		return nil, err
+	}
+	cl.Logout()
+	expand := func(u string) string { return strings.ReplaceAll(u, "{email}", url.PathEscape(email)) }
+	for _, u := range srv.CalDAV {
+		try := c
+		try.CalDAV = expand(u)
+		home, err := discoverCalendars(ctx, hc, try)
+		if err == nil {
+			c.CalDAV, c.CalHome = try.CalDAV, home
+			break
+		}
+		logf("caldav %s: %v", try.CalDAV, err)
+	}
+	for _, u := range srv.CardDAV {
+		try := c
+		try.CardDAV = expand(u)
+		book, err := discoverAddressBook(ctx, hc, try)
+		if err == nil {
+			c.CardDAV, c.CardBook = try.CardDAV, book
+			break
+		}
+		logf("carddav %s: %v", try.CardDAV, err)
+	}
+	return c.params(method), nil
 }
 
 // dialIMAP connects and signs in. A rejected login wraps ErrAuth.

@@ -45,6 +45,9 @@ func loginToPB(r hub.LoginResult) *pb.LoginStepReply {
 			DefaultValue: f.Default, Multiline: f.Multiline,
 		})
 	}
+	if w := r.Step.Web; w != nil {
+		out.Web = &pb.WebSignIn{Url: w.URL, UserAgent: w.UserAgent, CookieUrl: w.CookieURL, Cookies: w.Cookies, Script: w.Script}
+	}
 	if r.Account != nil {
 		out.Account = accountToPB(*r.Account)
 	}

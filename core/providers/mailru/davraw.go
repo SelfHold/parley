@@ -52,7 +52,7 @@ func (d davRaw) do(ctx context.Context, method, path string, hdr map[string]stri
 	}
 	if resp.StatusCode/100 != 2 {
 		resp.Body.Close()
-		return nil, fmt.Errorf("caldav: %s %s: %s", method, path, resp.Status)
+		return nil, fmt.Errorf("dav: %s %s: %s", method, path, resp.Status)
 	}
 	return resp, nil
 }
@@ -69,6 +69,7 @@ type msPropstat struct {
 	Prop   struct {
 		ETag string `xml:"DAV: getetag"`
 		Data string `xml:"urn:ietf:params:xml:ns:caldav calendar-data"`
+		Card string `xml:"urn:ietf:params:xml:ns:carddav address-data"`
 	} `xml:"DAV: prop"`
 }
 
@@ -86,7 +87,14 @@ type rawObject struct {
 }
 
 func (d davRaw) report(ctx context.Context, path, body string) ([]rawObject, error) {
-	resp, err := d.do(ctx, "REPORT", path, map[string]string{"Depth": "1", "Content-Type": "application/xml; charset=utf-8"}, []byte(xml.Header+body))
+	return d.reportDepth(ctx, path, "1", body)
+}
+
+// reportDepth is report with another Depth: a CardDAV multiget must send 0
+// (RFC 6352, 8.7), and Google answers 400 to anything else. Data is
+// calendar or address data, whichever came.
+func (d davRaw) reportDepth(ctx context.Context, path, depth, body string) ([]rawObject, error) {
+	resp, err := d.do(ctx, "REPORT", path, map[string]string{"Depth": depth, "Content-Type": "application/xml; charset=utf-8"}, []byte(xml.Header+body))
 	if err != nil {
 		return nil, err
 	}
@@ -111,6 +119,8 @@ func (d davRaw) report(ctx context.Context, path, body string) ([]rawObject, err
 			}
 			if strings.TrimSpace(ps.Prop.Data) != "" {
 				o.data = ps.Prop.Data
+			} else if strings.TrimSpace(ps.Prop.Card) != "" {
+				o.data = ps.Prop.Card
 			}
 		}
 		out = append(out, o)

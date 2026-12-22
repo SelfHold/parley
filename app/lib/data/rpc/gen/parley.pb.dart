@@ -1282,6 +1282,7 @@ class LoginStepReply extends $pb.GeneratedMessage {
     $core.bool? done,
     Account? account,
     $core.String? qr,
+    WebSignIn? web,
   }) {
     final result = LoginStepReply._();
     if (loginId != null) result.loginId = loginId;
@@ -1293,6 +1294,7 @@ class LoginStepReply extends $pb.GeneratedMessage {
     if (done != null) result.done = done;
     if (account != null) result.account = account;
     if (qr != null) result.qr = qr;
+    if (web != null) result.web = web;
     return result;
   }
 
@@ -1321,6 +1323,8 @@ class LoginStepReply extends $pb.GeneratedMessage {
     ..aOM<Account>(8, _omitFieldNames ? '' : 'account',
         subBuilder: Account.$_createMessage)
     ..aOS(9, _omitFieldNames ? '' : 'qr')
+    ..aOM<WebSignIn>(10, _omitFieldNames ? '' : 'web',
+        subBuilder: WebSignIn.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1426,6 +1430,126 @@ class LoginStepReply extends $pb.GeneratedMessage {
   $core.bool hasQr() => $_has(8);
   @$pb.TagNumber(9)
   void clearQr() => $_clearField(9);
+
+  /// Offer to sign in on the service's own page inside the app, where the
+  /// app can show one, instead of typing the fields.
+  @$pb.TagNumber(10)
+  WebSignIn get web => $_getN(9);
+  @$pb.TagNumber(10)
+  set web(WebSignIn value) => $_setField(10, value);
+  @$pb.TagNumber(10)
+  $core.bool hasWeb() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearWeb() => $_clearField(10);
+  @$pb.TagNumber(10)
+  WebSignIn ensureWeb() => $_ensure(9);
+}
+
+/// A sign-in on a web page inside the app. Open url; once every cookie of
+/// cookies is set for cookie_url and script returns values, answer the
+/// step with them as field values (over the fields' defaults).
+class WebSignIn extends $pb.GeneratedMessage {
+  factory WebSignIn({
+    $core.String? url,
+    $core.String? userAgent,
+    $core.String? cookieUrl,
+    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? cookies,
+    $core.String? script,
+  }) {
+    final result = WebSignIn._();
+    if (url != null) result.url = url;
+    if (userAgent != null) result.userAgent = userAgent;
+    if (cookieUrl != null) result.cookieUrl = cookieUrl;
+    if (cookies != null) result.cookies.addEntries(cookies);
+    if (script != null) result.script = script;
+    return result;
+  }
+
+  WebSignIn._();
+
+  factory WebSignIn.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      WebSignIn()..mergeFromBuffer(data, registry);
+  factory WebSignIn.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      WebSignIn()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'WebSignIn',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.parley.v1'),
+      createEmptyInstance: WebSignIn.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'url')
+    ..aOS(2, _omitFieldNames ? '' : 'userAgent')
+    ..aOS(3, _omitFieldNames ? '' : 'cookieUrl')
+    ..m<$core.String, $core.String>(4, _omitFieldNames ? '' : 'cookies',
+        entryClassName: 'WebSignIn.CookiesEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('selfhold.parley.v1'))
+    ..aOS(5, _omitFieldNames ? '' : 'script')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  WebSignIn clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  WebSignIn copyWith(void Function(WebSignIn) updates) =>
+      super.copyWith((message) => updates(message as WebSignIn)) as WebSignIn;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use WebSignIn() / WebSignIn.new instead')
+  static WebSignIn create() => WebSignIn._();
+  static $pb.GeneratedMessage $_createMessage() => WebSignIn._();
+  @$core.override
+  WebSignIn createEmptyInstance() => WebSignIn._();
+  @$core.pragma('dart2js:noInline')
+  static WebSignIn getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<WebSignIn>(WebSignIn.$_createMessage);
+  static WebSignIn? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get url => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set url($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUrl() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUrl() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get userAgent => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set userAgent($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasUserAgent() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearUserAgent() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get cookieUrl => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set cookieUrl($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasCookieUrl() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearCookieUrl() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $pb.PbMap<$core.String, $core.String> get cookies => $_getMap(3);
+
+  /// JavaScript to run on the page now and then: a JSON object of
+  /// Field.key -> value as a string, or null while not there yet.
+  @$pb.TagNumber(5)
+  $core.String get script => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set script($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasScript() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearScript() => $_clearField(5);
 }
 
 class Account extends $pb.GeneratedMessage {

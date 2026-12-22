@@ -399,6 +399,22 @@ message LoginStepReply {
   // Settings → Devices → Link Desktop Device). Wait like for open_url; the
   // code changes every ~30 s, each reply carries the current one.
   string qr = 9;
+  // Offer to sign in on the service's own page inside the app, where the
+  // app can show one, instead of typing the fields.
+  WebSignIn web = 10;
+}
+
+// A sign-in on a web page inside the app. Open url; once every cookie of
+// cookies is set for cookie_url and script returns values, answer the
+// step with them as field values (over the fields' defaults).
+message WebSignIn {
+  string url = 1;
+  string user_agent = 2; // empty: the web view's own
+  string cookie_url = 3;
+  map<string, string> cookies = 4; // cookie name -> Field.key
+  // JavaScript to run on the page now and then: a JSON object of
+  // Field.key -> value as a string, or null while not there yet.
+  string script = 5;
 }
 
 enum AccountStatus {

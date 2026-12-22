@@ -16,7 +16,7 @@ the parts fit together and the rules that changes must keep. The overview is in 
 | `core/rpc` | The gRPC service: converts between the proto and the model, publishes events. |
 | `core/hub` | One session per enabled account; history, mail and calendar reads over all accounts. |
 | `core/provider` | The plugin interfaces: `Provider`, `Login`, `Session` and capability interfaces. |
-| `core/providers/*` | Telegram, Slack, VK Teams, VK, Google, Mail.ru / IMAP+CalDAV, and the in-memory Demo (`fake`). |
+| `core/providers/*` | Telegram, Slack, Discord, VK Teams, VK, Google, Mail.ru / IMAP+CalDAV, and the in-memory Demo (`fake`). |
 | `core/vault` | The encrypted vault: accounts and credentials; merging synced copies. |
 | `core/store` | The encrypted cache (bbolt): chats, messages, media, provider session state. |
 | `core/keychain` | The OS keychain (go-keyring) for "remember on this machine". |
@@ -47,7 +47,7 @@ Generated code (`core/rpc/pb`, `core/shard/pb`, `app/lib/data/rpc/gen`) comes fr
 - Sign-in is a dialog of `provider.Step`s driven by the core (fields, a URL to open, errors in the
   step). The app renders steps generically; it has no per-provider login screens.
 - Protocol details that cannot be checked against documentation stay in one file per provider
-  (`vkteams/wire.go`, `vk/wire.go`) and are marked unverified there.
+  (`vkteams/wire.go`, `vk/wire.go`, `discord/wire.go`) and are marked unverified there.
 
 ### Secrets and storage
 

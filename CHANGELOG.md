@@ -8,8 +8,30 @@ Before 1.0.0 the vault and cache formats and the gRPC API may change between min
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-22
+
 ### Added
 
+- **Discord**, as a new messenger. Add account → Discord → Browser session signs in your own
+  account with the web client's token (on Android and macOS also on Discord's page inside
+  Parley): direct messages, group DMs and the text and announcement channels of your servers,
+  each server a chat folder, with unread counts and mutes from Discord. Bot signs in a bot of
+  your own application: the servers it was invited to and the DMs people send it. Live events
+  come over the gateway, which is resumed after a drop. Sending and replying, files (up to 10 per
+  message), edits, deletes, reactions (custom emoji too), mentions, typing, presence in direct
+  chats and read marks (browser session); Markdown goes to Discord as typed. Discord does not
+  allow third-party clients on user accounts: see the caveat in the README.
+- **Slack sign-in on Slack's own page**, on Android and macOS. Add account → Slack → Browser
+  session has "Sign in on the page": Slack's sign-in opens inside Parley, and once the workspace
+  is open the token and the `d` cookie are taken from it, with nothing to copy from the
+  developer tools. The page starts signed out each time. On Linux the fields stay as before.
+  Login steps can now offer such a page (`WebSignIn` in `LoginStepReply`).
+- **Google with an app password**, no Google Cloud project needed. Add account → Google → App
+  password takes the Gmail address and an app password (myaccount.google.com/apppasswords,
+  needs 2-Step Verification). Mail goes over IMAP and SMTP (`imap.gmail.com`, `smtp.gmail.com`),
+  the calendar over CalDAV and contacts over CardDAV. A calendar or address book Google does
+  not serve to the account is left out, and mail still works. When the build has no built-in
+  OAuth client this method comes first. CardDAV contacts are new for IMAP accounts.
 - **Downloading media as in Telegram**, in every messenger (Telegram, Slack, VK Teams, VK). A file
   has a round button: an arrow downloads it, a ring fills with the progress and its cross
   cancels, and once the file is here the button turns into its icon and the row opens it at
@@ -22,6 +44,16 @@ Before 1.0.0 the vault and cache formats and the gRPC API may change between min
   the composer, "Uploading 2.1 MB of 6.8 MB · 31%" over a bar, then "Sending…" while the
   messenger makes the message. In the Demo messenger files take a moment to go up, to try it
   out. New streaming RPC `SendFiles`.
+
+### Changed
+
+- **Header buttons in fixed groups**: the screens, Settings and Lock, and the window buttons,
+  with a separator between the groups.
+
+### Fixed
+
+- **Status bar**: the vault, the Shard sync status and the version sit at the right edge, as
+  in Cellar, instead of in the middle of the bar.
 
 ## [0.6.0] - 2026-12-13
 
@@ -236,7 +268,8 @@ First version (not published as a release).
   Arch packages) and Android (foreground service with notifications). English and Russian
   UI. A Demo messenger (`make run-demo`) and a debug CLI `parley`.
 
-[Unreleased]: https://github.com/SelfHold/parley/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/SelfHold/parley/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/SelfHold/parley/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/SelfHold/parley/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/SelfHold/parley/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/SelfHold/parley/compare/v0.4.0...v0.4.1

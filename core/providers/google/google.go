@@ -1,12 +1,16 @@
-// Package google is the Google provider: Gmail and Google Calendar of a
-// Google account over their REST APIs. Sign-in is OAuth 2.0 for installed
+// Package google is the Google provider: Gmail, Google Calendar and
+// Contacts of a Google account. Signed in with an app password, the
+// account is served over IMAP, SMTP, CalDAV and CardDAV by the mailru
+// provider's code at Google's servers. Otherwise it goes over the REST
+// APIs and sign-in is OAuth 2.0 for installed
 // apps: the browser approves, Google redirects to a loopback address the
 // core listens on (PKCE protects the code), and the refresh token goes to
 // the vault. The OAuth client (a "Desktop app" client of a Google Cloud
 // project with the Gmail and Calendar APIs enabled) is built in with
 // GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET or asked for at sign-in.
 //
-// Mail ids are Gmail message ids; calendar ids and event ids are Google's.
+// For OAuth accounts mail ids are Gmail message ids; calendar ids and event
+// ids are Google's.
 package google
 
 import (
@@ -28,6 +32,7 @@ import (
 	"github.com/SelfHold/parley/core/crypto"
 	"github.com/SelfHold/parley/core/model"
 	"github.com/SelfHold/parley/core/provider"
+	"github.com/SelfHold/parley/core/providers/mailru"
 )
 
 // Type is the provider type.
@@ -57,6 +62,12 @@ type Provider struct {
 	// Poll is how often mail is checked for changes; calendars every
 	// third time.
 	Poll time.Duration
+
+	// Mail serves accounts signed in with an app password: Gmail over
+	// IMAP and SMTP, the calendar over CalDAV and contacts over CardDAV,
+	// at Servers.
+	Mail    *mailru.Provider
+	Servers mailru.Servers
 }
 
 // New returns the provider.
@@ -67,16 +78,79 @@ func New() *Provider {
 		API:      "https://www.googleapis.com/",
 		People:   "https://people.googleapis.com/",
 		Poll:     time.Minute,
+		Mail:     mailru.New(),
+		Servers: mailru.Servers{
+			IMAP: "imap.gmail.com:993", SMTP: "smtp.gmail.com:465",
+			CalDAV: []string{
+				"https://apidata.googleusercontent.com/caldav/v2/{email}/user",
+				"https://www.google.com/calendar/dav/{email}/user/",
+			},
+			CardDAV: []string{"https://www.googleapis.com/carddav/v1/principals/{email}/lists/default/"},
+		},
 	}
 }
 
+const (
+	methodOAuth       = "oauth"
+	methodAppPassword = "app_password"
+)
+
 func (*Provider) Info() provider.Info {
+	oauth := provider.AuthMethod{ID: methodOAuth, Name: "Google account", Description: "Sign in through the browser"}
+	app := provider.AuthMethod{ID: methodAppPassword, Name: "App password", Description: "No Google Cloud project needed"}
+	methods := []provider.AuthMethod{oauth, app}
+	if DefaultClientID == "" {
+		// Without a built-in client OAuth needs one made by hand.
+		methods = []provider.AuthMethod{app, oauth}
+	}
 	return provider.Info{
-		Type: Type, Name: "Google",
-		Methods: []provider.AuthMethod{{ID: "oauth", Name: "Google account", Description: "Gmail, Google Calendar and Contacts; approve in the browser"}},
-		Caps:    []provider.Capability{provider.CapMail, provider.CapCalendar},
+		Type: Type, Name: "Google", Methods: methods,
+		Caps: []provider.Capability{provider.CapMail, provider.CapCalendar},
 	}
 }
+
+// --- sign-in with an app password ----------------------------------------------
+
+type appLogin struct {
+	p    *Provider
+	http *http.Client
+	env  provider.Env
+	prev string // the address of a re-login
+}
+
+func (l *appLogin) step(errMsg string) provider.Step {
+	return provider.Step{
+		Title: "Google — app password",
+		Message: "Turn on 2-Step Verification for the Google account, then create an app password at " +
+			"myaccount.google.com/apppasswords and paste it here. Work and school accounts need their admin to allow app passwords and IMAP.",
+		Error: errMsg,
+		Fields: []provider.Field{
+			{Key: "email", Label: "Gmail address", Default: l.prev},
+			{Key: "password", Label: "App password", Secret: true, Help: "16 letters; spaces do not matter"},
+		},
+	}
+}
+
+func (l *appLogin) Next(ctx context.Context, values map[string]string) (provider.Step, error) {
+	if values == nil {
+		return l.step(""), nil
+	}
+	email := strings.ToLower(strings.TrimSpace(values["email"]))
+	password := strings.ReplaceAll(strings.TrimSpace(values["password"]), " ", "")
+	if !strings.Contains(email, "@") || password == "" {
+		return l.step("Enter the address and the app password"), nil
+	}
+	params, err := l.p.Mail.SignIn(ctx, l.http, methodAppPassword, email, password, l.p.Servers, func(f string, a ...any) { l.env.Logf("info", f, a...) })
+	if err != nil {
+		if errors.Is(err, provider.ErrAuth) {
+			return l.step("Google did not accept the address and password. Is it an app password, and is 2-Step Verification on?"), nil
+		}
+		return l.step(err.Error()), nil
+	}
+	return provider.Step{Done: true, Result: &provider.Credentials{Login: email, Name: email, Params: params}}, nil
+}
+
+func (l *appLogin) Close() {}
 
 // --- sign-in -----------------------------------------------------------------
 
@@ -94,12 +168,22 @@ type login struct {
 	codeCh chan string
 }
 
-func (p *Provider) Login(_ context.Context, _ string, acct *provider.Account, env provider.Env) (provider.Login, error) {
+func (p *Provider) Login(_ context.Context, method string, acct *provider.Account, env provider.Env) (provider.Login, error) {
 	hc := env.HTTP
 	if hc == nil {
 		hc = http.DefaultClient
 	}
-	return &login{p: p, http: hc, prev: acct}, nil
+	switch method {
+	case methodAppPassword:
+		l := &appLogin{p: p, http: hc, env: env}
+		if acct != nil {
+			l.prev = acct.Login
+		}
+		return l, nil
+	case methodOAuth, "":
+		return &login{p: p, http: hc, prev: acct}, nil
+	}
+	return nil, fmt.Errorf("google: unknown sign-in method %q", method)
 }
 
 func (l *login) prevParam(k string) string {
@@ -433,6 +517,9 @@ type session struct {
 }
 
 func (p *Provider) Open(acct provider.Account, env provider.Env) (provider.Session, error) {
+	if acct.Params["method"] == methodAppPassword {
+		return p.Mail.Open(acct, env)
+	}
 	hc := env.HTTP
 	if hc == nil {
 		hc = http.DefaultClient

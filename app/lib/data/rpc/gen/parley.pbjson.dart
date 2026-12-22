@@ -688,6 +688,14 @@ const LoginStepReply$json = {
       '10': 'account'
     },
     {'1': 'qr', '3': 9, '4': 1, '5': 9, '10': 'qr'},
+    {
+      '1': 'web',
+      '3': 10,
+      '4': 1,
+      '5': 11,
+      '6': '.selfhold.parley.v1.WebSignIn',
+      '10': 'web'
+    },
   ],
 };
 
@@ -698,7 +706,45 @@ final $typed_data.Uint8List loginStepReplyDescriptor = $convert.base64Decode(
     'b3ISMQoGZmllbGRzGAUgAygLMhkuc2VsZmhvbGQucGFybGV5LnYxLkZpZWxkUgZmaWVsZHMSGQ'
     'oIb3Blbl91cmwYBiABKAlSB29wZW5VcmwSEgoEZG9uZRgHIAEoCFIEZG9uZRI1CgdhY2NvdW50'
     'GAggASgLMhsuc2VsZmhvbGQucGFybGV5LnYxLkFjY291bnRSB2FjY291bnQSDgoCcXIYCSABKA'
-    'lSAnFy');
+    'lSAnFyEi8KA3dlYhgKIAEoCzIdLnNlbGZob2xkLnBhcmxleS52MS5XZWJTaWduSW5SA3dlYg==');
+
+@$core.Deprecated('Use webSignInDescriptor instead')
+const WebSignIn$json = {
+  '1': 'WebSignIn',
+  '2': [
+    {'1': 'url', '3': 1, '4': 1, '5': 9, '10': 'url'},
+    {'1': 'user_agent', '3': 2, '4': 1, '5': 9, '10': 'userAgent'},
+    {'1': 'cookie_url', '3': 3, '4': 1, '5': 9, '10': 'cookieUrl'},
+    {
+      '1': 'cookies',
+      '3': 4,
+      '4': 3,
+      '5': 11,
+      '6': '.selfhold.parley.v1.WebSignIn.CookiesEntry',
+      '10': 'cookies'
+    },
+    {'1': 'script', '3': 5, '4': 1, '5': 9, '10': 'script'},
+  ],
+  '3': [WebSignIn_CookiesEntry$json],
+};
+
+@$core.Deprecated('Use webSignInDescriptor instead')
+const WebSignIn_CookiesEntry$json = {
+  '1': 'CookiesEntry',
+  '2': [
+    {'1': 'key', '3': 1, '4': 1, '5': 9, '10': 'key'},
+    {'1': 'value', '3': 2, '4': 1, '5': 9, '10': 'value'},
+  ],
+  '7': {'7': true},
+};
+
+/// Descriptor for `WebSignIn`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List webSignInDescriptor = $convert.base64Decode(
+    'CglXZWJTaWduSW4SEAoDdXJsGAEgASgJUgN1cmwSHQoKdXNlcl9hZ2VudBgCIAEoCVIJdXNlck'
+    'FnZW50Eh0KCmNvb2tpZV91cmwYAyABKAlSCWNvb2tpZVVybBJECgdjb29raWVzGAQgAygLMiou'
+    'c2VsZmhvbGQucGFybGV5LnYxLldlYlNpZ25Jbi5Db29raWVzRW50cnlSB2Nvb2tpZXMSFgoGc2'
+    'NyaXB0GAUgASgJUgZzY3JpcHQaOgoMQ29va2llc0VudHJ5EhAKA2tleRgBIAEoCVIDa2V5EhQK'
+    'BXZhbHVlGAIgASgJUgV2YWx1ZToCOAE=');
 
 @$core.Deprecated('Use accountDescriptor instead')
 const Account$json = {
