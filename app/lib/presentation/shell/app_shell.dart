@@ -333,7 +333,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _TitleBar(
     child: Container(
-      padding: const EdgeInsets.fromLTRB(32, 6, 12, 6), // the links' badge room makes up the rest
+      padding: const EdgeInsets.fromLTRB(32, 14, 12, 14), // the other apps' header height
       decoration: const BoxDecoration(
         gradient: _headerGradient,
         border: Border(bottom: BorderSide(color: HmColors.border)),
@@ -346,29 +346,35 @@ class _Header extends StatelessWidget {
           Expanded(
             child: section == null
                 ? const SizedBox()
-                : Align(
-                    alignment: Alignment.centerRight,
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      reverse: true,
-                      // Room for the unread badges above the icons: the scroll view clips.
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Row(
-                        children: [
-                          for (final (i, s) in nav.indexed) ...[
-                            if (i > 0) const SizedBox(width: 6),
-                            _NavLink(icon: s.icon, label: s.label, active: section == s, count: counts[s] ?? 0, onTap: () => onGo(s)),
+                // As tall as a link, so the header matches the other apps';
+                // the badge room above and below spills into the padding.
+                : SizedBox(
+                    height: 30,
+                    child: OverflowBox(
+                      maxHeight: 46,
+                      alignment: Alignment.centerRight,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        reverse: true,
+                        // Room for the unread badges above the icons: the scroll view clips.
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Row(
+                          children: [
+                            for (final (i, s) in nav.indexed) ...[
+                              if (i > 0) const SizedBox(width: 6),
+                              _NavLink(icon: s.icon, label: s.label, active: section == s, count: counts[s] ?? 0, onTap: () => onGo(s)),
+                            ],
+                            if (nav.isNotEmpty) const _HeaderSeparator(),
+                            _NavLink(
+                              icon: Section.settings.icon,
+                              label: Section.settings.label,
+                              active: section == Section.settings,
+                              onTap: () => onGo(Section.settings),
+                            ),
+                            const SizedBox(width: 6),
+                            _NavLink(icon: Icons.lock_outline, label: tr('Lock', 'Заблокировать'), signOut: true, onTap: onLock),
                           ],
-                          if (nav.isNotEmpty) const _HeaderSeparator(),
-                          _NavLink(
-                            icon: Section.settings.icon,
-                            label: Section.settings.label,
-                            active: section == Section.settings,
-                            onTap: () => onGo(Section.settings),
-                          ),
-                          const SizedBox(width: 6),
-                          _NavLink(icon: Icons.lock_outline, label: tr('Lock', 'Заблокировать'), signOut: true, onTap: onLock),
-                        ],
+                        ),
                       ),
                     ),
                   ),

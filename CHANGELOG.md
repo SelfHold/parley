@@ -8,6 +8,13 @@ Before 1.0.0 the vault and cache formats and the gRPC API may change between min
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-22
+
+### Fixed
+
+- The desktop header is as tall as in the other SelfHold apps again, so the window buttons
+  line up with theirs (they sat 1 px higher).
+
 ## [0.7.0] - 2026-12-22
 
 ### Added
@@ -268,7 +275,8 @@ First version (not published as a release).
   Arch packages) and Android (foreground service with notifications). English and Russian
   UI. A Demo messenger (`make run-demo`) and a debug CLI `parley`.
 
-[Unreleased]: https://github.com/SelfHold/parley/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/SelfHold/parley/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/SelfHold/parley/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/SelfHold/parley/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/SelfHold/parley/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/SelfHold/parley/compare/v0.4.1...v0.5.0

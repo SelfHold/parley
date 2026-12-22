@@ -3,7 +3,7 @@
 # Every build output lands in builds/ at the repo root.
 BIN := builds
 SHA := $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
-VERSION := 0.7.0
+VERSION := 0.7.1
 # One stamp per make run: the app and the core built together share it (the
 # app's CMake build runs `make core-lib` with PARLEY_BUILD_ID set).
 STAMP := $(shell date +%m%d.%H%M%S)
