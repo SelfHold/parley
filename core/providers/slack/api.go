@@ -304,7 +304,7 @@ func plainText(s string, name func(id string) string) string {
 		sm := reLink.FindStringSubmatch(m)
 		return linkText(sm[2], sm[1])
 	})
-	return html.UnescapeString(s)
+	return html.UnescapeString(emojiText(s))
 }
 
 // idName is name(id), or the id when name knows none.

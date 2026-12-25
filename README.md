@@ -13,7 +13,7 @@ sync between devices through [Shard](https://github.com/SelfHold/shard) (optiona
 
 ## Status
 
-A personal project at an early stage (version 0.7.1). It is used daily by its author, but expect
+A personal project at an early stage (version 0.8.0). It is used daily by its author, but expect
 rough edges, missing features and protocol details that are not verified against every server
 (see the caveats below). There are no releases yet: build from source.
 

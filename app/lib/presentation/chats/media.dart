@@ -559,7 +559,12 @@ Future<void> showImageViewer(BuildContext context, String account, pb.Attachment
     barrierColor: HmColors.bezel.withValues(alpha: 0.92),
     pageBuilder: (dialogContext, _, _) => BlocProvider.value(
       value: context.read<MessengerCubit>(),
-      child: _Viewer(account: account, photos: photos, start: start),
+      // A Material for the text style: without one, Text gets the yellow
+      // debug underline.
+      child: Material(
+        type: MaterialType.transparency,
+        child: _Viewer(account: account, photos: photos, start: start),
+      ),
     ),
   );
 }

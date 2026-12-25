@@ -8,13 +8,30 @@ import (
 )
 
 func TestEmoji(t *testing.T) {
-	for name, e := range map[string]string{"+1": "👍", "eyes": "👀", "thumbsup::skin-tone-3": "👍", "party-parrot": ":party-parrot:"} {
+	for name, e := range map[string]string{"+1": "👍", "eyes": "👀", "thumbsup::skin-tone-3": "👍🏼", "party-parrot": ":party-parrot:"} {
 		if got := emojiOf(name); got != e {
 			t.Fatalf("%s: %s", name, got)
 		}
 	}
 	if emojiName("👍") != "+1" || emojiName("👀") != "eyes" || emojiName(":party-parrot:") != "party-parrot" {
 		t.Fatal("emoji names")
+	}
+}
+
+func TestEmojiText(t *testing.T) {
+	for in, want := range map[string]string{
+		":large_yellow_circle: Night run":           "🟡 Night run",
+		":warning: done :party-parrot:":             "⚠️ done :party-parrot:",
+		"thanks :raised_hands::skin-tone-2:":        "thanks 🙌🏻",
+		"at 10:30:45, `:warning:` stays":            "at 10:30:45, `:warning:` stays",
+		"```\n:ok: code\n``` :arrow_forward: 52:24": "```\n:ok: code\n``` ▶️ 52:24",
+	} {
+		if got := emojiText(in); got != want {
+			t.Errorf("%q: %q", in, got)
+		}
+	}
+	if unicodeOf("1f64c-1f3fb") != "🙌🏻" || unicodeOf("zz") != "" {
+		t.Error("unicodeOf")
 	}
 }
 

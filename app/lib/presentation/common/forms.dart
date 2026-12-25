@@ -5,6 +5,7 @@ import '../../core/theme/colors.dart';
 import '../../core/theme/layout.dart';
 import '../../core/theme/typography.dart';
 import 'buttons.dart';
+import 'lists.dart';
 import 'markdown_edit.dart';
 import 'overlays.dart';
 import '../../core/i18n.dart';
@@ -304,7 +305,7 @@ class HmCheckRow extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _CheckMark(value),
+                HmCheckMark(value),
                 const SizedBox(width: 8),
                 Flexible(child: Text(label, style: HmText.jb(12))),
               ],
@@ -316,8 +317,10 @@ class HmCheckRow extends StatelessWidget {
   }
 }
 
-class _CheckMark extends StatelessWidget {
-  const _CheckMark(this.value);
+/// The check box drawn by [HmCheckRow], [HmCheckbox] and multiple-choice
+/// option lists. A null value means "some of many".
+class HmCheckMark extends StatelessWidget {
+  const HmCheckMark(this.value, {super.key});
 
   final bool? value; // null: some of many
 
@@ -360,7 +363,7 @@ class HmCheckbox extends StatelessWidget {
         child: SizedBox(
           width: width,
           height: 44,
-          child: Center(child: _CheckMark(value)),
+          child: Center(child: HmCheckMark(value)),
         ),
       ),
     ),
@@ -489,6 +492,87 @@ class HmSelect<T> extends StatelessWidget {
     );
     if (!showLabel) return field;
     return HmFormField(label: label, required: required, hint: hint, child: field);
+  }
+}
+
+/// Multiple-choice select: a twin of [HmSelect] that ticks any number of
+/// options ([pickOptions]). None ticked shows [placeholder] ("all").
+class HmMultiSelect<T> extends StatelessWidget {
+  const HmMultiSelect({
+    super.key,
+    required this.label,
+    required this.options,
+    required this.values,
+    required this.onChanged,
+    this.placeholder,
+    this.allLabel,
+    this.counts = const {},
+    this.allCount = 0,
+    this.count = 0,
+    this.icon,
+  });
+
+  final String label; // panel title, for screen readers
+  final Map<T, String> options;
+  final Set<T> values;
+  final ValueChanged<Set<T>> onChanged;
+  final String? placeholder;
+
+  /// A first row in the panel that clears the choice.
+  final String? allLabel;
+  final Map<T, int> counts;
+  final int allCount;
+
+  /// The unread counter on the control itself (of what the choice shows).
+  final int count;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final hm = Hm.of(context);
+    final picked = [
+      for (final e in options.entries)
+        if (values.contains(e.key)) e.value,
+    ];
+    return Semantics(
+      button: true,
+      label: label,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: () => pickOptions<T>(
+            context,
+            title: label,
+            options: options,
+            values: values,
+            onChanged: onChanged,
+            allLabel: allLabel,
+            counts: counts,
+            allCount: allCount,
+          ),
+          child: InputDecorator(
+            decoration: _decoration(context, suffix: const Icon(Icons.expand_more, size: 16, color: HmColors.muted)).copyWith(
+              prefixIcon: icon == null ? null : Icon(icon, size: 14, color: picked.isEmpty ? HmColors.muted : HmColors.accent),
+              prefixIconConstraints: const BoxConstraints(minWidth: 32),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    picked.isEmpty ? placeholder ?? tr('All', 'Все') : picked.join(', '),
+                    style: HmText.jb(hm.inputFont, color: picked.isEmpty ? HmColors.muted : HmColors.text),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (picked.length > 1) ...[const SizedBox(width: 6), Text('${picked.length}', style: HmText.jb(11, color: HmColors.muted))],
+                if (count > 0) ...[const SizedBox(width: 6), HmCount(count)],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

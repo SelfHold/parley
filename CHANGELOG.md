@@ -8,6 +8,30 @@ Before 1.0.0 the vault and cache formats and the gRPC API may change between min
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-25
+
+### Changed
+
+- Chat folders of several accounts with the same name show as one option over the chat list,
+  with the chats of all of them, instead of one per account.
+- The scrolling row of folder chips over the chat list is now one select: it opens a list with a
+  search field where any number of folders and the archive can be ticked; the chat list shows
+  the chats of all of them.
+
+### Fixed
+
+- Forwarding to VK from another messenger: a video goes as a VK video (as a document when VK
+  refuses that), and a failed upload says what VK answered instead of `%!w(<nil>)`.
+- Forwarding between messengers: when the other chat refuses a file, the message goes with the
+  file by name instead of not at all; the notice says why.
+- Slack: emoji names in the text (`:warning:`, `:large_yellow_circle:`, `:raised_hands::skin-tone-2:`)
+  show as emoji, in apps' and bots' messages too; every standard Slack emoji is known now, with
+  skin tones, not only the most common ones.
+- The photo viewer and the video player no longer underline their text (the file size, the
+  counter, errors) with a double yellow line.
+- Tables: the actions column is as wide as the row with the most buttons, so a row with more
+  than four no longer has its last buttons cut off.
+
 ## [0.7.1] - 2026-12-22
 
 ### Fixed
@@ -275,7 +299,8 @@ First version (not published as a release).
   Arch packages) and Android (foreground service with notifications). English and Russian
   UI. A Demo messenger (`make run-demo`) and a debug CLI `parley`.
 
-[Unreleased]: https://github.com/SelfHold/parley/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/SelfHold/parley/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/SelfHold/parley/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/SelfHold/parley/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/SelfHold/parley/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/SelfHold/parley/compare/v0.5.0...v0.6.0

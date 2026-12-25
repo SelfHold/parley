@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // Apps and bots put a message's body into Block Kit blocks or legacy
@@ -206,7 +207,11 @@ func richInline(es []wElem, name func(string) string) string {
 		case "broadcast":
 			b.WriteString("@" + e.Range)
 		case "emoji":
-			b.WriteString(emojiOf(e.Name))
+			if u := unicodeOf(e.Unicode); u != "" {
+				b.WriteString(u)
+			} else {
+				b.WriteString(emojiOf(e.Name))
+			}
 		case "date":
 			b.WriteString(e.Fallback)
 		case "color":
@@ -271,4 +276,21 @@ func attachmentText(a wAttachment, name func(string) string) string {
 		add(a.Fallback)
 	}
 	return strings.Join(lines, "\n")
+}
+
+// unicodeOf is an emoji element's "1f64c-1f3fb": its code points as text,
+// or "" when there are none.
+func unicodeOf(hex string) string {
+	if hex == "" {
+		return ""
+	}
+	var b strings.Builder
+	for _, h := range strings.Split(hex, "-") {
+		n, err := strconv.ParseUint(h, 16, 32)
+		if err != nil || n == 0 || n > unicode.MaxRune {
+			return ""
+		}
+		b.WriteRune(rune(n))
+	}
+	return b.String()
 }

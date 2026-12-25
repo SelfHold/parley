@@ -33,11 +33,27 @@ func (s *session) SendFiles(ctx context.Context, chatID string, o model.Outgoing
 	refs := make([]string, 0, len(o.Files))
 	for _, f := range o.Files {
 		var ref string
-		if f.Kind() == model.AttachImage {
+		switch f.Kind() {
+		case model.AttachImage:
 			ref, err = apiCall(ctx, s, func(tok string) (string, error) {
 				return s.srv.uploadImage(ctx, tok, peer, f.Name, f.Data)
 			})
-		} else {
+		case model.AttachVideo:
+			// As a video, the way VK's own apps send one; as a document
+			// when that fails (VK takes some videos only as files).
+			ref, err = apiCall(ctx, s, func(tok string) (string, error) {
+				return s.srv.uploadVideo(ctx, tok, f.Name, f.Data)
+			})
+			if err != nil {
+				vErr := err
+				ref, err = apiCall(ctx, s, func(tok string) (string, error) {
+					return s.srv.uploadDoc(ctx, tok, peer, "doc", f.Name, f.Data)
+				})
+				if err != nil {
+					err = fmt.Errorf("%w (as a video: %v)", err, vErr)
+				}
+			}
+		default:
 			kind := docKind(f)
 			ref, err = apiCall(ctx, s, func(tok string) (string, error) {
 				return s.srv.uploadDoc(ctx, tok, peer, kind, f.Name, f.Data)

@@ -44,6 +44,7 @@ Future<bool> forwardMessages(BuildContext context, List<pb.Message> parts, {Stri
   final title = m.chats[to] == null ? '' : chatTitle(m.chats[to]!);
   final takesFiles = fragment == null && canSendFiles(m.account(to.account));
   var named = false; // some file went only by its name
+  String? refused; // why the chat refused a file
   try {
     if (inside) {
       await core.api.forward(pb.ForwardRequest(accountId: src.accountId, chatId: src.chatId, messageIds: [for (final p in live) p.id], toChatId: to.chat));
@@ -54,10 +55,8 @@ Future<bool> forwardMessages(BuildContext context, List<pb.Message> parts, {Stri
           for (final a in msg.attachments)
             if (only == null || a.ref == only.ref) a,
         ];
-        final files = takesFiles ? await _download(media, msg.accountId, wanted) : const <pb.OutFile>[];
-        final left = wanted.length - files.length;
-        named = named || left > 0;
-        await core.api.send(
+        var files = takesFiles ? await _download(media, msg.accountId, wanted) : const <pb.OutFile>[];
+        Future<void> send() => core.api.send(
           pb.SendRequest(
             accountId: to.account,
             chatId: to.chat,
@@ -65,6 +64,17 @@ Future<bool> forwardMessages(BuildContext context, List<pb.Message> parts, {Stri
             files: files,
           ),
         );
+        try {
+          await send();
+        } catch (e) {
+          // The other messenger refused a file (its type, its size): the
+          // text goes alone, with the files by name.
+          if (files.isEmpty) rethrow;
+          refused = errorText(e);
+          files = const [];
+          await send();
+        }
+        named = named || files.length < wanted.length;
       }
     }
   } catch (e) {
@@ -73,7 +83,9 @@ Future<bool> forwardMessages(BuildContext context, List<pb.Message> parts, {Stri
   }
   Toasts.success(
     '${tr('Forwarded to', 'Переслано в')} «$title»',
-    named
+    refused != null
+        ? '${tr('Some files went only by name: that chat refused them.', 'Часть файлов ушла только названиями: этот чат их не принял.')}\n$refused'
+        : named
         ? tr(
             'Some files went only by name: that chat takes no files, or they are too large.',
             'Часть файлов ушла только названиями: этот чат не принимает файлы, или они слишком большие.',

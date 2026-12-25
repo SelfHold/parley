@@ -392,14 +392,14 @@ class _ChatListState extends State<_ChatList> {
                     ? tr('Nothing found', 'Ничего не найдено')
                     : m.unreadOnly
                     ? tr('No unread chats', 'Непрочитанных чатов нет')
-                    : m.view == archiveView
+                    : m.archiveOnly
                     ? tr('The archive is empty', 'Архив пуст')
-                    : m.folder != null
-                    ? tr('No chats in this folder', 'В этой папке нет чатов')
+                    : m.viewFolders.isNotEmpty
+                    ? tr('No chats in these folders', 'В этих папках нет чатов')
                     : tr('No chats yet', 'Чатов пока нет'),
                 icon: m.unreadOnly && q.isEmpty
                     ? Icons.mark_chat_read_outlined
-                    : m.view == archiveView
+                    : m.archiveOnly
                     ? Icons.archive_outlined
                     : Icons.chat_bubble_outline,
               ),
@@ -465,7 +465,7 @@ class _ChatListState extends State<_ChatList> {
               ],
             ),
           ),
-          const _ViewStrip(),
+          const _ViewPicker(),
           const Divider(),
           Expanded(child: list),
         ],
@@ -550,51 +550,48 @@ class _ChatTile extends StatelessWidget {
   }
 }
 
-/// All chats, the chat folders (Telegram) and the archive, over the list.
+/// Which chats the list shows: all of them, or any mix of the chat
+/// folders (Telegram) and the archive, picked in a searchable panel.
 /// Hidden while there are neither folders nor archived chats.
-class _ViewStrip extends StatelessWidget {
-  const _ViewStrip();
+class _ViewPicker extends StatelessWidget {
+  const _ViewPicker();
 
   @override
   Widget build(BuildContext context) {
     final m = context.watch<MessengerCubit>().state;
     final messenger = context.read<MessengerCubit>();
-    final folders = m.shownFolders;
-    if (folders.isEmpty && m.archived.isEmpty && m.view != archiveView) return const SizedBox.shrink();
-    // Folders of several accounts are told apart by the account's name.
-    final owners = {for (final f in folders) f.accountId};
-    String label(pb.ChatFolder f) {
-      final name = f.emoji.isEmpty ? f.title : '${f.emoji} ${f.title}';
-      if (owners.length < 2) return name;
-      final a = m.account(f.accountId);
-      return '$name · ${a?.name.isNotEmpty == true ? a!.name : a?.login ?? ''}';
+    // Folders of several accounts with the same name are one option, in
+    // the place of the first of them.
+    final folders = <String, List<pb.ChatFolder>>{};
+    for (final f in m.shownFolders) {
+      (folders[folderView(f)] ??= []).add(f);
     }
+    final archive = m.archived.isNotEmpty || m.archiveShown;
+    if (folders.isEmpty && !archive) return const SizedBox.shrink();
 
     int unread(bool Function(pb.Chat) where) =>
         m.chats.values.where((c) => (m.filter.isEmpty || c.accountId == m.filter) && !c.muted && c.unread > 0 && where(c)).length;
-    final current = m.view == archiveView || m.folder != null ? m.view : '';
-    return SizedBox(
-      height: 44,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-        children: [
-          HmChip(label: tr('All chats', 'Все чаты'), active: current.isEmpty, count: unread((c) => !c.archived), onTap: () => messenger.setView('')),
-          for (final f in folders) ...[
-            const SizedBox(width: 8),
-            HmChip(label: label(f), active: current == folderView(f), count: unread((c) => inFolder(f, c)), onTap: () => messenger.setView(folderView(f))),
-          ],
-          if (m.archived.isNotEmpty || current == archiveView) ...[
-            const SizedBox(width: 8),
-            HmChip(
-              label: tr('Archive', 'Архив'),
-              leading: const Icon(Icons.archive_outlined, size: 14, color: HmColors.muted),
-              active: current == archiveView,
-              count: unread((c) => c.archived),
-              onTap: () => messenger.setView(archiveView),
-            ),
-          ],
-        ],
+    bool inView(String v, pb.Chat c) => v == archiveView ? c.archived : folders[v]!.any((f) => inFolder(f, c));
+    // Views that no longer exist (a folder removed) are not offered and do
+    // not count as picked.
+    final picked = m.views.where((v) => v == archiveView ? archive : folders.containsKey(v)).toSet();
+    final options = {
+      for (final MapEntry(key: view, value: fs) in folders.entries) view: folderName(fs.first),
+      if (archive) archiveView: tr('Archive', 'Архив'),
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: HmMultiSelect<String>(
+        label: tr('Folders', 'Папки'),
+        icon: Icons.filter_list,
+        placeholder: tr('All chats', 'Все чаты'),
+        allLabel: tr('All chats', 'Все чаты'),
+        options: options,
+        values: picked,
+        onChanged: messenger.setViews,
+        counts: {for (final v in options.keys) v: unread((c) => inView(v, c))},
+        allCount: unread((c) => !c.archived),
+        count: picked.isEmpty ? unread((c) => !c.archived) : unread((c) => picked.any((v) => inView(v, c))),
       ),
     );
   }

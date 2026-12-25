@@ -8,6 +8,8 @@ import '../../core/theme/colors.dart';
 import '../../core/theme/layout.dart';
 import '../../core/theme/typography.dart';
 import 'buttons.dart';
+import 'forms.dart';
+import 'lists.dart';
 import '../../core/i18n.dart';
 
 /// Modal widths.
@@ -177,13 +179,7 @@ class _Sheet extends StatelessWidget {
 
 /// A centred confirmation dialog on every platform (confirms stay
 /// centred on phones too). Destructive confirms use a red primary.
-Future<bool> confirm(
-  BuildContext context, {
-  required String title,
-  required String message,
-  required String action,
-  bool destructive = false,
-}) async {
+Future<bool> confirm(BuildContext context, {required String title, required String message, required String action, bool destructive = false}) async {
   final hm = Hm.of(context);
   final ok = await showGeneralDialog<bool>(
     context: context,
@@ -226,25 +222,12 @@ Future<bool> confirm(
 /// Picks one option: a dropdown panel under the trigger on desktops,
 /// a picker sheet on phones. From 8 options on, a search
 /// field sits on top.
-Future<T?> pickOption<T>(
-  BuildContext context, {
-  required String title,
-  required Map<T, String> options,
-  T? value,
-  String Function(T)? describe,
-}) {
+Future<T?> pickOption<T>(BuildContext context, {required String title, required Map<T, String> options, T? value, String Function(T)? describe}) {
   final list = _OptionList<T>(options: options, value: value, describe: describe);
   if (Hm.of(context).mobile) return _showOptionSheet<T>(context, title, list);
   final overlay = _overlayBox(context);
   final anchor = _rectIn(context.findRenderObject(), overlay);
-  return _showOptionPanel<T>(
-    context,
-    title: title,
-    list: list,
-    anchor: anchor,
-    gap: 8,
-    width: anchor.width.clamp(180.0, 320.0),
-  );
+  return _showOptionPanel<T>(context, title: title, list: list, anchor: anchor, gap: 8, width: anchor.width.clamp(180.0, 320.0));
 }
 
 /// One entry of a context menu ([showContextMenu]): [value] is what the
@@ -268,20 +251,20 @@ class HmMenuItem<T> {
 /// box). It opens down and right of the point and flips or slides to stay
 /// inside the window. On phones it is a picker sheet. Returns the
 /// value of the picked item, null when dismissed.
-Future<T?> showContextMenu<T>(
-  BuildContext context, {
-  required String title,
-  required List<HmMenuItem<T>> items,
-  Offset? position,
-  BuildContext? anchor,
-}) {
+Future<T?> showContextMenu<T>(BuildContext context, {required String title, required List<HmMenuItem<T>> items, Offset? position, BuildContext? anchor}) {
   if (items.isEmpty) return Future.value();
   final list = _OptionList<T>(
     options: {for (final i in items) i.value: i.label},
     value: null,
     searchable: false,
-    hints: {for (final i in items) if (i.hint != null) i.value: i.hint!},
-    disabled: {for (final i in items) if (!i.enabled) i.value},
+    hints: {
+      for (final i in items)
+        if (i.hint != null) i.value: i.hint!,
+    },
+    disabled: {
+      for (final i in items)
+        if (!i.enabled) i.value,
+    },
   );
   if (Hm.of(context).mobile) return _showOptionSheet<T>(context, title, list);
   final overlay = _overlayBox(context);
@@ -297,8 +280,7 @@ Future<T?> showContextMenu<T>(
 
 /// The box of the overlay the panels open in (the root navigator's, as
 /// [showGeneralDialog] uses it).
-RenderBox? _overlayBox(BuildContext context) =>
-    Navigator.of(context, rootNavigator: true).overlay?.context.findRenderObject() as RenderBox?;
+RenderBox? _overlayBox(BuildContext context) => Navigator.of(context, rootNavigator: true).overlay?.context.findRenderObject() as RenderBox?;
 
 /// [object]'s bounds in [overlay]'s coordinates.
 Rect _rectIn(RenderObject? object, RenderBox? overlay) {
@@ -371,8 +353,7 @@ class _PanelLayout extends SingleChildLayoutDelegate {
   static const _margin = 8.0;
 
   @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      BoxConstraints.loose(constraints.biggest).deflate(const EdgeInsets.all(_margin));
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) => BoxConstraints.loose(constraints.biggest).deflate(const EdgeInsets.all(_margin));
 
   @override
   Offset getPositionForChild(Size size, Size child) {
@@ -391,14 +372,7 @@ class _PanelLayout extends SingleChildLayoutDelegate {
 }
 
 class _OptionList<T> extends StatefulWidget {
-  const _OptionList({
-    required this.options,
-    required this.value,
-    this.describe,
-    this.searchable = true,
-    this.hints = const {},
-    this.disabled = const {},
-  });
+  const _OptionList({required this.options, required this.value, this.describe, this.searchable = true, this.hints = const {}, this.disabled = const {}});
 
   final Map<T, String> options;
 
@@ -426,7 +400,6 @@ class _OptionListState<T> extends State<_OptionList<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final hm = Hm.of(context);
     final q = _q.text.toLowerCase();
     final items = widget.options.entries
         .where((e) => q.isEmpty || e.value.toLowerCase().contains(q) || (widget.describe?.call(e.key).toLowerCase().contains(q) ?? false))
@@ -438,33 +411,7 @@ class _OptionListState<T> extends State<_OptionList<T>> {
         if (widget.searchable && widget.options.length >= 8)
           Padding(
             padding: const EdgeInsets.all(4),
-            child: TextField(
-              controller: _q,
-              autofocus: !hm.mobile,
-              autocorrect: false,
-              onChanged: (_) => setState(() {}),
-              style: HmText.jb(hm.inputFont),
-              decoration: InputDecoration(
-                isDense: true,
-                filled: true,
-                fillColor: HmColors.bg,
-                hintText: tr('Search…', 'Поиск…'),
-                hintStyle: HmText.jb(hm.inputFont, color: HmColors.muted),
-                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: hm.mobile ? 12 : 8),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: HmColors.border),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: HmColors.border),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: HmColors.accent),
-                ),
-              ),
-            ),
+            child: _PanelSearch(controller: _q, onChanged: () => setState(() {})),
           ),
         if (items.isEmpty)
           Padding(
@@ -497,13 +444,160 @@ class _OptionListState<T> extends State<_OptionList<T>> {
   }
 }
 
+/// The search field on top of an option list.
+class _PanelSearch extends StatelessWidget {
+  const _PanelSearch({required this.controller, required this.onChanged});
+
+  final TextEditingController controller;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final hm = Hm.of(context);
+    OutlineInputBorder ring(Color c) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(8),
+      borderSide: BorderSide(color: c),
+    );
+    return TextField(
+      controller: controller,
+      autofocus: !hm.mobile,
+      autocorrect: false,
+      onChanged: (_) => onChanged(),
+      style: HmText.jb(hm.inputFont),
+      decoration: InputDecoration(
+        isDense: true,
+        filled: true,
+        fillColor: HmColors.bg,
+        hintText: tr('Search…', 'Поиск…'),
+        hintStyle: HmText.jb(hm.inputFont, color: HmColors.muted),
+        prefixIcon: const Icon(Icons.search, size: 14, color: HmColors.muted),
+        prefixIconConstraints: const BoxConstraints(minWidth: 32),
+        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: hm.mobile ? 12 : 8),
+        border: ring(HmColors.border),
+        enabledBorder: ring(HmColors.border),
+        focusedBorder: ring(HmColors.accent),
+      ),
+    );
+  }
+}
+
+/// Picks any number of options: a dropdown panel under the trigger on
+/// desktops, a picker sheet on phones, with a search field on top. Every
+/// tick goes to [onChanged] at once; the panel stays open until dismissed.
+/// [allLabel]: a first row that clears the choice (none ticked means all).
+/// [counts]: an unread counter right of an option.
+Future<void> pickOptions<T>(
+  BuildContext context, {
+  required String title,
+  required Map<T, String> options,
+  required Set<T> values,
+  required ValueChanged<Set<T>> onChanged,
+  String? allLabel,
+  Map<T, int> counts = const {},
+  int allCount = 0,
+}) {
+  final list = _MultiOptionList<T>(options: options, values: values, onChanged: onChanged, allLabel: allLabel, counts: counts, allCount: allCount);
+  if (Hm.of(context).mobile) return _showOptionSheet<void>(context, title, list);
+  final overlay = _overlayBox(context);
+  final anchor = _rectIn(context.findRenderObject(), overlay);
+  return _showOptionPanel<void>(context, title: title, list: list, anchor: anchor, gap: 8, width: anchor.width.clamp(220.0, 360.0));
+}
+
+class _MultiOptionList<T> extends StatefulWidget {
+  const _MultiOptionList({
+    required this.options,
+    required this.values,
+    required this.onChanged,
+    required this.allLabel,
+    required this.counts,
+    required this.allCount,
+  });
+
+  final Map<T, String> options;
+  final Set<T> values;
+  final ValueChanged<Set<T>> onChanged;
+  final String? allLabel;
+  final Map<T, int> counts;
+  final int allCount;
+
+  @override
+  State<_MultiOptionList<T>> createState() => _MultiOptionListState<T>();
+}
+
+class _MultiOptionListState<T> extends State<_MultiOptionList<T>> {
+  final _q = TextEditingController();
+  late Set<T> _values = {...widget.values};
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  void _set(Set<T> v) {
+    setState(() => _values = v);
+    widget.onChanged(v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _q.text.toLowerCase();
+    final items = widget.options.entries.where((e) => q.isEmpty || e.value.toLowerCase().contains(q)).toList();
+    final all = widget.allLabel;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(4),
+          child: _PanelSearch(controller: _q, onChanged: () => setState(() {})),
+        ),
+        if (items.isEmpty && (all == null || q.isNotEmpty))
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              tr('Nothing found', 'Ничего не найдено'),
+              textAlign: TextAlign.center,
+              style: HmText.body.copyWith(color: HmColors.muted),
+            ),
+          )
+        else
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              children: [
+                if (all != null && q.isEmpty)
+                  _OptionItem(label: all, active: _values.isEmpty, checked: _values.isEmpty, count: widget.allCount, onTap: () => _set({})),
+                for (final e in items)
+                  _OptionItem(
+                    label: e.value,
+                    active: _values.contains(e.key),
+                    checked: _values.contains(e.key),
+                    count: widget.counts[e.key] ?? 0,
+                    onTap: () => _set(_values.contains(e.key) ? ({..._values}..remove(e.key)) : {..._values, e.key}),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _OptionItem extends StatefulWidget {
-  const _OptionItem({required this.label, required this.active, required this.onTap, this.detail, this.hint});
+  const _OptionItem({required this.label, required this.active, required this.onTap, this.detail, this.hint, this.checked, this.count = 0});
 
   final String label;
   final String? detail;
   final String? hint;
   final bool active;
+
+  /// Multiple choice: a check mark left of the label.
+  final bool? checked;
+
+  /// An unread counter on the right.
+  final int count;
   final VoidCallback? onTap; // null: disabled
 
   @override
@@ -547,13 +641,14 @@ class _OptionItemState extends State<_OptionItem> {
           constraints: BoxConstraints(minHeight: hm.mobile ? 48 : 0),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
-          child: widget.hint == null || hm.mobile
+          child: (widget.hint == null || hm.mobile) && widget.checked == null && widget.count <= 0
               ? text
               : Row(
                   children: [
+                    if (widget.checked != null) ...[HmCheckMark(widget.checked!), const SizedBox(width: 10)],
                     Expanded(child: text),
-                    const SizedBox(width: 24),
-                    Text(widget.hint!, style: HmText.jb(11, color: HmColors.muted)),
+                    if (widget.count > 0) ...[const SizedBox(width: 12), HmCount(widget.count)],
+                    if (widget.hint != null && !hm.mobile) ...[const SizedBox(width: 24), Text(widget.hint!, style: HmText.jb(11, color: HmColors.muted))],
                   ],
                 ),
         ),

@@ -4,6 +4,7 @@ package vk
 // upload server, POST the bytes there (multipart), then save the result
 // back through the API to get an attachment string for messages.send.
 //   - images  → photos.getMessagesUploadServer + photos.saveMessagesPhoto
+//   - videos  → video.save (private) + POST the file to its upload_url
 //   - the rest → docs.getMessagesUploadServer(type=doc) + docs.save
 // UNVERIFIED against a live server beyond the public VK API shape.
 
@@ -92,8 +93,11 @@ func (s *server) uploadDoc(ctx context.Context, accessToken string, peerID int64
 	var ur struct {
 		File string `json:"file"`
 	}
-	if err := json.Unmarshal(up, &ur); err != nil || ur.File == "" {
+	if err := json.Unmarshal(up, &ur); err != nil {
 		return "", fmt.Errorf("vk: doc upload reply: %w", err)
+	}
+	if ur.File == "" {
+		return "", fmt.Errorf("vk: doc upload: %s", uploadError(up))
 	}
 	saved, err := s.method(ctx, "docs.save", accessToken, map[string]string{
 		"file": ur.File, "title": name,
@@ -121,6 +125,78 @@ func (s *server) uploadDoc(ctx context.Context, accessToken string, peerID int64
 		return "", fmt.Errorf("vk: docs.save: empty result")
 	}
 	return fmt.Sprintf("%s%d_%d", prefix, obj.OwnerID, obj.ID), nil
+}
+
+// uploadVideo uploads one video as a private video of the account (not
+// shown in its videos) and returns its "video<owner>_<id>" ref.
+func (s *server) uploadVideo(ctx context.Context, accessToken, name string, data []byte) (string, error) {
+	raw, err := s.method(ctx, "video.save", accessToken, map[string]string{
+		"name": name, "is_private": "1", "wallpost": "0",
+	})
+	if err != nil {
+		return "", err
+	}
+	var sv struct {
+		UploadURL string `json:"upload_url"`
+		VideoID   int64  `json:"video_id"`
+		OwnerID   int64  `json:"owner_id"`
+		AccessKey string `json:"access_key"`
+	}
+	if err := json.Unmarshal(raw, &sv); err != nil || sv.UploadURL == "" {
+		return "", fmt.Errorf("vk: video.save: %s", uploadError(raw))
+	}
+	up, err := s.uploadTo(ctx, sv.UploadURL, "video_file", name, data)
+	if err != nil {
+		return "", err
+	}
+	var ur struct {
+		VideoID int64 `json:"video_id"`
+	}
+	if json.Unmarshal(up, &ur) != nil || ur.VideoID == 0 {
+		return "", fmt.Errorf("vk: video upload: %s", uploadError(up))
+	}
+	ref := fmt.Sprintf("video%d_%d", sv.OwnerID, sv.VideoID)
+	if sv.AccessKey != "" {
+		ref += "_" + sv.AccessKey
+	}
+	return ref, nil
+}
+
+// uploadError is what an upload server said instead of a result: its
+// error text when it gave one, else the start of the reply.
+func uploadError(reply []byte) string {
+	var e struct {
+		Error     any    `json:"error"`
+		ErrorDesc string `json:"error_descr"`
+		ErrorMsg  string `json:"error_msg"`
+	}
+	if json.Unmarshal(reply, &e) == nil {
+		var parts []string
+		switch v := e.Error.(type) {
+		case string:
+			parts = append(parts, v)
+		case map[string]any:
+			if m, ok := v["error_msg"].(string); ok {
+				parts = append(parts, m)
+			}
+		}
+		for _, p := range []string{e.ErrorDesc, e.ErrorMsg} {
+			if p != "" {
+				parts = append(parts, p)
+			}
+		}
+		if len(parts) > 0 {
+			return strings.Join(parts, ": ")
+		}
+	}
+	t := strings.TrimSpace(string(reply))
+	if t == "" {
+		return "empty reply"
+	}
+	if len(t) > 200 {
+		t = t[:200] + "…"
+	}
+	return "unexpected reply " + t
 }
 
 type docObj struct {

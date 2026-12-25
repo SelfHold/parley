@@ -27,11 +27,15 @@ bool isDirect(pb.Chat c) => c.kind == pb.ChatKind.CHAT_KIND_DIRECT;
 /// The name a chat is shown with: the saved chat has the app's own.
 String chatTitle(pb.Chat c) => c.saved ? tr('Saved Messages', 'Избранное') : c.title;
 
-/// The chat-list view of the archive ([MessengerState.view]).
+/// The chat-list view of the archive ([MessengerState.views]).
 const archiveView = 'archive';
 
-/// The chat-list view of a chat folder ([MessengerState.view]).
-String folderView(pb.ChatFolder f) => 'folder:${f.accountId}/${f.id}';
+/// The name a chat folder is shown with: its emoji, then its title.
+String folderName(pb.ChatFolder f) => f.emoji.isEmpty ? f.title : '${f.emoji} ${f.title}';
+
+/// The chat-list view of a chat folder ([MessengerState.views]). Folders of
+/// several accounts with the same name share it: they show as one.
+String folderView(pb.ChatFolder f) => 'folder:${folderName(f)}';
 
 /// Whether [c] is in the chat folder [f] (rules in the proto's ChatFolder).
 bool inFolder(pb.ChatFolder f, pb.Chat c) {
@@ -49,7 +53,7 @@ class MessengerState extends Equatable {
     this.providers = const [],
     this.typing = const {},
     this.filter = '',
-    this.view = '',
+    this.views = const {},
     this.folders = const [],
     this.unreadOnly = false,
     this.open,
@@ -70,9 +74,10 @@ class MessengerState extends Equatable {
   /// The account the chat list shows; empty: all of them.
   final String filter;
 
-  /// What part of the chat list is shown: empty: the chats outside the
-  /// archive, [archiveView], or a chat folder ([folderView]).
-  final String view;
+  /// What parts of the chat list are shown, together: the archive
+  /// ([archiveView]) and chat folders ([folderView]). Empty: the chats
+  /// outside the archive.
+  final Set<String> views;
 
   /// The accounts' chat folders (CAPABILITY_CHAT_FOLDERS), each account's
   /// in its order.
@@ -96,12 +101,19 @@ class MessengerState extends Equatable {
   /// Newest activity first.
   late final List<pb.Chat> sorted = chats.values.toList()..sort((a, b) => b.updatedMs.compareTo(a.updatedMs));
 
-  /// The chat folder shown ([view]), when it still exists.
-  late final pb.ChatFolder? folder = folders.where((f) => folderView(f) == view).firstOrNull;
-
   /// The folders the list offers: those of the shown account (all of them
   /// when every account is shown).
   late final List<pb.ChatFolder> shownFolders = folders.where((f) => filter.isEmpty || f.accountId == filter).toList();
+
+  /// The chat folders shown ([views]) that still exist: one per account
+  /// with a folder of that name; empty outside folders.
+  late final List<pb.ChatFolder> viewFolders = shownFolders.where((f) => views.contains(folderView(f))).toList();
+
+  /// The archive is shown, alone or with folders.
+  bool get archiveShown => views.contains(archiveView);
+
+  /// Only the archive is shown: no pinned chats on top.
+  bool get archiveOnly => archiveShown && viewFolders.isEmpty;
 
   /// Chats of the shown accounts in the archive.
   late final List<pb.Chat> archived = sorted.where((c) => c.archived && (filter.isEmpty || c.accountId == filter)).toList();
@@ -109,18 +121,20 @@ class MessengerState extends Equatable {
   /// The chat list as shown: pinned chats first (a folder's own pins
   /// first of all, in its order), then by activity.
   late final List<pb.Chat> shown = () {
-    final f = folder;
+    final fs = viewFolders;
     final list = sorted.where((c) {
       if (filter.isNotEmpty && c.accountId != filter) return false;
       if (unreadOnly && c.unread == 0 && chatKey(c) != open) return false;
-      if (view == archiveView) return c.archived;
-      if (f != null) return inFolder(f, c);
-      return !c.archived || chatKey(c) == open;
+      final archive = archiveShown;
+      if (!archive && fs.isEmpty) return !c.archived || chatKey(c) == open;
+      return (archive && c.archived) || fs.any((f) => inFolder(f, c));
     }).toList();
-    final pins = f == null ? const <String>[] : f.pinned;
-    final first = [for (final id in pins) ...list.where((c) => c.id == id)];
+    final first = [
+      for (final f in fs)
+        for (final id in f.pinned) ...list.where((c) => c.accountId == f.accountId && c.id == id),
+    ];
     final rest = list.where((c) => !first.contains(c));
-    return [...first, ...rest.where((c) => c.pinned && view != archiveView), ...rest.where((c) => !c.pinned || view == archiveView)];
+    return [...first, ...rest.where((c) => c.pinned && !archiveOnly), ...rest.where((c) => !c.pinned || archiveOnly)];
   }();
 
   int get unread => accounts.fold(0, (n, a) => n + (a.enabled ? a.unread : 0));
@@ -137,7 +151,7 @@ class MessengerState extends Equatable {
     List<pb.ProviderInfo>? providers,
     Map<ChatKey, String>? typing,
     String? filter,
-    String? view,
+    Set<String>? views,
     List<pb.ChatFolder>? folders,
     bool? unreadOnly,
     ChatKey? open,
@@ -154,7 +168,7 @@ class MessengerState extends Equatable {
     providers: providers ?? this.providers,
     typing: typing ?? this.typing,
     filter: filter ?? this.filter,
-    view: view ?? this.view,
+    views: views ?? this.views,
     folders: folders ?? this.folders,
     unreadOnly: unreadOnly ?? this.unreadOnly,
     open: close ? null : open ?? this.open,
@@ -234,8 +248,9 @@ class MessengerCubit extends Cubit<MessengerState> {
     } catch (_) {}
   }
 
-  /// Shows all chats, the archive or a folder ([MessengerState.view]).
-  void setView(String view) => emit(state.copyWith(view: view));
+  /// Shows all chats (empty), or the archive and folders together
+  /// ([MessengerState.views]).
+  void setViews(Set<String> views) => emit(state.copyWith(views: views));
 
   /// Mutes, pins, archives or leaves a chat (Account.chat_actions).
   Future<void> manageChat(ChatKey key, pb.ChatAction action) async {
@@ -262,10 +277,11 @@ class MessengerCubit extends Cubit<MessengerState> {
     await _loadChats();
   }
 
-  /// Shows one account (empty: all); a folder of another account closes.
+  /// Shows one account (empty: all); folders the account has none of
+  /// close.
   void setFilter(String accountId) {
-    final f = state.folder;
-    emit(state.copyWith(filter: accountId, view: f != null && accountId.isNotEmpty && f.accountId != accountId ? '' : null));
+    bool kept(String v) => !v.startsWith('folder:') || accountId.isEmpty || state.folders.any((f) => f.accountId == accountId && folderView(f) == v);
+    emit(state.copyWith(filter: accountId, views: state.views.where(kept).toSet()));
   }
 
   void setUnreadOnly(bool v) {

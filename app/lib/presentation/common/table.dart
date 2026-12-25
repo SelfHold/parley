@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/colors.dart';
@@ -260,7 +262,9 @@ class _HmTableState<T> extends State<HmTable<T>> {
     final all = _sorted;
     final pages = (all.length / _perPage).ceil();
     final rows = all.skip(_page * _perPage).take(_perPage).toList();
-    final actionsWidth = widget.actions == null ? 0.0 : 150.0;
+    // Room for the row with the most actions: a button is 24 px wide,
+    // 6 px apart, with 16 px padding on the right; at least 150 px.
+    final actionsWidth = widget.actions == null ? 0.0 : rows.fold(150.0, (w, r) => math.max(w, widget.actions!(r).length * 30.0 + 10));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

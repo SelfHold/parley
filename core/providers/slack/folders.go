@@ -82,7 +82,7 @@ func (s *session) ChatFolders(ctx context.Context) ([]model.ChatFolder, error) {
 		}
 		f := model.ChatFolder{ID: c.ID, Title: title, Always: c.Page.IDs}
 		base, _, _ := strings.Cut(strings.Trim(c.Emoji, ":"), "::")
-		f.Emoji = emojiNames[base] // a custom emoji has no character
+		f.Emoji = emojiChar(base) // a custom emoji has no character
 		out = append(out, f)
 	}
 	return out, nil

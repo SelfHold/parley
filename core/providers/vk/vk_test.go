@@ -241,6 +241,22 @@ func (f *fakeVK) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		f.ok(w, []any{map[string]any{"id": 5, "owner_id": 42, "access_key": "ak"}})
+	case "/method/video.save":
+		if !f.authed(r) {
+			f.fail(w, 5, "auth")
+			return
+		}
+		f.ok(w, map[string]any{"upload_url": f.host + "/upload_video", "video_id": 9, "owner_id": 42, "access_key": "vk"})
+	case "/upload_video":
+		json.NewEncoder(w).Encode(map[string]any{"video_id": 9, "size": 5})
+	case "/method/docs.getMessagesUploadServer":
+		if !f.authed(r) {
+			f.fail(w, 5, "auth")
+			return
+		}
+		f.ok(w, map[string]any{"upload_url": f.host + "/upload_doc"})
+	case "/upload_doc":
+		json.NewEncoder(w).Encode(map[string]any{"error": "file type not allowed", "error_descr": "mp4"})
 	case "/method/account.setSilenceMode",
 		"/method/messages.pinConversation", "/method/messages.unpinConversation",
 		"/method/messages.archiveConversation", "/method/messages.unarchiveConversation",
@@ -573,6 +589,34 @@ func TestSendImageFile(t *testing.T) {
 	f.mu.Unlock()
 	if got.Get("attachment") != "photo42_5_ak" || got.Get("message") != "pic" {
 		t.Errorf("file send form = %v", got)
+	}
+}
+
+func TestSendVideoFile(t *testing.T) {
+	f, p := newFake(t)
+	s, _ := openSession(t, p)
+	_, err := s.SendFiles(context.Background(), "100", model.Outgoing{
+		Files: []model.OutFile{{Name: "! @a !.mp4", MIME: "video/mp4", Data: []byte("bytes")}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.mu.Lock()
+	got := f.lastSend
+	f.mu.Unlock()
+	if got.Get("attachment") != "video42_9_vk" {
+		t.Errorf("video send form = %v", got)
+	}
+}
+
+func TestSendDocUploadError(t *testing.T) {
+	_, p := newFake(t)
+	s, _ := openSession(t, p)
+	_, err := s.SendFiles(context.Background(), "100", model.Outgoing{
+		Files: []model.OutFile{{Name: "a.bin", MIME: "application/octet-stream", Data: []byte("bytes")}},
+	})
+	if err == nil || !strings.Contains(err.Error(), "file type not allowed: mp4") || strings.Contains(err.Error(), "%!") {
+		t.Errorf("err = %v", err)
 	}
 }
 

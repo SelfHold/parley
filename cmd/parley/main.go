@@ -406,5 +406,8 @@ func printMessage(m *pb.Message) {
 	for _, a := range m.Attachments {
 		text += fmt.Sprintf(" [%s %s]", strings.ToLower(strings.TrimPrefix(a.Kind.String(), "ATTACHMENT_KIND_")), a.Name)
 	}
+	for _, r := range m.Reactions {
+		mark += fmt.Sprintf(" %s×%d", r.Emoji, r.Count)
+	}
 	fmt.Printf("%s %s  %s: %s%s\n", t, m.Id, m.Sender.GetName(), text, mark)
 }
